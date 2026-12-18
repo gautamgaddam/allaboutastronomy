@@ -8,15 +8,23 @@ export const SECTORS = [
   {id:'vesper',name:'Vesper Reach',description:'Asteroid passages, research signals and a Dominion relay.'},
   {id:'helion',name:'Helion Gateway',description:'Deep-space fleet theater and the ancient transit gate.'},
 ];
+export const STORY_CAST = Object.freeze({
+  vale:{name:'Captain Mira Vale',role:'Aurora fleet commander',color:'#79dfe3',bio:'Keeps the scattered defense fleet together.'},
+  tal:{name:'Tal Renn',role:'Evacuation pilot',color:'#f5bb83',bio:'Flies civilians through the blockade.'},
+  iona:{name:'Iona Kest',role:'Engineer and wingmate',color:'#a7d5ff',bio:'Knows every weak seam in a starship.'},
+  sera:{name:'Dr. Sera Quill',role:'Gateway scientist',color:'#c7bbff',bio:'Follows the ancient signal through Vesper Reach.'},
+  kade:{name:'Kade Rusk',role:'Dominion defector',color:'#e4a6a1',bio:'Offers a dangerous route inside enemy lines.'},
+  veyr:{name:'Commander Veyr',role:'Dominion fleet leader',color:'#ff8d78',bio:'Intends to control every passage through Helion.'},
+});
 export const MISSIONS = [
-  {id:'first-flight',title:'First Flight',description:'Captain Mira Vale calls you into action above Elysium. A Dominion scout wing is approaching the outpost.',briefing:'Vale: “Your first flight ends when those two scouts cannot threaten the outpost. Stay mobile, lieutenant.”',objective:'Destroy the two Dominion scouts',sector:0,reward:200,kind:'combat'},
-  {id:'invasion',title:'The Invasion',description:'Dominion assault elements breach the defense perimeter. Escort a civilian transport to the Aurora outpost.',briefing:'Vale: “Civilians are counting on us. Keep their transport intact until it reaches the outpost.”',objective:'Escort the transport to the outpost and clear its attackers',sector:0,reward:300,kind:'escort'},
-  {id:'shadows',title:'Into the Shadows',description:'The enemy is gathering in the Vesper asteroid passages. Break through their ambush and open the corridor.',briefing:'Vale: “There is something behind those patrols. Clear the corridor, but do not let them surround you.”',objective:'Defeat the Dominion ambush wing',sector:1,reward:400,kind:'combat'},
-  {id:'lost-signals',title:'Lost Signals',description:'A missing Aurora research vessel has transmitted its last coordinates from the Vesper nebula.',briefing:'Vale: “Scan the distress beacon. The research data may tell us why Veyr needs the gateway.”',objective:'Scan the distress beacon and eliminate the patrol',sector:1,reward:450,kind:'scan',landmark:'beacon'},
-  {id:'enemy-lines',title:'Behind Enemy Lines',description:'Disable Dominion defenses and scan their relay to expose Veyr’s plans for the ancient gateway.',briefing:'Vale: “The relay holds their approach vector. Secure the data before Veyr can erase it.”',objective:'Scan the Dominion relay and defeat its defenders',sector:1,reward:550,kind:'scan',landmark:'relay'},
-  {id:'great-siege',title:'The Great Siege',description:'Aurora and Dominion fleets meet in the Helion theater. Preserve the allied carrier and stop the siege force.',briefing:'Vale: “Protect the Leviathan. If it falls, the fleet cannot reach the gateway.”',objective:'Defend the allied carrier and destroy the siege force',sector:2,reward:700,kind:'defend'},
-  {id:'eclipse-rising',title:'Eclipse Rising',description:'Supreme Commander Veyr arrives aboard his dreadnought, determined to monopolize interstellar travel.',briefing:'Veyr: “Only order can end the war. The gateway will be mine.” Vale: “Break his shields, armor and reactor. Make his final stand count.”',objective:'Disable the Eclipse dreadnought through all three phases',sector:2,reward:1000,kind:'boss'},
-  {id:'new-frontier',title:'A New Frontier',description:'With Veyr defeated, the fleets stand down. Reach the liberated gateway to reopen the frontier to everyone.',briefing:'Vale: “The war is over. The Helion Gateway belongs to all who would explore in peace. Fly to the gate.”',objective:'Reach the Helion Gateway',sector:2,reward:500,kind:'arrival',landmark:'gateway'},
+  {id:'first-flight',title:'First Flight',description:'Captain Mira Vale calls you into action above Elysium. A Dominion scout wing is approaching the outpost.',briefing:'Vale: “Stay mobile, lieutenant. Iona has your flight systems tuned. Keep those scouts away from the outpost.”',voices:['vale','iona'],outcome:'Iona confirms the outpost is secure. The warning came too late for the outer colonies.',objective:'Destroy the two Dominion scouts',sector:0,reward:200,kind:'combat'},
+  {id:'invasion',title:'The Invasion',description:'Dominion assault elements breach the defense perimeter. Escort Tal Renn and the civilian transport to the Aurora outpost.',briefing:'Tal: “We have families aboard and no escort.” Vale: “You are their way through. Stay with Tal until the transport docks.”',voices:['tal','vale'],outcome:'Tal delivers the evacuees. Their accounts point to a second Dominion fleet gathering in Vesper Reach.',objective:'Escort the transport to the outpost and clear its attackers',sector:0,reward:300,kind:'escort'},
+  {id:'shadows',title:'Into the Shadows',description:'Iona traces the attack to the Vesper asteroid passages. Break the ambush and open the corridor.',briefing:'Iona: “Their patrols are hiding in the rock field. I can guide you through, but they know our vector.”',voices:['iona','vale'],outcome:'The corridor opens. A weak research signal cuts through the debris.',objective:'Defeat the Dominion ambush wing',sector:1,reward:400,kind:'combat'},
+  {id:'lost-signals',title:'Lost Signals',description:'Dr. Sera Quill’s missing research vessel has transmitted its last coordinates from the Vesper nebula.',briefing:'Sera: “The beacon contains a map of the gateway’s inner lattice. Scan it before the Dominion patrol erases it.”',voices:['sera','iona'],outcome:'Sera reconstructs the signal and discovers that Veyr needs the gateway’s control lattice intact.',objective:'Scan the distress beacon and eliminate the patrol',sector:1,reward:450,kind:'scan',landmark:'beacon'},
+  {id:'enemy-lines',title:'Behind Enemy Lines',description:'Dominion defector Kade Rusk offers access to a relay that exposes Veyr’s fleet route.',briefing:'Kade: “I know their codes. Trust me and I will fly beside you, but they will see us coming.” Iona: “Or jam the relay and go in alone.”',voices:['kade','iona','sera'],outcome:'Sera extracts Veyr’s approach vector. The fleet can now reach Helion.',objective:'Scan the Dominion relay and defeat its defenders',sector:1,reward:550,kind:'scan',landmark:'relay'},
+  {id:'great-siege',title:'The Great Siege',description:'Aurora and Dominion fleets meet in the Helion theater. Preserve the allied carrier and stop the siege force.',briefing:'Vale: “Protect the Leviathan. If it falls, the fleet cannot reach the gateway.” Tal: “I have the medevac corridor open.”',voices:['vale','tal','iona'],outcome:'The Leviathan survives. Its guns carve a passage toward the Eclipse.',objective:'Defend the allied carrier and destroy the siege force',sector:2,reward:700,kind:'defend'},
+  {id:'eclipse-rising',title:'Eclipse Rising',description:'Commander Veyr arrives aboard his dreadnought, determined to monopolize interstellar travel.',briefing:'Veyr: “Only order can end the war.” Vale: “Break his shields, armor and reactor. The gateway cannot belong to one fleet.”',voices:['veyr','vale','sera'],outcome:'The Eclipse is disabled. Veyr’s command network falls silent, and both fleets stand down.',objective:'Disable the Eclipse dreadnought through all three phases',sector:2,reward:1000,kind:'boss'},
+  {id:'new-frontier',title:'A New Frontier',description:'With Veyr defeated, the fleets stand down. Reach the liberated gateway to reopen the frontier to everyone.',briefing:'Sera: “The lattice is stable.” Vale: “Then take us through. Let every world choose its own horizon.”',voices:['sera','vale','kade'],outcome:'The Helion Gateway opens to all worlds. The crew begins charting what lies beyond.',objective:'Reach the Helion Gateway',sector:2,reward:500,kind:'arrival',landmark:'gateway'},
 ].map((m,i)=>Object.freeze({...m,name:m.title,chapter:i+1}));
 Object.freeze(MISSIONS);
 export const SHIP_STATS = Object.freeze({
@@ -133,7 +141,7 @@ function refreshTarget(s) {
       if(ally){s.targetId=ally.id;s.target=ally.pos;s.targetName='Civilian transport';return;}
     }
   }
-  if(old){s.targetId=old.id;s.target=old.pos;s.targetName=stats(old.shipId).name;return;}
+  if(old){s.targetId=old.id;s.target=old.pos;s.targetName=old.name||stats(old.shipId).name;return;}
   const nav=purpose||s.landmarks[0];
   s.targetId=nav?.id??null;s.target=nav?.pos??null;s.targetName=nav?.name??'No target';
 }
@@ -160,18 +168,25 @@ function setEncounter(s) {
       case 'escort': {
         const destination=s.landmarks.find(l=>l.id==='station').pos.clone().add(V(0,0,43));
         createEntity(s,'horizon','ally',[5,-16,24],'escort',{
-          id:'escort-transport',maxHull:140,maxShield:100,destination,arrived:false,radius:10,
+          id:'escort-transport',name:'Tal Renn · civilian transport',maxHull:140,maxShield:100,destination,arrived:false,radius:10,
         });
         squad(s,[['wraith',-88,30,-175],['wraith',79,10,-200],['ravager',0,-30,-300]]);
         break;
       }
       case 'scan':
         if(mission.landmark==='beacon')squad(s,[['wraith',70,12,-175],['wraith',-70,50,-230]]);
-        else squad(s,[['wraith',-100,20,-180],['ravager',35,-50,-260],['wraith',90,50,-315]]);
+        else {
+          squad(s,[['wraith',-100,20,-180],['ravager',35,-50,-260],['wraith',90,50,-315]]);
+          if(s.storyChoices['enemy-lines']==='trust'){
+            createEntity(s,'spectre','ally',[62,12,30],'patrol',{id:'kade-wing',name:'Kade Rusk · wingmate',maxHull:155,maxShield:110});
+            spawnEnemy(s,'wraith',[145,35,-340]);
+          }
+        }
         break;
       case 'defend':
-        createEntity(s,'leviathan','ally',[-130,-50,-160],'carrier',{id:'aurora-carrier',maxHull:290,maxShield:160,radius:27});
-        createEntity(s,'spectre','ally',[98,22,-30],'patrol',{id:'wingman'});
+        createEntity(s,'leviathan','ally',[-130,-50,-160],'carrier',{id:'aurora-carrier',name:'Leviathan · Vale',maxHull:290,maxShield:160,radius:27});
+        createEntity(s,'spectre','ally',[98,22,-30],'patrol',{id:'wingman',name:'Iona Kest · wingmate'});
+        if(s.storyChoices['enemy-lines']==='trust')createEntity(s,'horizon','ally',[120,-12,-65],'patrol',{id:'kade-wing',name:'Kade Rusk · wingmate'});
         squad(s,[['wraith',-80,30,-200],['wraith',90,-18,-220],['ravager',-175,10,-280],
           ['ravager',140,-22,-360],['executioner',0,40,-420]]);
         break;
@@ -200,7 +215,7 @@ export function createGame(shipId='spectre',mode='story',missionIndex=0){
   const s={shipId,mode:story?'story':mode==='multiplayer'?'multiplayer':'free',
     missionIndex:index,sector:story?MISSIONS[index].sector:0,time:0,tick:0,credits:0,kills:0,
     discoveries:[],completedMissions:[],pos:V(),q:new Quaternion(),velocity:V(),speed:0,
-    objectId:0,eventId:0,rng:1,_acc:0,_events:[],assist:true,ship:stats(shipId)};
+    objectId:0,eventId:0,rng:1,_acc:0,_events:[],assist:true,ship:stats(shipId),storyChoices:{}};
   Object.defineProperty(s,'vel',{get(){return this.velocity;},enumerable:false});
   setEncounter(s);
   return s;
@@ -210,6 +225,11 @@ export function selectMission(s,index){
   if(!s||s.mode!=='story')return false;
   s.missionIndex=quantizeMission(index);
   s.sector=MISSIONS[s.missionIndex].sector;setEncounter(s);return true;
+}
+/** Select the chapter-five insertion route before launch. The decision carries into the siege. */
+export function setMissionApproach(s,approach){
+  if(!s||s.mode!=='story'||s.missionIndex!==4||!['jam','trust'].includes(approach)||s.missionStatus!=='active')return false;
+  s.storyChoices['enemy-lines']=approach;setEncounter(s);return true;
 }
 /** Advance only after current success; chapter 8 closes the campaign. */
 export function advanceMission(s){
