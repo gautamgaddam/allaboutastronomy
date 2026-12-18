@@ -1,0 +1,56 @@
+[
+  {
+    "image": "/galaxies/0.jpg",
+    "title": "Milky Way Untangled",
+    "credit": "JPL",
+    "source": "https://images.nasa.gov/details/PIA18913"
+  },
+  {
+    "image": "/galaxies/1.jpg",
+    "title": "Andromeda Galaxy",
+    "credit": "JPL",
+    "source": "https://images.nasa.gov/details/PIA04921"
+  },
+  {
+    "image": "/galaxies/2.jpg",
+    "title": "The Triangulum",
+    "credit": "GSFC",
+    "source": "https://images.nasa.gov/details/GSFC_20171208_Archive_e001913"
+  },
+  {
+    "image": "/galaxies/3.jpg",
+    "title": "The Large Magellanic Cloud and the Small Magellanic Cloud",
+    "credit": "JSC",
+    "source": "https://images.nasa.gov/details/iss071e418742"
+  },
+  {
+    "image": "/galaxies/4.jpg",
+    "title": "Galaxy Centaurus A",
+    "credit": "JPL",
+    "source": "https://images.nasa.gov/details/PIA04624"
+  },
+  {
+    "image": "/galaxies/5.jpg",
+    "title": "Whirlpool Galaxy",
+    "credit": "JPL",
+    "source": "https://images.nasa.gov/details/PIA04230"
+  },
+  {
+    "image": "/galaxies/6.jpg",
+    "title": "Hubble Spies Spectacular Sombrero",
+    "credit": "MSFC",
+    "source": "https://images.nasa.gov/details/PIA15226"
+  },
+  {
+    "image": "/galaxies/7.jpg",
+    "title": "Spitzer Captures Messier 87",
+    "credit": "JPL",
+    "source": "https://images.nasa.gov/details/PIA23122"
+  },
+  {
+    "image": "/galaxies/8.jpg",
+    "title": "Barred Spiral Galaxy",
+    "credit": "GSFC",
+    "source": "https://images.nasa.gov/details/GSFC_20171208_Archive_e002154"
+  }
+]

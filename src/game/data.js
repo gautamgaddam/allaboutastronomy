@@ -1,0 +1,31 @@
+export const SHIPS = [
+  {id:'pathfinder',name:'Pathfinder',class:'Survey scout',description:'Balanced flight and sensitive scanners. Ideal for a first expedition.',color:'#65d9ee',mass:18,thrust:32,turn:1.55,boost:1.65,fuel:100,scan:1.65,speed:130,cost:0},
+  {id:'vortex',name:'Vortex',class:'Light interceptor',description:'Twin engines deliver outstanding acceleration and maneuverability.',color:'#ffb76a',mass:12,thrust:49,turn:2.0,boost:1.9,fuel:82,scan:2.1,speed:170,cost:100},
+  {id:'kepler',name:'Kepler',class:'Research vessel',description:'A heavier long-range vessel with an accelerated science suite.',color:'#a6cbb8',mass:36,thrust:24,turn:.95,boost:1.45,fuel:155,scan:1.05,speed:105,cost:180},
+  {id:'odyssey',name:'Odyssey',class:'Deep-space cruiser',description:'Large endurance tanks and a stable platform for distant missions.',color:'#c8a8fa',mass:62,thrust:20,turn:.72,boost:1.5,fuel:220,scan:1.35,speed:98,cost:300},
+];
+const science='https://science.nasa.gov/solar-system/';
+export const SYSTEMS=[
+ {id:'sol',name:'Solar System',subtitle:'Our cosmic home',distance:'0 ly',star:'Sun',description:'Survey our neighboring worlds, from the rocky inner planets to the gas giants.',starPos:[-650,300,-650],light:0xffe0b4,station:{id:'sol-station',name:'Horizon Outpost',kind:'station',pos:[42,0,30],radius:18,desc:'Fictional survey base in a compressed Earth sector.'},bodies:[
+  {id:'earth',name:'Earth',kind:'Rocky planet',pos:[-20,-50,-160],r:49,color:'#4d96ac',texture:'earth',fact:'Earth is the only world currently known to support life. About 71% of its surface is covered by water.',detail:'Mean radius: ~6,371 km',source:science+'earth/',reward:60},
+  {id:'moon',name:'Moon',kind:'Natural satellite',pos:[165,32,-270],r:18,color:'#a2a7a7',texture:'moon',fact:'The Moon rotates once per orbit around Earth, keeping nearly the same hemisphere facing us.',detail:'Mean distance from Earth: ~384,400 km',source:science+'moons/earths-moon/',reward:60},
+  {id:'mars',name:'Mars',kind:'Rocky planet',pos:[-285,15,-475],r:27,color:'#bc6741',texture:'mars',fact:'Mars hosts Olympus Mons, the largest volcano on a planet in our Solar System.',detail:'Mean radius: ~3,390 km',source:science+'mars/',reward:75},
+  {id:'jupiter',name:'Jupiter',kind:'Gas giant',pos:[380,-60,-800],r:94,color:'#c5a77e',texture:'jupiter',fact:'Jupiter is the largest planet in our Solar System. Its Great Red Spot is an enormous storm.',detail:'Mean radius: ~69,911 km',source:science+'jupiter/',reward:90},
+  {id:'saturn',name:'Saturn',kind:'Gas giant',pos:[-430,55,-1250],r:78,color:'#c1a989',texture:'saturn',ring:true,fact:'Saturn’s rings are composed mainly of water-ice particles, with smaller amounts of rocky material.',detail:'Mean radius: ~58,232 km',source:science+'saturn/',reward:90},
+  {id:'neptune',name:'Neptune',kind:'Ice giant',pos:[530,90,-1730],r:54,color:'#4875c7',texture:'neptune',fact:'Neptune is the eighth Solar System planet and has some of the fastest winds measured on a planet.',detail:'Mean radius: ~24,622 km',source:science+'neptune/',reward:95},
+ ],objective:['earth','moon','mars']},
+ {id:'proxima',name:'Proxima Centauri',subtitle:'The nearest star beyond the Sun',distance:'~4.24 ly',star:'Proxima Centauri',description:'Investigate the closest known stellar neighbor and its confirmed planet.',starPos:[-530,80,-570],light:0xff8767,station:{id:'proxima-station',name:'Pioneer Relay',kind:'station',pos:[42,0,30],radius:18,desc:'Fictional deep-space relay for refueling.'},bodies:[
+  {id:'proxima-b',name:'Proxima Centauri b',kind:'Exoplanet',pos:[50,-14,-260],r:48,color:'#ad8170',texture:'proxima',fact:'Proxima Centauri b is a confirmed exoplanet orbiting our Sun’s nearest stellar neighbor. Surface appearance and habitability remain uncertain.',detail:'Orbital period: ~11.2 Earth days',source:'https://exoplanetarchive.ipac.caltech.edu/',reward:125},
+  {id:'proxima-d',name:'Proxima Centauri d',kind:'Exoplanet candidate',pos:[-230,42,-470],r:19,color:'#b4a597',texture:'moon',fact:'Radial-velocity observations have identified a very low-mass planet candidate close to Proxima Centauri.',detail:'Reported orbital period: ~5.1 days',source:'https://exoplanetarchive.ipac.caltech.edu/',reward:100},
+ ],objective:['proxima-b','proxima-d']},
+ {id:'kepler186',name:'Kepler-186',subtitle:'A distant red dwarf system',distance:'~580 ly',star:'Kepler-186',description:'Explore an artist-imagined representation of an observed exoplanet system.',starPos:[-480,220,-850],light:0xffb88b,station:{id:'kepler-station',name:'Farpoint Beacon',kind:'station',pos:[42,0,30],radius:18,desc:'Fictional survey relay.'},bodies:[
+  {id:'kepler186f',name:'Kepler-186 f',kind:'Exoplanet',pos:[20,-30,-290],r:50,color:'#749e93',texture:'proxima',fact:'Kepler-186 f is an Earth-size exoplanet in its star’s habitable zone, but its atmosphere and surface conditions are not established.',detail:'Orbital period: ~130 Earth days',source:'https://exoplanetarchive.ipac.caltech.edu/',reward:150},
+  {id:'kepler186e',name:'Kepler-186 e',kind:'Exoplanet',pos:[-265,25,-500],r:29,color:'#ad745c',texture:'mars',fact:'Kepler-186 e is one of several known planets in the Kepler-186 system. It orbits nearer to its star than Kepler-186 f.',detail:'Orbital period: ~22.4 Earth days',source:'https://exoplanetarchive.ipac.caltech.edu/',reward:125},
+ ],objective:['kepler186f','kepler186e']}
+];
+export const getSystem=id=>SYSTEMS.find(s=>s.id===id)||SYSTEMS[0];
+export const getShip=id=>SHIPS.find(s=>s.id===id)||SHIPS[0];
+export const targetsFor=s=>[{...s.station,r:s.station.radius},...s.bodies];
+export const STORAGE_KEY='aaa-universe-explorer-v1';
+export function getSave(){try{const s=JSON.parse(localStorage.getItem(STORAGE_KEY));return {credits:Math.max(0,Number(s?.credits)||0),discoveries:Array.isArray(s?.discoveries)?s.discoveries.filter(x=>typeof x==='string'):[],missions:Array.isArray(s?.missions)?s.missions:[],owned:Array.isArray(s?.owned)?Array.from(new Set(['pathfinder',...s.owned])):['pathfinder'],ship:SHIPS.some(x=>x.id===s?.ship)&&s?.owned?.includes(s.ship)?s.ship:'pathfinder'};}catch{return {credits:0,discoveries:[],missions:[],owned:['pathfinder'],ship:'pathfinder'};}}
+export function saveProfile(p){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(p));}catch{}}
