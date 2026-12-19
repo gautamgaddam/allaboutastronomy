@@ -142,12 +142,18 @@ function Flight({game,session,save,onSave,onMenu}) {
       sound.update(game,paused.current);
       if(!renderer.compatibility||!lastRender||t-lastRender>=32){renderer.render(game,dt,camera.current);lastRender=t;}
       ui+=dt;
-      if(ui>.09){ui=0;setHud(getSnapshot(game));setAudioState(sound.status());const labels=[];
+      if(ui>.09){ui=0;const snapshot=getSnapshot(game);setHud(snapshot);setAudioState(sound.status());const labels=[];
         for(const e of game.entities||[]){if(!e.pos||e.hull<=0||e.dead)continue;const p=renderer.project(e.pos);if(p?.visible)labels.push({id:e.id,team:e.team,x:p.x,y:p.y,selected:e.id===game.targetId})}
-        if(!session&&game.target&&!game.entities.some(e=>e.id===game.targetId&&e.hull>0)){
+        if(!session&&game.target&&!game.landmarks.some(l=>l.id===game.targetId)&&!game.entities.some(e=>e.id===game.targetId&&e.hull>0)){
           const p=renderer.project(game.target);if(p?.visible)labels.push({id:'landmark',team:'nav',x:p.x,y:p.y,selected:true});
         }
-        for(const point of LANDMARK_GUIDE[game.sector]||[]){const p=renderer.project(point.pos);if(p?.visible)labels.push({id:point.name,team:'nav',x:p.x,y:p.y,selected:false,name:point.name});}
+        for(const point of game.landmarks||[]){
+          const p=renderer.project(point.pos);
+          if(!p?.visible)continue;
+          const primary=snapshot.survey?.name===point.name;
+          labels.push({id:point.id,team:'nav',x:p.x,y:p.y,selected:point.id===game.targetId,primary,
+            name:primary?'OBJECTIVE · '+point.name:point.name});
+        }
         for(const pickup of game.powerups||[]){const p=renderer.project(pickup.pos);if(p?.visible)labels.push({id:pickup.id,team:'powerup',x:p.x,y:p.y,selected:false,name:'WEAPON OVERCHARGE'});}
         setMarks(labels);
         if(game.mode==='story'&&['success','complete'].includes(game.missionStatus)){
@@ -198,13 +204,18 @@ function Flight({game,session,save,onSave,onMenu}) {
     <canvas ref={canvas} className="nf-world" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onLostPointerCapture={pointerUp} onContextMenu={e=>e.preventDefault()}/>
     <div className="nf-flight-shade"/>
     <header className="nf-flight-head"><div className="nf-flight-location"><small>HELION FLIGHT NETWORK · {session?'COOPERATIVE':(hud.difficulty||'medium').toUpperCase()}</small><strong>{sector.name}</strong></div><div className="nf-head-actions"><button aria-label={'Switch to '+(view==='chase'?'first person cockpit':'third person chase')+' view'} onClick={()=>action('camera')}>{view==='chase'?'TPP view':'FPP view'}</button><button aria-pressed={details} onClick={()=>setDetails(!details)}>{details?'Hide details':'Details'}</button><button onClick={()=>setPause(true)}>Pause</button></div></header>
-    <div className="nf-mission-stack"><aside className="nf-objective"><span className="nf-panel-kicker">{game.mode==='story'?`CHAPTER ${game.missionIndex+1} / ${MISSIONS.length}`:'SECTOR OBJECTIVE'}</span><p>{hud.objective||game.objective||'Explore the sector'}</p>{details&&<><strong>{game.mode==='story'?mission.title:sector.name}</strong><small>{hud.message||game.message}</small></>}</aside>
+    <div className="nf-mission-stack"><aside className="nf-objective"><span className="nf-panel-kicker">{game.mode==='story'?`CHAPTER ${game.missionIndex+1} / ${MISSIONS.length}`:'SECTOR OBJECTIVE'}</span><p>{hud.objective||game.objective||'Explore the sector'}</p>{hud.survey&&<div className="nf-survey">
+      {hud.scanning ? <><span>Scanning {hud.survey.name} · stay nearby</span><progress aria-label="Scan progress" value={hud.scanProgress} max={1}/></> :
+        <><span>{hud.survey.name} · {Math.ceil(hud.survey.distance)} units away</span>
+        {hud.survey.inRange ? <button type="button" onClick={()=>action('scan')}>Scan {hud.survey.name} (X)</button> :
+          <span>Approach within {hud.survey.range} units, then tap Scan or press X.</span>}</>}
+    </div>}{details&&<><strong>{game.mode==='story'?mission.title:sector.name}</strong><small>{hud.message||game.message}</small></>}</aside>
     {game.mode==='story'&&!details&&<div className="nf-comms" aria-live="polite"><b>COMMS</b><span>{hud.message||game.message}</span></div>}</div>
     {details&&<aside className="nf-nav-guide"><span className="nf-panel-kicker">NAVIGATION · {sector.name.toUpperCase()}</span>{(LANDMARK_GUIDE[game.sector]||[]).map(point=><div key={point.name}><b>{point.name}</b><small>{point.role}</small></div>)}{!session&&<div><b>Overcharge cell</b><small>Fly through the cyan pickup to boost weapon damage for 30 seconds.</small></div>}</aside>}
     {(hud.weaponBoostSeconds||0)>0&&<div className="nf-weapon-boost" role="status">WEAPON OVERCHARGE <b>{Math.ceil(hud.weaponBoostSeconds)}s</b></div>}
     {((hud.heat??game.heat)>90||(hud.energy??game.energy)<8)&&<div className="nf-resource-warning" role="status">{(hud.heat??game.heat)>90?'Weapons cooling — release Fire':'Energy low — release Fire to recharge'}</div>}
     <div className="nf-reticle"><i/><b/></div>
-    {marks.filter(m=>details||m.selected||m.team==='powerup').slice(0,details?16:4).map(m=><div key={m.id} className={'nf-target '+(m.team==='enemy'?'hostile':m.team==='nav'?'nav':m.team==='powerup'?'powerup':'friendly')+(m.selected?' locked':'')} style={{left:(m.x+1)*50+'%',top:(1-m.y)*50+'%'}}><i/><small>{m.selected?(m.id==='landmark'?(hud.targetName+' · '+display(hud.targetDistance)):'LOCKED'):m.name}</small></div>)}
+    {marks.filter(m=>details||m.selected||m.primary||m.team==='powerup').slice(0,details?16:4).map(m=><div key={m.id} className={'nf-target '+(m.team==='enemy'?'hostile':m.team==='nav'?'nav':m.team==='powerup'?'powerup':'friendly')+(m.selected?' locked':'')+(m.primary?' mission-mark':'')} style={{left:(m.x+1)*50+'%',top:(1-m.y)*50+'%'}}><i/><small>{m.team==='nav'&&m.name?(m.selected?m.name+' · '+display(hud.targetDistance):m.name):m.selected?(m.id==='landmark'?(hud.targetName+' · '+display(hud.targetDistance)):'LOCKED'):m.name}</small></div>)}
     <div className="nf-flight-bottom"><div className="nf-meters"><Meter label="Shield" value={hud.shield??game.shield}/><Meter label="Hull" value={hud.hull??game.hull} tone="hull"/></div><div className="nf-speed"><b>{display(hud.speed??game.speed)}</b><small>SPEED</small></div>{details&&<div className="nf-meters nf-secondary-meters"><Meter label="Energy" value={hud.energy??game.energy} tone="energy"/><Meter label="Boost" value={hud.boost??game.boost} tone="energy"/></div>}</div>
     <div className="nf-left-controls"><button className="nf-fire" aria-label="Fire" {...holdProps('fire')} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();keys.current.add('fire')}}} onKeyUp={e=>{if(e.key==='Enter')keys.current.delete('fire')}} onBlur={()=>keys.current.delete('fire')}>Fire<small>HOLD · F</small></button>{touch&&<div className="nf-engine-controls"><button aria-pressed={cruising} className={cruising?'active':''} onClick={toggleCruise}>{cruising?'Cruise on':'Cruise'}</button><button {...holdProps('shift')}>Boost</button><button {...holdProps(' ')}>Brake</button></div>}</div>
     {touch&&<div className="nf-right-steering"><div className="nf-stick" role="group" aria-label="Drag to steer" onPointerDown={e=>steerStick(e,true)} onPointerMove={e=>steerStick(e)} onPointerUp={releaseStick} onPointerCancel={releaseStick} onLostPointerCapture={releaseStick}><span ref={stickKnob}/><small>STEER</small></div></div>}

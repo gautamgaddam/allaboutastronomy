@@ -202,3 +202,7 @@
 @media(max-width:600px){.nf-nav-guide{bottom:300px;max-height:29dvh;overflow:hidden;width:min(220px,53vw)}.nf-difficulty button{min-height:44px}.nf-clean .nf-objective{top:72px;max-width:min(290px,72vw)}}
 @media(max-width:760px){.nf-mission-stack{top:68px;left:12px;width:min(420px,calc(100% - 24px))}}
 @media(max-width:600px){.nf-mission-stack{top:72px}.nf-clean .nf-mission-stack .nf-objective{max-width:min(290px,72vw)}.nf-clean .nf-mission-stack .nf-comms{max-width:calc(100vw - 24px)}}
+.nf-survey{display:grid;justify-items:start;gap:5px;margin-top:7px;color:#d1e9eb;font-size:13px}
+.nf-survey button{pointer-events:auto;min-height:44px;padding:6px 12px;background:#17494d;color:white;border:1px solid #85d5ca;border-radius:4px}
+.nf-survey progress{width:min(230px,100%);accent-color:#82dfd1}
+.nf-target.nav.mission-mark small{display:block}

@@ -488,3 +488,29 @@ test('a ship stays above the same Elysium island surface used by the renderer', 
   assert.ok(hit,'terrain impact is reported');
   assert.ok(state.shield<100,'terrain impact costs shields');
 });
+
+test('Lost Signals guides the pilot to the beacon even with the relay selected', () => {
+  const state = createGame('spectre', 'story', 3);
+  const relay = state.landmarks.find(l => l.id === 'relay');
+  const beacon = state.landmarks.find(l => l.id === 'beacon');
+  state.pos.copy(relay.pos);
+  selectTarget(state, relay.id);
+  assert.equal(getSnapshot(state).survey.inRange, false);
+  assert.equal(scanTarget(state), false);
+  assert.equal(state.targetId, beacon.id);
+  state.pos.copy(beacon.pos);
+  selectTarget(state, relay.id);
+  assert.equal(getSnapshot(state).survey.inRange, true);
+  assert.equal(scanTarget(state), true);
+  ticks(state, .5);
+  assert.ok(state.scanProgress > 0 && state.scanProgress < 1);
+  state.pos.copy(relay.pos);
+  ticks(state, STEP);
+  assert.equal(state.scanning, false);
+  assert.equal(state.missionStatus, 'active');
+  state.pos.copy(beacon.pos);
+  assert.equal(scanTarget(state), true);
+  ticks(state, 2);
+  assert.equal(state.missionStatus, 'success');
+  assert.ok(!state.scanned.has(relay.id));
+});

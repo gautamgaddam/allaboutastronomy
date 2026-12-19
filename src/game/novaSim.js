@@ -307,13 +307,20 @@ function nearestLandmark(s,kind){
   const list=s.landmarks.filter(l=>!kind||l.kind===kind);
   return list.length?list.reduce((a,b)=>a.pos.distanceToSquared(s.pos)<b.pos.distanceToSquared(s.pos)?a:b):null;
 }
+const scanRange = landmark => landmark.radius + 20;
+function missionScanLandmark(s) {
+  const mission = chooseMission(s);
+  if (mission?.kind === 'scan') return s.landmarks.find(l => l.id === mission.landmark);
+}
 export function scanTarget(s){
   if(s.missionStatus!=='active'||s.hull<=0)return false;
-  const mission=chooseMission(s);
-  const t=s.landmarks.find(l=>l.id===s.targetId)||s.landmarks.find(l=>l.id===mission?.landmark)||nearestLandmark(s);
+  const t = missionScanLandmark(s)
+    || s.landmarks.find(l => l.id === s.targetId)
+    || s.landmarks.find(l => l.id === chooseMission(s)?.landmark)
+    || nearestLandmark(s);
   if(!t)return false;
   const d=s.pos.distanceTo(t.pos);
-  if(d>t.radius+20){s.message='Approach '+t.name+' within '+(t.radius+20)+' navigation units to scan.';s.targetId=t.id;s.target=t.pos;s.targetName=t.name;s.manualTarget=true;return false;}
+  if(d>scanRange(t)){s.message='Approach '+t.name+' within ' +scanRange(t)+' navigation units to scan.';s.targetId=t.id;s.target=t.pos;s.targetName=t.name;s.manualTarget=true;return false;}
   if(s.scanned.has(t.id)){s.message=t.name+' already surveyed.';return false;}
   if(s.scanId===t.id&&s.scanning)return true;
   s.scanId=t.id;s.scanning=true;s.scanProgress=0;s.manualTarget=true;
@@ -594,7 +601,7 @@ function finishEntities(s){
 function updateScan(s,dt){
   if(!s.scanning)return;
   const t=s.landmarks.find(l=>l.id===s.scanId);
-  if(!t||s.pos.distanceTo(t.pos)>t.radius+25){s.scanning=false;s.scanProgress=0;s.message='Scan interrupted — leave the survey envelope and return.';return;}
+  if(!t||s.pos.distanceTo(t.pos)>t.radius+25){s.scanning=false;s.scanProgress=0;s.message='Scan interrupted. Return to scan range and restart the scan.';return;}
   s.scanProgress=clamp(s.scanProgress+dt/1.6,0,1);
   if(s.scanProgress>=1-1e-8){
     s.scanProgress=1;s.scanning=false;s.scanned.add(t.id);
@@ -697,6 +704,12 @@ export function stepGame(s,input,dt=FIXED_STEP){
 /** Plain HUD snapshot consumed by React, no Three.js references. */
 export function getSnapshot(s){
   const m=chooseMission(s),protectedEntity=s.entities.find(e=>['escort','carrier'].includes(e.role));
+  const landmark = missionScanLandmark(s);
+  const distance = landmark && s.pos.distanceTo(landmark.pos);
+  const survey = landmark ? {
+    name: landmark.name, distance, range: scanRange(landmark),
+    inRange: distance <= scanRange(landmark)
+  } : null;
   return {shipId:s.shipId,shipName:stats(s.shipId).name,mode:s.mode,sector:s.sector,sectorName:SECTORS[s.sector].name,
     difficulty:s.difficulty,powerups:s.powerups.map(p=>({id:p.id,kind:p.kind,pos:p.pos.toArray()})),weaponBoostSeconds:s.weaponBoostSeconds,
     time:s.time,speed:s.speed,hull:s.hull,shield:s.shield,energy:s.energy,heat:s.heat,boost:s.boost,boosting:s.boosting,throttle:s.throttle,assist:s.assist,
@@ -704,7 +717,7 @@ export function getSnapshot(s){
     objective:s.objective,objectiveProgress:s.objectiveProgress,objectiveTotal:s.objectiveTotal,message:s.message,
     targetId:s.targetId,targetName:s.targetName,targetDistance:s.target?s.pos.distanceTo(s.target):null,
     distance:s.target?s.pos.distanceTo(s.target):null,enemyCount:s.entities.filter(e=>e.team==='enemy'&&!e.dead&&e.hull>0).length,
-    canScan:s.landmarks.some(l=>s.pos.distanceTo(l.pos)<l.radius+20&&!s.scanned.has(l.id)),canDock:canDock(s),
+    survey, canScan:survey ? survey.inRange : s.landmarks.some(l=>s.pos.distanceTo(l.pos)<=scanRange(l)&&!s.scanned.has(l.id)),canDock:canDock(s),
     scanning:s.scanning,scanProgress:s.scanProgress,docked:s.docked,credits:s.credits,kills:s.kills,
     discoveries:[...s.discoveries],completedMissions:[...s.completedMissions],bossPhase:s.bossPhase,paused:s.paused,
     allyHull:protectedEntity?100*protectedEntity.hull/protectedEntity.maxHull:null};
