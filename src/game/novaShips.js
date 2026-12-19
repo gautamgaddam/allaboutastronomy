@@ -68,7 +68,7 @@ function palette(s) {
     accent: mat(s.color, .45, .35),
     muted: mat(enemy ? '#733040' : '#2f6583', .6, .44),
     glass: new THREE.MeshPhysicalMaterial({color:enemy?'#5d2738':'#153946',metalness:.35,roughness:.08,clearcoat:1,clearcoatRoughness:.035,envMapIntensity:2.2,emissive:enemy?'#41101b':'#0a2635',emissiveIntensity:.16}),
-    light: emissive(s.engineColor, 2.0),
+    light: emissive(s.engineColor, .65),
     signal: emissive(enemy ? '#ffc3a0' : '#fff5d3', .95),
     navGreen: emissive('#47f9c0', 1.5),
     navRed: emissive('#ff3954', 1.5)
@@ -186,8 +186,8 @@ function engine(b, x, y, rear, radius, length, name, rectangular = false) {
   b.torus(m.steel, radius*.88, radius*.05, [x,y,rear+.095]);
   b.torus(m.light, radius*.67, radius*.041, [x,y,rear+.10], [0,0,0], 6,24);
   b.cyl(m.dark, radius*.69, radius*.68, .11, [x,y,rear+.055], [Math.PI/2,0,0], 16);
-  b.glow('engine_core_'+name, new THREE.CylinderGeometry(radius*.58, radius*.51, .075, 20), [x,y,rear+.118],[Math.PI/2,0,0],null,3.1);
-  b.glow('engine_hot_'+name, new THREE.CylinderGeometry(radius*.19, radius*.17,.052,12), [x,y,rear+.165],[Math.PI/2,0,0],'#d8f6ff',2.3);
+  b.glow('engine_core_'+name, new THREE.CylinderGeometry(radius*.48, radius*.43, .075, 20), [x,y,rear+.118],[Math.PI/2,0,0],null,.82);
+  b.glow('engine_hot_'+name, new THREE.CylinderGeometry(radius*.19, radius*.17,.052,12), [x,y,rear+.165],[Math.PI/2,0,0],null,1.0);
   b.socket('engine_main_'+name,[x,y,rear+.20],true);
   for(let j=0;j<12;j++){
     const a=j*Math.PI/6;

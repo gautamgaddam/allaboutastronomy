@@ -310,10 +310,10 @@ export function createCompatibilityWorld(canvas){
   // Draw before the hull and only when the nozzle faces the camera.
   const aft=V(0,0,1).applyQuaternion(q),toward=cam.position.clone().sub(pos).normalize();
   if(aft.dot(toward)<.35)return;
-  const opacity=clamp(power*.4,0,.45);
+  const opacity=clamp(power*.25,0,.30);
   for(const e of g.engines){const a=V().copy(e.pos).applyQuaternion(q).add(pos),b=V().copy(e.pos).add(V(0,0,.65+power*1.4).multiplyScalar(g.scale)).applyQuaternion(q).add(pos);const p=screen(a),to=screen(b);if(!p||!to)continue;
    const r=Math.max(.7,e.r*focal/p.z);
-   const grad=ctx.createLinearGradient(p.x,p.y,to.x,to.y);grad.addColorStop(0,'rgba(255,241,215,'+opacity+')');grad.addColorStop(.45,'rgba(167,211,221,'+opacity*.35+')');grad.addColorStop(1,'rgba(167,211,221,0)');ctx.strokeStyle=grad;ctx.lineCap='round';ctx.lineWidth=Math.max(.7,r*.45);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(to.x,to.y);ctx.stroke();
+   const grad=ctx.createLinearGradient(p.x,p.y,to.x,to.y);grad.addColorStop(0,'rgba(170,201,205,'+opacity+')');grad.addColorStop(.45,'rgba(167,211,221,'+opacity*.35+')');grad.addColorStop(1,'rgba(167,211,221,0)');ctx.strokeStyle=grad;ctx.lineCap='round';ctx.lineWidth=Math.max(.7,r*.45);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(to.x,to.y);ctx.stroke();
   }
  }
  function drawShot(shot){const p=screen(shot.pos),b=screen(shot.prev||shot.pos);if(!p||!b)return;const col=TEAM[shot.team]||TEAM.player;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=col+'64';ctx.lineWidth=shot.kind==='plasma'?7:4;ctx.stroke();ctx.strokeStyle=col;ctx.lineWidth=shot.kind==='plasma'?3:1.5;ctx.stroke();}

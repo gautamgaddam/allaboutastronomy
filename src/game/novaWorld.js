@@ -192,7 +192,7 @@ function asteroidField(sector){
  return root;
 }
 const metal=(c=0x7e8996,m=.68,r=.42)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
-const emit=(color)=>new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:2.6,roughness:.4});
+const emit=(color,intensity=1.15)=>new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:intensity,roughness:.4});
 function mesh(parent,geo,mat,pos=[0,0,0],rot){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(rot)m.rotation.set(...rot);parent.add(m);return m;}
 function box(parent,size,mat,pos,rot){return mesh(parent,new THREE.BoxGeometry(...size),mat,pos,rot);}
 function tube(parent,r,thick,mat,pos=[0,0,0],rot=[0,0,0],arc=TAU){return mesh(parent,new THREE.TorusGeometry(r,thick,10,76,arc),mat,pos,rot);}
@@ -280,16 +280,16 @@ function setupRenderer(canvas){
  let renderer;
  try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});}
  catch(err){throw new Error('A WebGL2-compatible GPU is required for NOVA FRONTIER. '+(err?.message||''));}
- renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.setClearColor(0x02040a);
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;renderer.setClearColor(0x02040a);
  return renderer;
 }
 // Prefiltered environment supplies broad specular highlights on the metal hulls.
 function installEnvironment(renderer,scene){
  const generator=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment(),target=generator.fromScene(room,.06);
- scene.environment=target.texture;scene.environmentIntensity=.65;room.dispose();generator.dispose();return target;
+ scene.environment=target.texture;scene.environmentIntensity=.18;room.dispose();generator.dispose();return target;
 }
 function cinematicPipeline(renderer,scene,camera){
- const composer=new EffectComposer(renderer),bloom=new UnrealBloomPass(new THREE.Vector2(640,360),.28,.65,1.05);
+ const composer=new EffectComposer(renderer),bloom=new UnrealBloomPass(new THREE.Vector2(640,360),.045,.06,1.65);
  composer.addPass(new RenderPass(scene,camera));composer.addPass(bloom);composer.addPass(new OutputPass());let width=0,height=0;
  return {render(v,quality,dt){if(quality==='high'){let w=Math.round(v.w*v.dpr),h=Math.round(v.h*v.dpr);if(w!==width||h!==height){width=w;height=h;composer.setPixelRatio(1);composer.setSize(w,h);}composer.render(dt);}else renderer.render(scene,camera);},dispose(){for(const pass of composer.passes)pass.dispose?.();composer.dispose();}};
 }
@@ -304,7 +304,7 @@ function attachJets(ship,color){
   const jet=new THREE.Group();
   const mat=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
   const core=new THREE.Mesh(new THREE.ConeGeometry(.18,2.0,12,1,true),mat);core.rotation.x=PI/2;core.position.z=1;jet.add(core);
-  const inner=new THREE.Mesh(new THREE.ConeGeometry(.09,1.3,8,1,true),new THREE.MeshBasicMaterial({color:0xfff1d6,transparent:true,opacity:.52,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));inner.rotation.x=PI/2;inner.position.z=.65;jet.add(inner);
+  const inner=new THREE.Mesh(new THREE.ConeGeometry(.09,1.3,8,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.30,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));inner.rotation.x=PI/2;inner.position.z=.65;jet.add(inner);
   socket.add(jet);jets.push(jet);
  }return jets;
 }
@@ -315,11 +315,11 @@ function newShipVisual(id,team='ally'){
 }
 // Boost trails use elapsed time and fixed sampling, independent of render FPS.
 function flightTrails(scene){
- const count=25,lanes=4,lifetime=.38,interval=1/60;
+ const count=16,lanes=4,interval=1/60;
  const positions=new Float32Array(count*lanes*6),colors=new Float32Array(count*lanes*6),indices=[],history=[];
  for(let lane=0;lane<lanes;lane++)for(let j=0;j<count-1;j++){let a=(lane*count+j)*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));geo.setAttribute('color',new THREE.BufferAttribute(colors,3).setUsage(THREE.DynamicDrawUsage));geo.setIndex(indices);
- const material=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
+ const material=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.14,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
  const ribbon=new THREE.Mesh(geo,material);ribbon.frustumCulled=false;scene.add(ribbon);let lastId='',lastSector=-1,clock=0,nextSample=0,previous=null;
  const a=V(),b=V(),side=V(),eye=V();
  return (player,state,camera,dt,mode)=>{
@@ -329,6 +329,8 @@ function flightTrails(scene){
   if(previous?.[0]&&next[0]&&previous[0].distanceTo(next[0])>200){history.length=0;previous=null;nextSample=clock;}
   if(!state.boosting||mode==='cockpit'){history.length=0;nextSample=clock;previous=next;ribbon.visible=false;return;}
   while(nextSample<=clock){const t=dt>0?clamp((nextSample-(clock-dt))/dt):1;history.unshift({t:nextSample,p:next.map((p,i)=>previous?.[i]?previous[i].clone().lerp(p,t):p.clone())});nextSample+=interval;}
+  // Limit the trail's length so the chase camera stays behind it at full boost.
+  const lifetime = Math.min(.22, 7 / Math.max(1, state.speed));
   previous=next;while(history.length&&(clock-history.at(-1).t>lifetime||history.length>count))history.pop();
   ribbon.visible=history.length>2&&state.speed>10;if(!ribbon.visible)return;
   for(let lane=0;lane<lanes;lane++)for(let j=0;j<count;j++){
@@ -372,7 +374,7 @@ export function createWorld(canvas){
  const renderer=setupRenderer(canvas),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(66,1,.16,33000);
  const env=new THREE.Group(),entityRoot=new THREE.Group();scene.add(env,entityRoot,camera);
  const cockpit=createCockpitView(camera);
- const ambient=new THREE.HemisphereLight(0x9bc9ed,0x243348,.78),key=new THREE.DirectionalLight(0xffe1bf,2.65),fill=new THREE.DirectionalLight(0x81bfff,.50);
+ const ambient=new THREE.HemisphereLight(0x9bc9ed,0x243348,.78),key=new THREE.DirectionalLight(0xffe1bf,1.85),fill=new THREE.DirectionalLight(0x81bfff,.50);
  fill.position.set(70,45,90);scene.add(ambient,key,fill);
  const imageLighting=installEnvironment(renderer,scene),pipeline=cinematicPipeline(renderer,scene,camera);
  const trails=flightTrails(scene),shots=shotsBatch(scene),effects=effectsBatch(scene),models=new Map(),pickupModels=new Map();let player=null,sector=-1,sky=null,worldBodies=[],worldLandmarks=[],water=null,camReady=false,prevMode='',disposed=false,viewport={w:1,h:1,dpr:1},lastTime=0;
@@ -435,8 +437,8 @@ export function createWorld(canvas){
 }
 
 function previewHangar(){
- const h=new THREE.Group(),floor=metal(0x253744,.78,.36),steel=metal(0x435867,.66,.38),dark=metal(0x17242e,.7,.47),trim=metal(0x758894,.7,.38);
- const strip=emit(0xb3e8ff),amber=emit(0xffa54c),blue=emit(0x37b9f2);
+ const h=new THREE.Group(),floor=metal(0x253744,.42,.72),steel=metal(0x435867,.48,.64),dark=metal(0x17242e,.7,.47),trim=metal(0x758894,.7,.38);
+ const strip=emit(0x658fa0,.48),amber=emit(0xb47945,.55),blue=emit(0x398299,.52);
  // Architecture is expressed in ship-length units, so the same bay comfortably accommodates a carrier.
  box(h,[6.2,.12,6.7],floor,[0,-.06,0]);
  const platform=mesh(h,new THREE.CylinderGeometry(.83,.93,.05,64),dark,[0,.022,0]);
@@ -497,10 +499,10 @@ function previewHangar(){
 export function createShipPreview(canvas,initialId){
  const renderer=setupRenderer(canvas),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(44,1,.12,5000),group=new THREE.Group();
  scene.background=new THREE.Color(0x071019);scene.add(group);
- renderer.toneMappingExposure=.86;const imageLighting=installEnvironment(renderer,scene),pipeline=cinematicPipeline(renderer,scene,camera);
- const key=new THREE.DirectionalLight(0xffe9d9,2.15);key.position.set(-20,28,-21);
- const fill=new THREE.DirectionalLight(0x8dcfff,.9);fill.position.set(23,7,-12);
- const back=new THREE.DirectionalLight(0xc7eaff,1.0);back.position.set(0,18,35);
+ renderer.toneMappingExposure=.78;const imageLighting=installEnvironment(renderer,scene),pipeline=cinematicPipeline(renderer,scene,camera);
+ const key=new THREE.DirectionalLight(0xffe9d9,1.55);key.position.set(-20,28,-21);
+ const fill=new THREE.DirectionalLight(0x8dcfff,.46);fill.position.set(23,7,-12);
+ const back=new THREE.DirectionalLight(0xc7eaff,.58);back.position.set(0,18,35);
  scene.add(key,fill,back,new THREE.HemisphereLight(0x96bcd9,0x263746,.9));
  const hangar=previewHangar();scene.add(hangar);
  const sky=createSky(1,V(-.6,.4,.7).normalize());sky.scale.setScalar(.245);scene.add(sky);
