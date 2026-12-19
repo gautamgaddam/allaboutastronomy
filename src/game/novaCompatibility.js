@@ -342,6 +342,7 @@ export function createCompatibilityWorld(canvas){
    else if(o.type==='landmark'){const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(.12,.18,.1+(Number(state.time)||0)*.008));drawMesh(o.l.g,o.l.pos,q,null,1,true);}
    else{const {e,p,r}=o,g=r<70?simplifiedShip(e.shipId):shipMesh(e.shipId);if(r<3){ctx.fillStyle=TEAM[e.team]||TEAM.ally;ctx.fillRect(p.x-1,p.y-1,2,2);}else{drawEngines(g,e.pos,e.q,.55,e.team);drawMesh(g,e.pos,e.q,null,1,true);}}
   }
+  for(const pickup of state.powerups||[]){const p=screen(pickup.pos?.isVector3?pickup.pos:tmp2.fromArray(pickup.pos));if(!p)continue;const r=clamp(5*focal/p.z,3,26);ctx.save();ctx.translate(p.x,p.y);ctx.rotate((Number(state.time)||0)*.8);ctx.strokeStyle='#70ffe0';ctx.lineWidth=2;ctx.shadowColor='#42e6d5';ctx.shadowBlur=15;ctx.strokeRect(-r,-r,r*2,r*2);ctx.rotate(Math.PI/4);ctx.fillStyle='#b8fff0';ctx.fillRect(-r*.42,-r*.42,r*.84,r*.84);ctx.restore();}
   for(const shot of (state.shots||[]).slice(0,450))drawShot(shot);
   for(const effect of (state.effects||[]).slice(0,90))drawEffect(effect);
   if(mode!=='cockpit'){const g=shipMesh(state.shipId);drawEngines(g,state.pos,state.q,(state.throttle||0)*(state.boosting?1.3:.6),'player');drawMesh(g,state.pos,state.q,null,1.09,true);}

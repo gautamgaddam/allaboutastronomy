@@ -4,9 +4,26 @@
 
 Build an original, choice driven space flight RPG from the existing playable campaign. Keep the eight chapter flight game working while adding decisions that change missions, relationships, and endings. The current game is a playable prototype: eight chapters, three sectors, three playable allied ships, FPP/TPP views, combat, scans, docking, and a separate cooperative patrol. One chapter-five decision changes the relay fight and brings Kade into the siege. A full branching RPG, on-foot play, and open world are not present.
 
-The immediate milestone is to make the existing choice durable and establish explicit simulation and story rules before adding more branches.
+The latest playable milestone is a more varied flight campaign. Missions ask the player to escort, extract information, break through a blockade, defend a capital ship, or disable a boss. Combat supports these goals instead of defining every goal. Easy, Medium, and Hard alter enemy pressure, and collectible overcharge cells add temporary weapon progression. The hangar lighting, Elysium HUD, and structure labels have been revised. This pass passed 34 automated tests, a production build, and desktop/mobile browser inspection.
 
 Milestone 1 is implemented: Kade's route is saved and restored, co-op hits use ship size and armor, and Elysium island terrain has a shared visual and collision height sample. The combined gate passed with 32 tests and a production build. Co-op weapon resource parity and timer catch-up remain open for the next rules pass.
+
+## Current campaign pass
+
+| Chapter | Primary goal | Pressure and decision |
+| --- | --- | --- |
+| 1. First Flight | Stop the two scouts threatening Aurora Outpost. | Teaches targeting, movement, and shields. |
+| 2. The Invasion | Keep Tal's civilian transport alive until it docks. | Interceptors pressure the transport; shooting them buys time. |
+| 3. Into the Shadows | Disable the Ravager blocking the corridor, then reach the Vesper rally beacon. | Other patrols can be fought or evaded. |
+| 4. Lost Signals | Scan Sera's distress beacon. | A patrol tries to interrupt the survey; escape remains valid. |
+| 5. Behind Enemy Lines | Scan the Dominion relay. | Jam or trust Kade changes the allied and hostile presence. |
+| 6. The Great Siege | Keep the Leviathan carrier operational through the defense window. | Destroying attackers reduces incoming pressure; survival is the goal. |
+| 7. Eclipse Rising | Disable Veyr's shield, command armor, and reactor. | Escorts protect the boss but do not define victory. |
+| 8. A New Frontier | Reach the liberated Helion Gateway. | Navigation closes the campaign. |
+
+Easy, Medium, and Hard alter hostile pressure and damage through the fixed-step simulation. Temporary overcharge pickups increase player shot damage for a visible duration, then expire automatically. Pickup placement, collection, damage, and expiry are deterministic. The flight Details panel states each structure's role: Aurora Outpost docks and repairs, the distress beacon and Dominion relay can be scanned, and the gateway is a navigation destination. Visual markers agree with the sim's interaction radius.
+
+The next campaign step is to add a second durable choice in an earlier chapter, then give it a concrete consequence in a later encounter and ending. After that, add pilot roles and persistent earned upgrades, distinct enemy attack tells, and authored points of interest. The current overcharge is temporary and resets on retry; a permanent upgrade inventory and branching ending are still design and implementation work. Encounter variety follows the objective taxonomy used in [Ubisoft's GDC 2023 battle design discussion](https://news.ubisoft.com/en-us/article/3NxX4lLLU7pkebcFDaoOen/gdc-2023-how-mario-rabbids-sparks-of-hope-improved-procedural-generation-with-layered-battles); difficulty selection follows the player control guidance in the [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/allow-gameplay-to-be-fine-tuned-by-exposing-as-many-variables-as-possible/).
 
 ## Known rule gaps found in the first audit
 

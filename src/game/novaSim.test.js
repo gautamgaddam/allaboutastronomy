@@ -77,6 +77,42 @@ test('story launches at chapter one and a clean selectable ship', () => {
   assert.ok(snapshot && typeof snapshot === 'object');
 });
 
+test('difficulty changes enemy durability and preserves the selected rule across retry', () => {
+  const easy=createGame('spectre','story',0,{},'easy');
+  const medium=createGame('spectre','story',0,{},'medium');
+  const hard=createGame('spectre','story',0,{},'hard');
+  const hull=s=>s.entities.find(e=>e.team==='enemy').maxHull;
+  assert.ok(hull(easy)<hull(medium));
+  assert.ok(hull(medium)<hull(hard));
+  assert.equal(getSnapshot(hard).difficulty,'hard');
+  retryMission(hard);
+  assert.equal(hard.difficulty,'hard');
+  assert.equal(hull(hard),hull(createGame('spectre','story',0,{},'hard')));
+  assert.equal(createGame('spectre','story',0,{},'invalid').difficulty,'medium');
+});
+
+test('weapon overcharge pickup increases shot damage then expires on fixed simulation time', () => {
+  const state=createGame('spectre','free');
+  for(const enemy of state.entities)if(enemy.team==='enemy')enemy.dead=true;
+  stepGame(state,new Set(['fire']),STEP);
+  const standard=state.shots.find(shot=>shot.ownerId==='player').damage;
+  state.shots=[];state.cooldown=0;
+  const pickup=state.powerups[0];
+  state.pos.copy(pickup.pos);
+  const events=stepGame(state,NONE,STEP);
+  assert.ok(events.some(event=>event.type==='powerup'));
+  assert.ok(!state.powerups.some(p=>p.id===pickup.id));
+  assert.ok(getSnapshot(state).weaponBoostSeconds>29);
+  stepGame(state,new Set(['fire']),STEP);
+  const boosted=state.shots.find(shot=>shot.ownerId==='player').damage;
+  assert.ok(boosted>standard*1.5);
+  ticks(state,31);
+  assert.equal(state.weaponBoostSeconds,0);
+  state.cooldown=0;state.shots=[];
+  stepGame(state,new Set(['fire']),STEP);
+  assert.equal(state.shots.find(shot=>shot.ownerId==='player').damage,standard);
+});
+
 test('selecting another ship changes gameplay handling, not merely the label', () => {
   const interceptor = createGame('spectre', 'free');
   const gunship = createGame('titan', 'free');
@@ -229,21 +265,41 @@ test('all eight authored chapter objectives resolve in order and final gate comp
     assert.equal(state.missionStatus, 'active');
     const m = MISSIONS[i];
     if (m.kind === 'escort') {
-      clear(); ticks(state, 0.1);
-      assert.equal(state.missionStatus, 'active', 'clearing enemies alone is not enough for the escort');
+      assert.ok(enemies(state).length > 0);
+      ticks(state, 0.1);
+      assert.equal(state.missionStatus, 'active', 'the transport has not docked');
       const transport = state.entities.find(e => e.role === 'escort');
       transport.pos.copy(transport.destination);
       ticks(state, 0.2);
       assert.ok(state.escortArrived);
+      assert.ok(enemies(state).length > 0, 'escort can finish without destroying every attacker');
+    } else if (m.kind === 'breakthrough') {
+      const blocker = state.entities.find(e => e.id === 'corridor-blocker');
+      assert.ok(blocker);
+      blocker.hull = 0;
+      ticks(state, 0.1);
+      assert.equal(state.missionStatus, 'active', 'opening the corridor alone is insufficient');
+      const rally = state.landmarks.find(l => l.id === m.landmark);
+      state.pos.copy(rally.pos);
+      ticks(state, 0.1);
+      assert.ok(enemies(state).length > 0, 'remaining patrols are optional');
     } else if (m.kind === 'scan') {
-      clear(); ticks(state, 0.1);
-      assert.equal(state.missionStatus, 'active', 'clearing enemies alone is not enough for a scan mission');
+      assert.ok(enemies(state).length > 0);
+      ticks(state, 0.1);
+      assert.equal(state.missionStatus, 'active', 'a survey needs data');
       const landmark = state.landmarks.find(l => l.id === m.landmark);
       assert.ok(selectTarget(state, landmark.id));
       assert.equal(scanTarget(state), false, 'cannot scan from outside the survey range');
       state.pos.copy(landmark.pos);
       ticks(state, 2, new Set(['x']));
       assert.ok(state.scanned.has(landmark.id));
+      assert.ok(enemies(state).length > 0, 'a scan can succeed while the patrol remains');
+    } else if (m.kind === 'defend') {
+      assert.ok(state.entities.find(e => e.id === 'aurora-carrier'));
+      clear();
+      ticks(state, m.holdSeconds - 1);
+      assert.equal(state.missionStatus, 'active', 'clearing enemies cannot bypass the hold timer');
+      ticks(state, 1.2);
     } else if (m.kind === 'boss') {
       const boss = state.entities.find(e => e.id === 'eclipse-boss');
       boss.shield = 0; ticks(state, 0.1);
@@ -252,7 +308,8 @@ test('all eight authored chapter objectives resolve in order and final gate comp
       boss.hull = 90; ticks(state, 0.1);
       assert.equal(state.bossPhase, 3);
       assert.equal(state.missionStatus, 'active');
-      clear(); ticks(state, 0.1);
+      boss.hull = 0; ticks(state, 0.1);
+      assert.ok(enemies(state).length > 0, 'escorts remain when the boss is disabled');
     } else if (m.kind === 'arrival') {
       ticks(state, 0.1);
       assert.equal(state.missionStatus, 'active', 'gateway arrival is not automatic');
@@ -360,8 +417,13 @@ test('a deterministic pilot completes the whole campaign via real weapons, trave
   let shotCount = 0, hitCount = 0;
   for (let chapter = 0; chapter < MISSIONS.length; chapter++) {
     for (let i = 0; i < 60 * 120 && state.missionStatus === 'active'; i++) {
-      const target = enemies(state).sort((a, b) => a.pos.distanceTo(state.pos) - b.pos.distanceTo(state.pos))[0];
       const mission = MISSIONS[state.missionIndex];
+      const live = enemies(state).sort((a, b) => a.pos.distanceTo(state.pos) - b.pos.distanceTo(state.pos));
+      const target = mission.kind === 'breakthrough'
+        ? live.find(e => e.id === 'corridor-blocker')
+        : mission.kind === 'boss'
+          ? live.find(e => e.id === 'eclipse-boss')
+          : mission.kind === 'scan' || mission.kind === 'arrival' ? null : live[0];
       const keys = [];
       // Idealized auto-aim removes dependence on human steering skill. This does not
       // modify health, rewards, mission flags, positions, velocities or objectives.
@@ -371,14 +433,15 @@ test('a deterministic pilot completes the whole campaign via real weapons, trave
         state.q.setFromRotationMatrix(look.lookAt(state.pos, intercept, up));
         selectTarget(state, target.id);
         keys.push('fire', range > 220 ? 'w' : range < 75 ? 's' : ' ');
-      } else if (mission.landmark && !state.scanned.has(mission.landmark)) {
+      } else if (mission.landmark &&
+        (mission.kind === 'breakthrough' || !state.scanned.has(mission.landmark))) {
         const landmark = state.landmarks.find(l => l.id === mission.landmark);
         selectTarget(state, landmark.id);
         state.q.setFromRotationMatrix(look.lookAt(state.pos, landmark.pos, up));
         if (state.pos.distanceTo(landmark.pos) > landmark.radius * 0.65) keys.push('w');
         else {
           keys.push(' ');
-          if (!state.scanning) scanTarget(state);
+          if (mission.kind === 'scan' && !state.scanning) scanTarget(state);
         }
       } else {
         keys.push(' ');

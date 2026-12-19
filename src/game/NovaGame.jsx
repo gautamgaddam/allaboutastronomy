@@ -17,6 +17,11 @@ function persist(p) { try { localStorage.setItem(SAVE_KEY,JSON.stringify(p)); } 
 const clamp = (n,a,b)=>Math.max(a,Math.min(b,n));
 const display = n=>Math.round(Number(n)||0).toLocaleString('en-US');
 const keyMap = new Set(['w','s','a','d','r','v','q','e','arrowup','arrowdown','arrowleft','arrowright',' ','shift','f','fire']);
+const LANDMARK_GUIDE = [
+  [{name:'Aurora Outpost',role:'Dock at low speed with C to repair and rearm.',pos:[-160,50,-460]}],
+  [{name:'Distress Beacon',role:'Scan nearby with X to recover the missing crew signal.',pos:[130,35,-410]},{name:'Dominion Relay',role:'Scan nearby with X to gather route intelligence.',pos:[-180,75,-500]}],
+  [{name:'Helion Gateway',role:'Fly through its center to complete the final route.',pos:[0,20,-900]}]
+];
 
 function HangarView({shipId}) {
   const canvas=useRef(null), preview=useRef(null);
@@ -39,7 +44,7 @@ function Meter({label,value,max=100,tone=''}) {
 }
 function Menu({save,onLaunch,onExit}) {
   const [shipId,setShip]=useState(SHIP_CATALOG.some(s=>s.id===save.ship&&s.playable)?save.ship:'spectre');
-  const [mode,setMode]=useState('story'),[chapter,setChapter]=useState(save.unlocked);
+  const [mode,setMode]=useState('story'),[chapter,setChapter]=useState(save.unlocked),[difficulty,setDifficulty]=useState('medium');
   const [filter,setFilter]=useState('all');
   const [coop,setCoop]=useState(false),[server,setServer]=useState('http://localhost:8787'),[room,setRoom]=useState('frontier'),[pilot,setPilot]=useState('Pilot'),[joining,setJoining]=useState(false),[joinError,setJoinError]=useState('');
   const ship=getShipSpec(shipId);
@@ -59,7 +64,8 @@ function Menu({save,onLaunch,onExit}) {
         <button className={mode==='free'?'selected':''} onClick={()=>setMode('free')}><b>Free roam</b><small>Explore three sectors</small></button>
       </div>
       {mode==='story'&&<label className="nf-chapter">Chapter<select value={chapter} onChange={e=>setChapter(+e.target.value)}>{MISSIONS.map((m,i)=><option key={i} value={i} disabled={i>save.unlocked}>{i+1}. {m.title||m.name}{i>save.unlocked?' · Locked':''}</option>)}</select></label>}
-      <button className="nf-launch" disabled={!canLaunch} onClick={()=>onLaunch(shipId,mode,chapter)}>{canLaunch?(mode==='story'?'Launch mission':'Enter free roam'):'Select a playable ship'}</button>
+      <fieldset className="nf-difficulty"><legend>Solo flight difficulty</legend>{[['easy','Easy'],['medium','Medium'],['hard','Hard']].map(([id,label])=><button type="button" key={id} aria-pressed={difficulty===id} className={difficulty===id?'selected':''} onClick={()=>setDifficulty(id)}>{label}</button>)}</fieldset>
+      <button className="nf-launch" disabled={!canLaunch} onClick={()=>onLaunch(shipId,mode,chapter,null,difficulty)}>{canLaunch?(mode==='story'?'Launch mission':'Enter free roam'):'Select a playable ship'}</button>
       <button className="nf-coop-link" disabled={!canLaunch} onClick={()=>{setJoinError('');setCoop(true)}}>Join cooperative patrol</button>
     </section>
     <section className="nf-ship-selector">
@@ -141,6 +147,8 @@ function Flight({game,session,save,onSave,onMenu}) {
         if(!session&&game.target&&!game.entities.some(e=>e.id===game.targetId&&e.hull>0)){
           const p=renderer.project(game.target);if(p?.visible)labels.push({id:'landmark',team:'nav',x:p.x,y:p.y,selected:true});
         }
+        for(const point of LANDMARK_GUIDE[game.sector]||[]){const p=renderer.project(point.pos);if(p?.visible)labels.push({id:point.name,team:'nav',x:p.x,y:p.y,selected:false,name:point.name});}
+        for(const pickup of game.powerups||[]){const p=renderer.project(pickup.pos);if(p?.visible)labels.push({id:pickup.id,team:'powerup',x:p.x,y:p.y,selected:false,name:'WEAPON OVERCHARGE'});}
         setMarks(labels);
         if(game.mode==='story'&&['success','complete'].includes(game.missionStatus)){
           const nextUnlocked=Math.min(MISSIONS.length-1,game.missionIndex+1);
@@ -189,12 +197,14 @@ function Flight({game,session,save,onSave,onMenu}) {
   return <main className={'nf-flight nf-clean'+(touch?' nf-has-touch':'')+(details?' nf-detailed':'')}>
     <canvas ref={canvas} className="nf-world" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onLostPointerCapture={pointerUp} onContextMenu={e=>e.preventDefault()}/>
     <div className="nf-flight-shade"/>
-    <header className="nf-flight-head"><div className="nf-flight-location"><strong>{sector.name}</strong></div><div className="nf-head-actions"><button aria-label={'Switch to '+(view==='chase'?'first person cockpit':'third person chase')+' view'} onClick={()=>action('camera')}>{view==='chase'?'TPP view':'FPP view'}</button><button aria-pressed={details} onClick={()=>setDetails(!details)}>{details?'Hide details':'Details'}</button><button onClick={()=>setPause(true)}>Pause</button></div></header>
-    <aside className="nf-objective"><p>{hud.objective||game.objective||'Explore the sector'}</p>{details&&<><strong>{game.mode==='story'?mission.title:sector.name}</strong><small>{hud.message||game.message}</small></>}</aside>
-    {game.mode==='story'&&!details&&<div className="nf-comms" aria-live="polite"><b>COMMS</b><span>{hud.message||game.message}</span></div>}
+    <header className="nf-flight-head"><div className="nf-flight-location"><small>HELION FLIGHT NETWORK · {session?'COOPERATIVE':(hud.difficulty||'medium').toUpperCase()}</small><strong>{sector.name}</strong></div><div className="nf-head-actions"><button aria-label={'Switch to '+(view==='chase'?'first person cockpit':'third person chase')+' view'} onClick={()=>action('camera')}>{view==='chase'?'TPP view':'FPP view'}</button><button aria-pressed={details} onClick={()=>setDetails(!details)}>{details?'Hide details':'Details'}</button><button onClick={()=>setPause(true)}>Pause</button></div></header>
+    <div className="nf-mission-stack"><aside className="nf-objective"><span className="nf-panel-kicker">{game.mode==='story'?`CHAPTER ${game.missionIndex+1} / ${MISSIONS.length}`:'SECTOR OBJECTIVE'}</span><p>{hud.objective||game.objective||'Explore the sector'}</p>{details&&<><strong>{game.mode==='story'?mission.title:sector.name}</strong><small>{hud.message||game.message}</small></>}</aside>
+    {game.mode==='story'&&!details&&<div className="nf-comms" aria-live="polite"><b>COMMS</b><span>{hud.message||game.message}</span></div>}</div>
+    {details&&<aside className="nf-nav-guide"><span className="nf-panel-kicker">NAVIGATION · {sector.name.toUpperCase()}</span>{(LANDMARK_GUIDE[game.sector]||[]).map(point=><div key={point.name}><b>{point.name}</b><small>{point.role}</small></div>)}{!session&&<div><b>Overcharge cell</b><small>Fly through the cyan pickup to boost weapon damage for 30 seconds.</small></div>}</aside>}
+    {(hud.weaponBoostSeconds||0)>0&&<div className="nf-weapon-boost" role="status">WEAPON OVERCHARGE <b>{Math.ceil(hud.weaponBoostSeconds)}s</b></div>}
     {((hud.heat??game.heat)>90||(hud.energy??game.energy)<8)&&<div className="nf-resource-warning" role="status">{(hud.heat??game.heat)>90?'Weapons cooling — release Fire':'Energy low — release Fire to recharge'}</div>}
     <div className="nf-reticle"><i/><b/></div>
-    {marks.filter(m=>details||m.selected).slice(0,details?12:1).map(m=><div key={m.id} className={'nf-target '+(m.team==='enemy'?'hostile':'friendly')+(m.selected?' locked':'')} style={{left:(m.x+1)*50+'%',top:(1-m.y)*50+'%'}}><i/>{m.selected&&<small>{m.id==='landmark'?(hud.targetName+' · '+display(hud.targetDistance)):'LOCKED'}</small>}</div>)}
+    {marks.filter(m=>details||m.selected||m.team==='powerup').slice(0,details?16:4).map(m=><div key={m.id} className={'nf-target '+(m.team==='enemy'?'hostile':m.team==='nav'?'nav':m.team==='powerup'?'powerup':'friendly')+(m.selected?' locked':'')} style={{left:(m.x+1)*50+'%',top:(1-m.y)*50+'%'}}><i/><small>{m.selected?(m.id==='landmark'?(hud.targetName+' · '+display(hud.targetDistance)):'LOCKED'):m.name}</small></div>)}
     <div className="nf-flight-bottom"><div className="nf-meters"><Meter label="Shield" value={hud.shield??game.shield}/><Meter label="Hull" value={hud.hull??game.hull} tone="hull"/></div><div className="nf-speed"><b>{display(hud.speed??game.speed)}</b><small>SPEED</small></div>{details&&<div className="nf-meters nf-secondary-meters"><Meter label="Energy" value={hud.energy??game.energy} tone="energy"/><Meter label="Boost" value={hud.boost??game.boost} tone="energy"/></div>}</div>
     <div className="nf-left-controls"><button className="nf-fire" aria-label="Fire" {...holdProps('fire')} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();keys.current.add('fire')}}} onKeyUp={e=>{if(e.key==='Enter')keys.current.delete('fire')}} onBlur={()=>keys.current.delete('fire')}>Fire<small>HOLD · F</small></button>{touch&&<div className="nf-engine-controls"><button aria-pressed={cruising} className={cruising?'active':''} onClick={toggleCruise}>{cruising?'Cruise on':'Cruise'}</button><button {...holdProps('shift')}>Boost</button><button {...holdProps(' ')}>Brake</button></div>}</div>
     {touch&&<div className="nf-right-steering"><div className="nf-stick" role="group" aria-label="Drag to steer" onPointerDown={e=>steerStick(e,true)} onPointerMove={e=>steerStick(e)} onPointerUp={releaseStick} onPointerCancel={releaseStick} onLostPointerCapture={releaseStick}><span ref={stickKnob}/><small>STEER</small></div></div>}
@@ -215,6 +225,6 @@ export default function NovaGame(){
   useEffect(()=>{const title=document.title;document.title='Nova Frontier — The Helion War';return()=>{document.title=title}},[]);
   function saveProgress(patch){setSave(old=>{const next=mergeProgress(old,patch);if(old.unlocked===next.unlocked&&old.completed===next.completed&&old.ship===next.ship&&old.choices['enemy-lines']===next.choices['enemy-lines'])return old;persist(next);return next})}
   const [session,setSession]=useState(null);
-  function launch(ship,mode,chapter,roomSession=null){primeFlightAudio();const g=createGame(ship,mode==='multiplayer'?'free':mode,chapter,save.choices);setSession(roomSession);if(mode==='story')selectMission(g,chapter);saveProgress({ship});setGame(g)}
+  function launch(ship,mode,chapter,roomSession=null,difficulty='medium'){primeFlightAudio();const g=createGame(ship,mode==='multiplayer'?'free':mode,chapter,save.choices,difficulty);if(roomSession)g.powerups=[];setSession(roomSession);if(mode==='story')selectMission(g,chapter);saveProgress({ship});setGame(g)}
   return game?<Flight key={game.sessionId||'flight'} game={game} session={session} save={save} onSave={saveProgress} onMenu={()=>{if(session)leaveRoom(session);setSession(null);setGame(null)}}/>:<Menu save={save} onLaunch={launch} onExit={()=>{window.location.href='/'}}/>;
 }

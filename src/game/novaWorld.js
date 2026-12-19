@@ -356,6 +356,13 @@ function effectsBatch(scene){
  const glowTex=radialTexture(),items=[];for(let i=0;i<MAX_FX;i++){const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffad6c,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));sprite.visible=false;scene.add(sprite);items.push(sprite);}
  return list=>{for(let i=0;i<items.length;i++){const o=items[i],fx=list[i];o.visible=!!fx;if(!fx)continue;const t=clamp(1-fx.life/Math.max(fx.maxLife,.01)),size=fx.size||3;let scale=size*(.7+2.8*t);let color=fx.kind==='shield'?0x5ce8ff:fx.kind==='scan'||fx.kind==='warp'?0x79f0ff:fx.kind==='explosion'?0xffa448:factionColor(fx.team);o.material.color.set(color);o.material.opacity=(1-t)**1.6*(fx.kind==='explosion'?.9:.63);o.scale.set(scale,scale,1);o.position.copy(fx.pos);}};
 }
+function overchargeVisual(){
+ const root=new THREE.Group();
+ const core=new THREE.Mesh(new THREE.OctahedronGeometry(2.2,0),new THREE.MeshBasicMaterial({color:0xb8fff0,toneMapped:false}));
+ const shell=new THREE.Mesh(new THREE.OctahedronGeometry(3.7,0),new THREE.MeshBasicMaterial({color:0x3be6c9,transparent:true,opacity:.45,wireframe:true,depthWrite:false,toneMapped:false}));
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(5.2,.24,6,32),new THREE.MeshBasicMaterial({color:0x56eddc,transparent:true,opacity:.8,depthWrite:false,toneMapped:false}));
+ root.add(core,shell,ring);root.userData={core,shell,ring};return root;
+}
 const SECTORS=[
  {sun:[-6200,950,-7200],sunColor:0xffdcc0,planets:[{pos:[0,-4350,0],r:4100,kind:'ocean',seed:20,atmoColor:0x499dda},{pos:[4775,1850,-14250],r:610,kind:'gas',seed:77,ring:true},{pos:[-5375,1450,-12250],r:390,kind:'moon',seed:51}]},
  {sun:[-6000,1000,-3900],sunColor:0xb5dbff,planets:[{pos:[2825,-1225,-8250],r:1100,kind:'gas',seed:334,ring:true,atmoColor:0x916ddd},{pos:[-5000,3750,-13750],r:620,kind:'red',seed:459,atmoColor:0xc26c49}]},
@@ -365,10 +372,10 @@ export function createWorld(canvas){
  const renderer=setupRenderer(canvas),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(66,1,.16,33000);
  const env=new THREE.Group(),entityRoot=new THREE.Group();scene.add(env,entityRoot,camera);
  const cockpit=createCockpitView(camera);
- const ambient=new THREE.HemisphereLight(0x9bc9ed,0x243348,.82),key=new THREE.DirectionalLight(0xffe1bf,3.4),fill=new THREE.DirectionalLight(0x81bfff,.65);
+ const ambient=new THREE.HemisphereLight(0x9bc9ed,0x243348,.78),key=new THREE.DirectionalLight(0xffe1bf,2.65),fill=new THREE.DirectionalLight(0x81bfff,.50);
  fill.position.set(70,45,90);scene.add(ambient,key,fill);
  const imageLighting=installEnvironment(renderer,scene),pipeline=cinematicPipeline(renderer,scene,camera);
- const trails=flightTrails(scene),shots=shotsBatch(scene),effects=effectsBatch(scene),models=new Map();let player=null,sector=-1,sky=null,worldBodies=[],worldLandmarks=[],water=null,camReady=false,prevMode='',disposed=false,viewport={w:1,h:1,dpr:1},lastTime=0;
+ const trails=flightTrails(scene),shots=shotsBatch(scene),effects=effectsBatch(scene),models=new Map(),pickupModels=new Map();let player=null,sector=-1,sky=null,worldBodies=[],worldLandmarks=[],water=null,camReady=false,prevMode='',disposed=false,viewport={w:1,h:1,dpr:1},lastTime=0;
  const desired=V(),target=V(),camUp=V(),cameraTarget=V(),pvec=V(),direction=V(),tmp=V();
  function changeSector(next){
   next=clamp(Math.floor(Number(next)||0),0,2);if(next===sector)return;
@@ -402,6 +409,12 @@ export function createWorld(canvas){
    item.model.position.copy(e.pos);item.model.quaternion.copy(e.q);setJetPower(item.jets,.62+(e.team==='enemy'?.12:0),time);
   }
   for(const [id,item] of models)if(!activeIds.has(id)){entityRoot.remove(item.model);cleanObject(item.model);models.delete(id);}
+  const activePickups=new Set();for(const pickup of state.powerups||[]){
+   if(!pickup?.id||!pickup.pos)continue;activePickups.add(pickup.id);
+   let visual=pickupModels.get(pickup.id);if(!visual){visual=overchargeVisual();pickupModels.set(pickup.id,visual);entityRoot.add(visual);}
+   visual.position.copy(pickup.pos?.isVector3?pickup.pos:tmp.fromArray(pickup.pos));visual.rotation.y=time*.8;visual.userData.shell.rotation.y=-time*1.3;visual.userData.ring.rotation.x=Math.sin(time*1.2)*.28;
+  }
+  for(const [id,visual] of pickupModels)if(!activePickups.has(id)){entityRoot.remove(visual);cleanObject(visual);pickupModels.delete(id);}
   shots(state.shots||[]);effects(state.effects||[]);
   const size=clamp(player.model.userData.size||12,8,118),dist=Math.max(19,size*1.65)+enginePower*3,elev=Math.max(5,size*.31);
   if(mode==='cockpit'){desired.set(0,Math.max(.8,size*.09),-size*.17).applyQuaternion(state.q).add(state.pos);target.set(0,.3,-110).applyQuaternion(state.q).add(state.pos);}
@@ -484,11 +497,11 @@ function previewHangar(){
 export function createShipPreview(canvas,initialId){
  const renderer=setupRenderer(canvas),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(44,1,.12,5000),group=new THREE.Group();
  scene.background=new THREE.Color(0x071019);scene.add(group);
- renderer.toneMappingExposure=1.06;const imageLighting=installEnvironment(renderer,scene),pipeline=cinematicPipeline(renderer,scene,camera);
- const key=new THREE.DirectionalLight(0xffe9d9,3.6);key.position.set(-20,28,-21);
- const fill=new THREE.DirectionalLight(0x70c5ff,2.15);fill.position.set(23,7,-12);
- const back=new THREE.DirectionalLight(0xc7eaff,2.0);back.position.set(0,18,35);
- scene.add(key,fill,back,new THREE.HemisphereLight(0x96bcd9,0x263746,1.24));
+ renderer.toneMappingExposure=.86;const imageLighting=installEnvironment(renderer,scene),pipeline=cinematicPipeline(renderer,scene,camera);
+ const key=new THREE.DirectionalLight(0xffe9d9,2.15);key.position.set(-20,28,-21);
+ const fill=new THREE.DirectionalLight(0x8dcfff,.9);fill.position.set(23,7,-12);
+ const back=new THREE.DirectionalLight(0xc7eaff,1.0);back.position.set(0,18,35);
+ scene.add(key,fill,back,new THREE.HemisphereLight(0x96bcd9,0x263746,.9));
  const hangar=previewHangar();scene.add(hangar);
  const sky=createSky(1,V(-.6,.4,.7).normalize());sky.scale.setScalar(.245);scene.add(sky);
  const moon=new THREE.Mesh(new THREE.SphereGeometry(400,40,24),new THREE.MeshStandardMaterial({color:0x8cacc3,map:planetMap('moon',51),roughness:1}));moon.position.set(690,380,2200);scene.add(moon);

@@ -174,3 +174,31 @@
 .nf-approach small{display:block;margin-top:3px;font-size:11px;color:#b2cbd3;font-weight:400;line-height:1.35}
 .nf-modal .nf-consequence{color:#aee4d9}
 @media(max-width:600px){.nf-comms{top:103px;font-size:11px;max-width:calc(100% - 24px);left:12px}.nf-cast{grid-template-columns:1fr}}
+/* Command displays use restrained light, strong hierarchy, and legible overlays over Elysium. */
+.nf-menu-shade{background:linear-gradient(90deg,rgba(6,15,23,.93) 0%,rgba(8,20,29,.77) 27%,rgba(8,20,29,.12) 55%,transparent 76%),linear-gradient(0deg,#0a1a27 0%,rgba(10,26,39,.84) 15%,transparent 45%),linear-gradient(180deg,rgba(8,20,30,.52),transparent 20%)}
+.nf-menu-intro{padding:19px 22px 18px;background:linear-gradient(105deg,#0d2732d4,#10293466 68%,transparent);border-left:2px solid #8bd4d0;border-radius:0 9px 9px 0;backdrop-filter:blur(3px)}
+.nf-preview-hint{background:#0a2231bb;border:1px solid #8fb8b955;border-radius:4px;padding:8px 10px}
+.nf-difficulty{display:flex;align-items:center;gap:5px;margin:12px 0;border:0;padding:0;min-width:0}
+.nf-difficulty legend{float:left;min-width:100%;margin-bottom:7px;color:#cadde6;font:600 11px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}
+.nf-difficulty button{flex:1;min-height:36px;border:1px solid #64808a;background:#102631c9;border-radius:4px;font-size:12px!important}
+.nf-difficulty button.selected{border-color:#a5ebe0;background:#25545a;color:#e9fffb;box-shadow:inset 0 -2px #8dded3}
+.nf-flight-shade{background:linear-gradient(180deg,#0c2027b8,transparent 22%,transparent 66%,#071921a8)}
+.nf-clean .nf-flight-location{padding:7px 11px;background:#08202bba;border:1px solid #94d6cd55;border-radius:5px;backdrop-filter:blur(7px)}
+.nf-clean .nf-flight-location small{display:block;color:#a4dbd6;font:600 9px ui-monospace,monospace;letter-spacing:.11em;margin-bottom:3px}
+.nf-clean .nf-objective{padding:9px 12px;background:#09212ad7;border:1px solid #6daca955;border-radius:5px;backdrop-filter:blur(5px)}
+.nf-panel-kicker{display:block;color:#87d9d0;font:700 10px ui-monospace,monospace;letter-spacing:.15em;margin-bottom:5px}
+.nf-clean .nf-objective p{font-size:14px;white-space:normal}
+.nf-nav-guide{position:absolute;right:max(20px,env(safe-area-inset-right));top:84px;width:min(270px,31vw);padding:13px;background:#09212ad9;border:1px solid #6daca955;border-radius:6px;backdrop-filter:blur(7px);pointer-events:none}
+.nf-nav-guide>div{padding:7px 0;border-top:1px solid #8dc8c433}.nf-nav-guide b,.nf-nav-guide small{display:block}.nf-nav-guide b{font-size:12px;color:#ecfaf7}.nf-nav-guide small{font-size:11px;line-height:1.35;color:#b4d6d6;margin-top:3px}
+.nf-weapon-boost{position:absolute;top:72px;left:50%;transform:translateX(-50%);padding:8px 12px;border:1px solid #94f2dc;background:#0a393acc;border-radius:5px;color:#d4fff3;font:700 11px ui-monospace,monospace;letter-spacing:.1em;white-space:nowrap;box-shadow:0 0 24px #4de9c342;pointer-events:none}
+.nf-weapon-boost b{color:#fff;margin-left:8px}
+.nf-target.powerup{color:#83ffe4}.nf-target.powerup i{border-radius:3px;box-shadow:0 0 15px #47e9d887}.nf-target.powerup small{display:block;margin-top:4px;white-space:nowrap}
+.nf-target.nav small{display:block;margin-top:4px;white-space:nowrap}
+.nf-clean .nf-flight-bottom{border:1px solid #8ac6be55;background:#09212bd1;backdrop-filter:blur(7px)}
+.nf-mission-stack{position:absolute;top:68px;left:max(20px,env(safe-area-inset-left));z-index:2;display:flex;flex-direction:column;gap:6px;width:min(540px,calc(100% - 40px));pointer-events:none}
+.nf-clean .nf-mission-stack .nf-objective,.nf-clean .nf-mission-stack .nf-comms{position:static;max-width:100%;width:auto}
+.nf-clean .nf-mission-stack .nf-comms{margin:0;align-self:start}
+@media(max-width:760px){.nf-menu-intro{padding:12px 14px}.nf-nav-guide{top:auto;bottom:100px;right:12px;width:min(260px,60vw)}.nf-clean .nf-flight-location small{font-size:7px}.nf-weapon-boost{top:120px}.nf-target.nav small{display:none}}
+@media(max-width:600px){.nf-nav-guide{bottom:300px;max-height:29dvh;overflow:hidden;width:min(220px,53vw)}.nf-difficulty button{min-height:44px}.nf-clean .nf-objective{top:72px;max-width:min(290px,72vw)}}
+@media(max-width:760px){.nf-mission-stack{top:68px;left:12px;width:min(420px,calc(100% - 24px))}}
+@media(max-width:600px){.nf-mission-stack{top:72px}.nf-clean .nf-mission-stack .nf-objective{max-width:min(290px,72vw)}.nf-clean .nf-mission-stack .nf-comms{max-width:calc(100vw - 24px)}}
