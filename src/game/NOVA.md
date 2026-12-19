@@ -14,15 +14,17 @@ Choose an allied playable ship in the hangar. Fleet and hostile ships can be ins
 - Touch flight uses a right steering stick and left Fire button. Cruise toggles forward thrust. Holding Boost includes thrust, and Brake cancels cruise.
 - Original procedural exploration music changes to a combat layer during nearby combat and returns after the encounter. Music has its own volume control and pauses with the game.
 
-The eight-chapter campaign follows Captain Mira Vale, Iona Kest, Tal Renn, Dr. Sera Quill, and Dominion defector Kade Rusk against Commander Veyr. Each chapter has a crew briefing and an outcome. In chapter five, jamming the relay keeps the original encounter; trusting Kade brings a wingmate and an extra enemy fighter, and Kade returns for the siege. Free roam offers three sectors and optional patrols, surveys and docking. Chapter progress is stored in local browser storage; the route choice lasts for the current campaign session.
+The eight-chapter campaign follows Captain Mira Vale, Iona Kest, Tal Renn, Dr. Sera Quill, and Dominion defector Kade Rusk against Commander Veyr. Each chapter has a crew briefing and an outcome. In chapter five, jamming the relay keeps the original encounter; trusting Kade brings a wingmate and an extra enemy fighter, and Kade returns for the siege. Free roam offers three sectors and optional patrols, surveys and docking. Chapter progress and the route choice are stored in local browser storage and survive a reload.
 
 ## Graphics and simulation
 
-The main renderer uses WebGL 2, procedural original spacecraft and planetary scenes. The cockpit is a camera space view model; the CPU compatibility renderer draws a simplified cockpit. Planet textures now add craters, fractures, dunes and layered ridges. Elysium islands add scattered rock formations and vegetation. These features draw on [NASA's Martian dune textures](https://science.nasa.gov/photojournal/textures-where-curiosity-rover-studied-a-martian-dune/) and [Europa's disrupted ice terrain](https://science.nasa.gov/missions/europa-clipper/europa-clipper-resources/landscapes-and-features-of-europa/), adapted to the fictional worlds. The world uses compressed fictional units and approximate collision shells. Terrain geometry and simulation collision boundaries differ. Flight assistance, fictional shields and gateway travel support playable pacing. The game does not model real astronomical distances or full orbital mechanics.
+The main renderer uses WebGL 2, procedural original spacecraft and planetary scenes. The cockpit is a camera space view model; the CPU compatibility renderer draws a simplified cockpit. Planet textures now add craters, fractures, dunes and layered ridges. Elysium islands add scattered rock formations and vegetation. These features draw on [NASA's Martian dune textures](https://science.nasa.gov/photojournal/textures-where-curiosity-rover-studied-a-martian-dune/) and [Europa's disrupted ice terrain](https://science.nasa.gov/missions/europa-clipper/europa-clipper-resources/landscapes-and-features-of-europa/), adapted to the fictional worlds. The island terrain mesh and player collision share height samples; small rock and plant props are decorative. Other worlds use compressed fictional units and approximate collision shells. Flight assistance, fictional shields and gateway travel support playable pacing. The game does not model real astronomical distances or full orbital mechanics.
 
 ## Design direction
 
 The current playable game is a ship combat campaign. Of the suggested concepts, the choice driven Republic to Rebellion RPG fits the existing campaign best when adapted into original Aurora versus Dominion characters, crew relationships and mission consequences. The focused bounty hunter story is a useful reference for a future optional contract chain. A party based ground RPG would require a separate movement, interaction and combat system, so the current game stays focused on flight.
+
+The implementation sequence, game rules, and physics exceptions are in [the development plan](../../docs/GAME_DEVELOPMENT_PLAN.md). Agents working on the game use [the Nova game development skill](../../.agents/skills/nova-game-development/SKILL.md).
 
 ## Development
 
@@ -36,6 +38,8 @@ Run `npm run server:nova` to start the Node server on localhost port 8787. Choos
 
 - `novaShips.js` defines original procedural models and ship catalog.
 - `novaCockpit.js` builds the first person pilot and instrument view.
+- `novaTerrain.js` shares Elysium island geometry samples with the flight collision rule.
+- `novaProgress.js` validates and saves campaign choices and chapter progress.
 - `novaWorld.js` renders the WebGL world and interactive hangar.
 - `novaSim.js` owns fixed-step flight, combat, mission and sector state.
 - `NovaGame.jsx` and `nova.css` implement the game UI.

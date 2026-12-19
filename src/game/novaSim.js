@@ -1,6 +1,7 @@
 // NOVA FRONTIER — independent, deterministic fixed-step gameplay simulation.
 // Positions/speeds/combat values are fictional compressed gameplay units, not real astronomy.
 import {Vector3, Quaternion, Matrix4} from 'three';
+import {islandHeight,islandSurfaceAt,ISLAND_RADIUS,ISLAND_LEVEL} from './novaTerrain.js';
 
 export const FIXED_STEP = 1 / 60;
 export const SECTORS = [
@@ -96,6 +97,10 @@ function aimQuaternion(from,to,out) {
   return out.setFromRotationMatrix(matrix).normalize();
 }
 function quantizeMission(index) { return clamp(Math.floor(finite(Number(index),0)),0,MISSIONS.length-1); }
+export function normalizeStoryChoices(value){
+  const route=value&&typeof value==='object'&&!Array.isArray(value)?value['enemy-lines']:null;
+  return route==='jam'||route==='trust'?{'enemy-lines':route}:{};
+}
 function sectorIndex(index) {
   const n=typeof index==='string'?SECTORS.findIndex(x=>x.id===index):Number(index);
   return clamp(Math.floor(finite(n,0)),0,SECTORS.length-1);
@@ -209,13 +214,13 @@ function setEncounter(s) {
  * shipId is a SHIP_STATS key; mode 'story' or 'free' (alias multiplayer).
  * Forward is local -Z. sector indices 0..2. HUD hull/shield/energy/heat 0..100.
  */
-export function createGame(shipId='spectre',mode='story',missionIndex=0){
+export function createGame(shipId='spectre',mode='story',missionIndex=0,storyChoices={}){
   if(!SHIP_STATS[shipId])shipId='spectre';
   const index=quantizeMission(missionIndex),story=mode==='story';
   const s={shipId,mode:story?'story':mode==='multiplayer'?'multiplayer':'free',
     missionIndex:index,sector:story?MISSIONS[index].sector:0,time:0,tick:0,credits:0,kills:0,
     discoveries:[],completedMissions:[],pos:V(),q:new Quaternion(),velocity:V(),speed:0,
-    objectId:0,eventId:0,rng:1,_acc:0,_events:[],assist:true,ship:stats(shipId),storyChoices:{}};
+    objectId:0,eventId:0,rng:1,_acc:0,_events:[],assist:true,ship:stats(shipId),storyChoices:story?normalizeStoryChoices(storyChoices):{}};
   Object.defineProperty(s,'vel',{get(){return this.velocity;},enumerable:false});
   setEncounter(s);
   return s;
@@ -358,6 +363,21 @@ function collideWorld(s,previous){
       emit(s,'collision',{kind:first.kind});s.message=first.kind==='planet'?'Surface proximity warning. Maneuver upward.':'Asteroid collision — hull and shields stressed.';}
   }
 }
+function collideIslands(s){
+  if(s.sector!==0)return;
+  const surface=islandSurfaceAt(s.pos.x,s.pos.z),radius=stats(s.shipId).radius;
+  if(!surface||s.pos.y>=surface.y+radius)return;
+  const {island}=surface,x=s.pos.x,z=s.pos.z;
+  const height=(wx,wz)=>islandHeight(island.cx,island.cz,island.sx,island.sz,island.seed,ISLAND_RADIUS,ISLAND_LEVEL,wx-island.cx,wz-island.cz).y;
+  const sx=(height(x+2,z)-height(x-2,z))/4,sz=(height(x,z+2)-height(x,z-2))/4;
+  away.set(-sx,1,-sz).normalize();
+  s.pos.y=surface.y+radius+.2;
+  const inward=s.velocity.dot(away);
+  if(inward<0){
+    s.velocity.addScaledVector(away,-inward*1.16);
+    if(inward< -2){hurtPlayer(s,Math.min(26,2-inward*.22),s.pos);emit(s,'collision',{kind:'terrain'});s.message='Island surface collision — gain altitude.';}
+  }
+}
 function updateShots(s,dt){
   for(let i=s.shots.length-1;i>=0;i--){
     const bullet=s.shots[i];bullet.life-=dt;
@@ -413,6 +433,7 @@ function playerControl(s,keys,dt){
     s.velocity.clampLength(0,spec.speed*(boost?spec.boost:1));
     oldPos.copy(s.pos);s.pos.addScaledVector(s.velocity,dt);
     collideWorld(s,oldPos);
+    collideIslands(s);
     s.speed=s.velocity.length();
     // Local gameplay boundary and emergency recovery; prevents precision loss or lost missions.
     if(s.pos.length()>5300||!Number.isFinite(s.pos.length())){

@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createShip } from './novaShips.js';
 import { createCockpitView } from './novaCockpit.js';
+import { ELYSIUM_ISLANDS, ISLAND_RADIUS, ISLAND_LEVEL, hash, fbm, islandHeight } from './novaTerrain.js';
 
 const PI=Math.PI, TAU=2*PI, WHITE=new THREE.Color(0xffffff), UP=new THREE.Vector3(0,1,0);
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -13,13 +14,6 @@ const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
 function seeded(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
-function hash(x,y,seed){let n=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(seed,1597334677);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;}
-function noise(u,v,f,seed){
- const x=u*f,y=v*f,ix=Math.floor(x),iy=Math.floor(y),a=x-ix,b=y-iy;
- const w=((ix%f)+f)%f,w1=(w+1)%f;
- return mix(mix(hash(w,iy,seed),hash(w1,iy,seed),a*a*(3-2*a)),mix(hash(w,iy+1,seed),hash(w1,iy+1,seed),a*a*(3-2*a)),b*b*(3-2*b));
-}
-function fbm(u,v,seed,f=3,oct=5){let s=0,a=.55,n=0;for(let i=0;i<oct;i++){s+=a*noise(u,v,f,seed+i*101);n+=a;f*=2;a*=.5;}return s/n;}
 function crater(u,v,seed,grid){
  const x=u*grid,y=v*grid*.5,ix=Math.floor(x),iy=Math.floor(y);let depth=0,rim=0;
  for(let oy=0;oy<=1;oy++)for(let ox=0;ox<=1;ox++){
@@ -237,12 +231,6 @@ function landmark(kind,pos){
  }
  root.position.set(...pos);return root;
 }
-function islandHeight(cx,cz,sx,sz,seed,R,level,x,z){
- const u=x/sx*.5+.5,v=z/sz*.5+.5,r=Math.sqrt((x/sx)**2+(z/sz)**2),f=fbm(u,v,seed,3,6);
- const base=Math.pow(Math.max(0,1-r),1.5),ridge=Math.pow(clamp(1-2*Math.abs(f-.48)),2.4),elev=base*(55+ridge*360+140*f);
- const wx=x+cx,wz=z+cz,t=-R+Math.sqrt(Math.max(0,R*R-wx*wx-wz*wz));
- return {y:level+t-14+elev,elev,f};
-}
 function islandDetails(cx,cz,sx,sz,seed,R,level){
  const root=new THREE.Group(),rng=seeded(seed+911),dummy=new THREE.Object3D();
  const rocks=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:0x64756c,roughness:1,flatShading:true}),120);
@@ -389,7 +377,7 @@ export function createWorld(canvas){
   if(sector===0){
    worldLandmarks.push(landmark('station',[-160,50,-460]));
    water=ocean(sun,4100,-247);env.add(water);
-   env.add(terrainIsland(-480,-600,400,600,79,4100,-247),terrainIsland(520,-850,410,640,859,4100,-247),terrainIsland(-980,-160,250,350,13,4100,-247));
+   for(const island of ELYSIUM_ISLANDS)env.add(terrainIsland(island.cx,island.cz,island.sx,island.sz,island.seed,ISLAND_RADIUS,ISLAND_LEVEL));
   }else if(sector===1){worldLandmarks.push(landmark('beacon',[130,35,-410]),landmark('relay',[-180,75,-500]));}
   else worldLandmarks.push(landmark('gateway',[0,20,-900]));
   worldLandmarks.forEach(g=>env.add(g));camReady=false;

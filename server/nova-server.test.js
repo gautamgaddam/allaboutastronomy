@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNovaServer} from './nova-server.js';
+import {Vector3} from 'three';
+import {createNovaServer,resolveShotHit} from './nova-server.js';
+
+test('room projectiles use ship hull radius and armor while shields absorb first',()=>{
+  const pilot=(shipId)=>({game:{shipId,pos:new Vector3(0,0,0),shield:5,hull:100}});
+  const room={players:new Map([['pilot',pilot('leviathan')]]),enemies:[],effects:[]};
+  const from=new Vector3(14,0,20),to=new Vector3(14,0,-20);
+  assert.equal(resolveShotHit(room,to,from,'enemy'),true,'a shot through the carrier hull must hit');
+  assert.equal(room.players.get('pilot').game.shield,0);
+  assert.equal(room.players.get('pilot').game.hull,91.25,'22 damage divided by 1.6 armor, after five shield points');
+  room.players.set('pilot',pilot('spectre'));
+  assert.equal(resolveShotHit(room,to,from,'enemy'),false,'the same shot misses the smaller fighter');
+  assert.equal(room.players.get('pilot').game.hull,100);
+});
 
 async function fixture(options={}) {
   const app=createNovaServer(options);

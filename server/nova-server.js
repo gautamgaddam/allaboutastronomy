@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { Vector3, Quaternion, Matrix4 } from 'three';
-import { createGame, stepGame, aimMouse } from '../src/game/novaSim.js';
+import { createGame, stepGame, aimMouse, SHIP_STATS } from '../src/game/novaSim.js';
 import { SHIP_CATALOG } from '../src/game/novaShips.js';
 
 const DT = 1 / 60;
@@ -17,6 +17,28 @@ const pose = e => ({
 const shotPose = s => ({pos:encodeVector(s.pos),prev:encodeVector(s.prev),team:s.team});
 const effectPose = e => ({pos:encodeVector(e.pos),life:e.life,maxLife:e.maxLife,kind:e.kind});
 const shipIds = new Set(SHIP_CATALOG.filter(s=>s.playable).map(s=>s.id));
+
+/** Resolve one room projectile segment using the same pilot radius and armor as solo flight. */
+export function resolveShotHit(room, pos, prev, team) {
+  let best=null,bestT=Infinity;
+  const line=pos.clone().sub(prev),len=line.lengthSq();
+  const targets=team==='ally'?room.enemies.filter(e=>e.hull>0):
+    [...room.players.values()].filter(p=>p.game.hull>0).map(p=>({
+      pos:p.game.pos,radius:SHIP_STATS[p.game.shipId]?.radius??SHIP_STATS.spectre.radius,player:p
+    }));
+  for(const t of targets){
+    const f=len?clamp(t.pos.clone().sub(prev).dot(line)/len,0,1):0;
+    if(prev.clone().addScaledVector(line,f).distanceToSquared(t.pos)<(t.radius??8)**2&&f<bestT){best=t;bestT=f;}
+  }
+  if(!best)return false;
+  const target=best.player?best.player.game:best;
+  let damage=22/(best.player?(SHIP_STATS[target.shipId]?.armor??1):1);
+  const shieldDamage=Math.min(target.shield,damage);
+  target.shield-=shieldDamage;damage-=shieldDamage;
+  target.hull=Math.max(0,target.hull-damage);
+  room.effects.push({pos:best.pos.clone(),life:.45,maxLife:.45,kind:target.hull<=0?'explosion':'impact'});
+  return true;
+}
 
 export function createNovaServer({
   allowedOrigins = (process.env.NOVA_ALLOWED_ORIGINS || '').split(',').map(s=>s.trim()).filter(Boolean),
@@ -70,28 +92,6 @@ export function createNovaServer({
       entities:room.enemies.filter(e=>e.hull>0).map(pose),
       shots:room.shots.map(shotPose), effects:room.effects.map(effectPose), sector:0
     };
-  }
-  function hit(room, pos, prev, team) {
-    let best=null, bestT=Infinity;
-    const line=pos.clone().sub(prev), len=line.lengthSq();
-    const targets=team==='ally' ? room.enemies.filter(e=>e.hull>0) :
-      [...room.players.values()].filter(p=>p.game.hull>0).map(p=>({
-        pos:p.game.pos, radius:7, player:p
-      }));
-    for (const t of targets) {
-      const f=len ? clamp(t.pos.clone().sub(prev).dot(line)/len,0,1) : 0;
-      if (prev.clone().addScaledVector(line,f).distanceToSquared(t.pos)<(t.radius||8)**2 && f<bestT) {
-        best=t;bestT=f;
-      }
-    }
-    if (!best) return false;
-    const target=best.player ? best.player.game : best;
-    let damage=22;
-    const shieldDamage=Math.min(target.shield,damage);
-    target.shield-=shieldDamage; damage-=shieldDamage;
-    target.hull=Math.max(0,target.hull-damage);
-    room.effects.push({pos:best.pos.clone(),life:.45,maxLife:.45,kind:target.hull<=0?'explosion':'impact'});
-    return true;
   }
   function fire(room, pos, q, team) {
     const dir=new Vector3(0,0,-1).applyQuaternion(q);
@@ -147,7 +147,7 @@ export function createNovaServer({
       }
       room.shots=room.shots.filter(s=>{
         s.prev.copy(s.pos);s.pos.addScaledVector(s.velocity,DT);s.life-=DT;
-        return s.life>0&&!hit(room,s.pos,s.prev,s.team);
+        return s.life>0&&!resolveShotHit(room,s.pos,s.prev,s.team);
       });
       room.effects=room.effects.filter(e=>(e.life-=DT)>0);
       if(room.enemies.every(e=>e.hull<=0)) {

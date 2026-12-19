@@ -6,6 +6,8 @@ import {
   selectSector, cycleTarget, selectTarget, scanTarget, dock, aimMouse, getSnapshot,
   MISSIONS, SECTORS,
 } from './novaSim.js';
+import {normalizeProgress,mergeProgress} from './novaProgress.js';
+import {ELYSIUM_ISLANDS,islandSurfaceAt} from './novaTerrain.js';
 
 const STEP = 1 / 60;
 const NONE = new Set();
@@ -18,6 +20,22 @@ test('trusting Kade changes the relay encounter and brings him to the siege', ()
   assert.equal(selectMission(state,5),true);
   assert.ok(state.entities.some(e=>e.id==='kade-wing'&&e.team==='ally'));
   assert.equal(setMissionApproach(state,'jam'),false,'the route is only changed during chapter five');
+});
+test('legacy progress and a saved route restore the correct encounter after reload', () => {
+  const legacy=normalizeProgress({unlocked:5,ship:'spectre',completed:false});
+  assert.deepEqual(legacy.choices,{});
+  const saved=mergeProgress(legacy,{choices:{'enemy-lines':'trust'}});
+  const restored=normalizeProgress(JSON.parse(JSON.stringify(saved)));
+  const relay=createGame(restored.ship,'story',4,restored.choices);
+  assert.equal(relay.entities.filter(e=>e.team==='enemy').length,4);
+  assert.ok(relay.entities.some(e=>e.id==='kade-wing'));
+  retryMission(relay);
+  assert.ok(relay.entities.some(e=>e.id==='kade-wing'),'retry retains the saved route');
+  const siege=createGame(restored.ship,'story',restored.unlocked,restored.choices);
+  assert.ok(siege.entities.some(e=>e.id==='kade-wing'&&e.team==='ally'));
+  const jam=mergeProgress(restored,{choices:{'enemy-lines':'jam'}});
+  assert.ok(!createGame('spectre','story',5,jam.choices).entities.some(e=>e.id==='kade-wing'));
+  assert.deepEqual(normalizeProgress({unlocked:500,ship:'wraith',choices:{'enemy-lines':'unknown'}}).choices,{});
 });
 function ticks(state, seconds, keys = NONE, stop = () => false) {
   const events = [];
@@ -390,4 +408,20 @@ test('a descending ship cannot tunnel through the approximate ocean collision bo
   assert.ok(state.pos.y > -250, 'ship remains above the ocean boundary');
   assert.ok(state.shield < 100, 'impact applies damage');
   assertFinite(state);
+});
+test('a ship stays above the same Elysium island surface used by the renderer', () => {
+  const state=createGame('spectre','free');state.entities=[];state.assist=false;
+  const island=ELYSIUM_ISLANDS[0],surface=islandSurfaceAt(island.cx,island.cz);
+  assert.ok(surface&&surface.y>-100,'the island rises above the ocean');
+  state.pos.set(island.cx,surface.y+18,island.cz);
+  state.velocity.set(0,-115,0);
+  let hit=false;
+  for(let i=0;i<35;i++){
+    const events=stepGame(state,new Set(['v']),STEP);
+    hit ||= events.some(e=>e.type==='collision'&&e.kind==='terrain');
+    const beneath=islandSurfaceAt(state.pos.x,state.pos.z);
+    if(beneath)assert.ok(state.pos.y>=beneath.y+state.ship.radius-.01,'ship hull does not enter the island terrain');
+  }
+  assert.ok(hit,'terrain impact is reported');
+  assert.ok(state.shield<100,'terrain impact costs shields');
 });
