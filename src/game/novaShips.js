@@ -22,11 +22,11 @@ export const SHIP_CATALOG = [
   spec('spectre', 'V-01 Spectre', 'Light interceptor', 'Aurora Vanguard', '#5ebfff', '#55cdff', 12, 100, 90, 178, 2.25, 54, 19, 'Fast, precise interceptor with swept flight surfaces, twin engines and agile handling.'),
   spec('titan', 'V-07 Titan', 'Heavy gunship', 'Aurora Vanguard', '#f3aa62', '#ffb66c', 13, 180, 135, 125, 1.35, 38, 33, 'Heavily armored strike craft with three thrusters and reinforced side batteries.'),
   spec('horizon', 'V-12 Horizon', 'Survey spacecraft', 'Aurora Vanguard', '#83e2c2', '#75f5db', 14, 120, 150, 146, 1.6, 42, 15, 'Long-range exploration craft equipped with sensor arrays, cargo pods and redundant propulsion.'),
-  spec('leviathan', 'V-90 Leviathan', 'Fleet carrier', 'Aurora Vanguard', '#9bc9fd', '#8dccff', 90, 1700, 1150, 75, .45, 16, 56, 'Massive carrier with launch bays, defensive emplacements and an illuminated docking spine.', false),
-  spec('wraith', 'D-03 Wraith', 'Pursuit fighter', 'Obsidian Dominion', '#ff646e', '#ff4659', 11.5, 80, 70, 186, 2.35, 59, 17, 'Dark, forked-wing pursuit fighter built for close-range raids.', false),
-  spec('ravager', 'D-09 Ravager', 'Siege bomber', 'Obsidian Dominion', '#f38163', '#ff7245', 15, 170, 90, 109, 1.15, 31, 38, 'Large armored bomber with a segmented hull, twin assault pods and heavy ordnance.', false),
-  spec('executioner', 'D-40 Executioner', 'Battle cruiser', 'Obsidian Dominion', '#e66e78', '#ff4158', 68, 1050, 750, 83, .58, 21, 48, 'Towering siege cruiser with stepped armor, side batteries and a dorsal command blade.', false),
-  spec('eclipse', 'D-99 Eclipse', 'Command dreadnought', 'Obsidian Dominion', '#ff596d', '#ff3b60', 116, 2500, 1600, 60, .36, 14, 80, 'A monumental flagship with a divided prow, protected reactor and layered defensive armor.', false)
+  spec('leviathan', 'V-90 Leviathan', 'Fleet carrier', 'Aurora Vanguard', '#9bc9fd', '#8dccff', 90, 1700, 1150, 75, .45, 16, 56, 'Massive carrier with launch bays, defensive emplacements and an illuminated docking spine.'),
+  spec('wraith', 'D-03 Wraith', 'Pursuit fighter', 'Obsidian Dominion', '#ff646e', '#ff4659', 11.5, 80, 70, 186, 2.35, 59, 17, 'Dark, forked-wing pursuit fighter built for close-range raids.'),
+  spec('ravager', 'D-09 Ravager', 'Siege bomber', 'Obsidian Dominion', '#f38163', '#ff7245', 15, 170, 90, 109, 1.15, 31, 38, 'Large armored bomber with a segmented hull, twin assault pods and heavy ordnance.'),
+  spec('executioner', 'D-40 Executioner', 'Battle cruiser', 'Obsidian Dominion', '#e66e78', '#ff4158', 68, 1050, 750, 83, .58, 21, 48, 'Towering siege cruiser with stepped armor, side batteries and a dorsal command blade.'),
+  spec('eclipse', 'D-99 Eclipse', 'Command dreadnought', 'Obsidian Dominion', '#ff596d', '#ff3b60', 116, 2500, 1600, 60, .36, 14, 80, 'A monumental flagship with a divided prow, protected reactor and layered defensive armor.')
 ];
 export const getShipSpec = (id) => SHIP_CATALOG.find((s) => s.id === id) || SHIP_CATALOG[0];
 

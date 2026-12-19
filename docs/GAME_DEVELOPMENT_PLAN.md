@@ -2,7 +2,7 @@
 
 ## Goal and current stage
 
-Build an original, choice driven space flight RPG from the existing playable campaign. Keep the eight chapter flight game working while adding decisions that change missions, relationships, and endings. The current game is a playable prototype: eight chapters, three sectors, three playable allied ships, FPP/TPP views, combat, scans, docking, and a separate cooperative patrol. One chapter-five decision changes the relay fight and brings Kade into the siege. A full branching RPG, on-foot play, and open world are not present.
+Build an original, choice driven space flight RPG from the existing playable campaign. Keep the eight chapter flight game working while adding decisions that change missions, relationships, and endings. The current game is a playable prototype: eight chapters, three sectors, eight playable ships from both fleets, FPP/TPP views, combat, scans, docking, and a separate cooperative patrol. One chapter-five decision changes the relay fight and brings Kade into the siege. A full branching RPG, on-foot play, and open world are not present.
 
 The latest playable milestone is a more varied flight campaign. Missions ask the player to escort, extract information, break through a blockade, defend a capital ship, or disable a boss. Combat supports these goals instead of defining every goal. Easy, Medium, and Hard alter enemy pressure, and collectible overcharge cells add temporary weapon progression. The hangar lighting, Elysium HUD, and structure labels have been revised. This pass passed 34 automated tests, a production build, and desktop/mobile browser inspection.
 

@@ -41,15 +41,17 @@ test('two pilots join one room, receive server state, move and leave',async()=>{
   const app=await fixture();
   let stream;
   try {
-    const a=await app.post('/api/nova/rooms/join',{room:'test',name:'A',shipId:'spectre'});
-    const b=await app.post('/api/nova/rooms/join',{room:'test',name:'B',shipId:'spectre'});
+    const a=await app.post('/api/nova/rooms/join',{room:'test',name:'A',shipId:'eclipse'});
+    const b=await app.post('/api/nova/rooms/join',{room:'test',name:'B',shipId:'leviathan'});
     assert.equal(a.status,200);assert.equal(b.status,200);
     assert.notEqual(a.body.token,b.body.token);
     stream=await fetch(app.base+'/api/nova/stream',{headers:{Authorization:'Bearer '+a.body.token}});
     assert.equal(stream.status,200);
     const reader=stream.body.getReader(),decoder=new TextDecoder();
     const initial=await nextSnapshot(reader,decoder);
+    assert.equal(initial.self.shipId,'eclipse');
     assert.equal(initial.peers.length,1);
+    assert.equal(initial.peers[0].shipId,'leviathan');
     assert.equal(initial.peers[0].id,b.body.playerId);
     assert.ok(initial.entities.length>0);
     assert.equal((await app.post('/api/nova/input',{seq:1,keys:['w']},a.body.token)).status,200);

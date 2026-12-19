@@ -4,7 +4,7 @@ An original space-opera game integrated at `/game`. The game uses Three.js for i
 
 ## Play
 
-Choose an allied playable ship in the hangar. Fleet and hostile ships can be inspected. Select Easy, Medium, or Hard, then launch a story chapter or enter free roam. Complete chapters to unlock the next one on this browser.
+Choose any of the eight ships in the hangar. The Allied and Hostile filters group ships by their original fleet. You fly for Aurora in the campaign with either fleet’s ships. Select Easy, Medium, or Hard, then launch a story chapter or enter free roam. Complete chapters to unlock the next one on this browser.
 
 - W/S forward and reverse, A/D lateral thrust, R/V rise and descend.
 - Arrow keys pitch and yaw, Q/E roll, Shift+W boost, Space brake.

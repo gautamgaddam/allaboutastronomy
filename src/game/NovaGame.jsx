@@ -48,7 +48,17 @@ function Menu({save,onLaunch,onExit}) {
   const [filter,setFilter]=useState('all');
   const [coop,setCoop]=useState(false),[server,setServer]=useState('http://localhost:8787'),[room,setRoom]=useState('frontier'),[pilot,setPilot]=useState('Pilot'),[joining,setJoining]=useState(false),[joinError,setJoinError]=useState('');
   const ship=getShipSpec(shipId);
-  const ships=SHIP_CATALOG.filter(s=>filter==='all'||(filter==='allied'?s.faction==='Aurora Vanguard':s.faction==='Obsidian Dominion'));
+  function shipsInFilter(group) {
+    if (group === 'all') return SHIP_CATALOG;
+    const faction = group === 'allied' ? 'Aurora Vanguard' : 'Obsidian Dominion';
+    return SHIP_CATALOG.filter(candidate => candidate.faction === faction);
+  }
+  const ships = shipsInFilter(filter);
+  function chooseFilter(group) {
+    setFilter(group);
+    const visible = shipsInFilter(group);
+    if (!visible.some(candidate => candidate.id === shipId)) setShip(visible[0].id);
+  }
   const canLaunch=!!ship.playable;
   return <main className="nf-menu">
     <HangarView shipId={shipId}/>
@@ -70,9 +80,9 @@ function Menu({save,onLaunch,onExit}) {
     </section>
     <section className="nf-ship-selector">
       <div className="nf-selector-head"><div><div className="nf-eyebrow">SPACECRAFT HANGAR</div><h2>{ship.name} <small>{ship.role||ship.class}</small></h2></div>
-        <div className="nf-filter">{[['all','All ships'],['allied','Allied'],['enemy','Hostile']].map(([id,label])=><button key={id} className={filter===id?'active':''} onClick={()=>{setFilter(id);const next=SHIP_CATALOG.find(s=>id==='all'||(id==='allied'?s.faction==='Aurora Vanguard':s.faction==='Obsidian Dominion'));if(next)setShip(next.id)}}>{label}</button>)}</div></div>
+        <div className="nf-filter">{[['all','All ships'],['allied','Allied'],['enemy','Hostile']].map(([id,label])=><button key={id} className={filter===id?'active':''} aria-pressed={filter===id} onClick={()=>chooseFilter(id)}>{label}</button>)}</div></div>
       <p className="nf-ship-desc">{ship.description}</p>
-      <div className="nf-ship-tabs">{ships.map(s=><button key={s.id} className={shipId===s.id?'active':''} onClick={()=>setShip(s.id)}><i style={{background:s.color||'#70c9da'}}/><span>{s.name}<small>{s.playable?'Playable':'Fleet unit'}</small></span></button>)}</div>
+      <div className="nf-ship-tabs">{ships.map(s=><button key={s.id} aria-pressed={shipId===s.id} className={shipId===s.id?'active':''} onClick={()=>setShip(s.id)}><i style={{background:s.color||'#70c9da'}}/><span>{s.name}<small>{s.role}</small></span></button>)}</div>
     </section>
     {coop&&<div className="nf-modal"><section><div className="nf-eyebrow">COOPERATIVE PATROL</div><h2>Join a room</h2>
       <p>Enter the address of a running Nova multiplayer server. All pilots use the same room name.</p>

@@ -514,3 +514,18 @@ test('Lost Signals guides the pilot to the beacon even with the relay selected',
   assert.equal(state.missionStatus, 'success');
   assert.ok(!state.scanned.has(relay.id));
 });
+
+test('fleet ships survive save restoration and can thrust and fire in solo modes', () => {
+  for (const ship of ['leviathan', 'wraith', 'ravager', 'executioner', 'eclipse']) {
+    const restored = normalizeProgress({ship});
+    assert.equal(restored.ship, ship);
+    for (const mode of ['story', 'free']) {
+      const state = createGame(restored.ship, mode);
+      const origin = state.pos.clone();
+      const events = ticks(state, .5, new Set(['w', 'fire']));
+      assert.equal(state.shipId, ship);
+      assert.ok(state.pos.distanceTo(origin) > 0);
+      assert.ok(events.some(event => event.type === 'fire' && event.ownerId === 'player'));
+    }
+  }
+});
