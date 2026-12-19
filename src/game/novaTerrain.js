@@ -16,8 +16,16 @@ function noise(u,v,f,seed){
 export function fbm(u,v,seed,f=3,oct=5){let s=0,a=.55,n=0;for(let i=0;i<oct;i++){s+=a*noise(u,v,f,seed+i*101);n+=a;f*=2;a*=.5;}return s/n;}
 /** Local x/z to world-space island surface. Terrain mesh and collision use this exact sample. */
 export function islandHeight(cx,cz,sx,sz,seed,R,level,x,z){
- const u=x/sx*.5+.5,v=z/sz*.5+.5,r=Math.sqrt((x/sx)**2+(z/sz)**2),f=fbm(u,v,seed,3,6);
- const base=Math.pow(Math.max(0,1-r),1.5),ridge=Math.pow(clamp(1-2*Math.abs(f-.48)),2.4),elev=base*(55+ridge*360+140*f);
+ const nx=x/sx,nz=z/sz,u=nx*.5+.5,v=nz*.5+.5;
+ const f=fbm(u,v,seed,4,5);
+ // An offset spine with branching ribs breaks up the silhouette along each coast.
+ const bend=.20*Math.sin(nz*4+seed)+.30*(fbm(u,v,seed+11,2,3)-.5);
+ const crest=Math.exp(-((nx-bend)**2)*10);
+ const saddle=.76+.24*Math.cos(nz*8+seed*.16);
+ const tributary=1-Math.abs(2*fbm(u+f*.18,v,seed+39,7,4)-1);
+ const coast=clamp((1-Math.hypot(nx,nz))*(1.6+.8*f));
+ const envelope=coast*coast*(3-2*coast);
+ const elev=envelope*(25+crest*saddle*(210+120*f)+92*tributary**4+35*f);
  const wx=x+cx,wz=z+cz,t=-R+Math.sqrt(Math.max(0,R*R-wx*wx-wz*wz));
  return {y:level+t-14+elev,elev,f};
 }
@@ -32,4 +40,15 @@ export function islandSurfaceAt(x,z){
   if(!surface||sample.y>surface.y)surface={y:sample.y,island};
  }
  return surface;
+}
+
+// The camera can trail a banking ship into a hillside even while its hull is clear.
+export function clearElysiumSurface(position) {
+  if (position.y < -4350) return;
+  const horizontal = position.x ** 2 + position.z ** 2;
+  const seaRadius = ISLAND_RADIUS + 3;
+  if (horizontal >= seaRadius ** 2) return;
+  const water = -4350 + Math.sqrt(seaRadius ** 2 - horizontal);
+  const land = islandSurfaceAt(position.x, position.z);
+  position.y = Math.max(position.y, water + 5, land ? land.y + 5 : -Infinity);
 }

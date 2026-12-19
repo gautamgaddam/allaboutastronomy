@@ -4,6 +4,7 @@
  * the primary WebGL renderer on GPU-capable devices.
  */
 import * as THREE from 'three';
+import {ELYSIUM_ISLANDS,islandHeight,ISLAND_LEVEL,ISLAND_RADIUS,clearElysiumSurface} from './novaTerrain.js';
 import {getShipSpec} from './novaShips.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const PI=Math.PI,TAU=PI*2,UP=V(0,1,0),clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -196,13 +197,26 @@ function surfaceMesh(){
   const tint=.5+.5*Math.sin(i*.71+j*.53),base=[23+7*tint,77+14*tint,107+20*tint];
   face(g,xy.map(([a,b])=>[a,py(a,b),b]),base);g.faces.at(-1).surface='water';
  }
- for(const [cx,cz,sx,sz] of [[-520,-850,520,350],[620,-1080,510,390],[-980,-160,250,350]]){
-  const n=23,rs=9,vert=(i,j)=>{let a=i*TAU/n,r=j/rs,x=cx+Math.cos(a)*r*sx,z=cz+Math.sin(a)*r*sz;let ridge=.65+.35*Math.sin(a*5.0+r*12.4)**2;let h=(1-r)**1.38*(50+78*Math.sin(a*2.1+j*.63)**2+58*Math.cos(a*3.3)**2)*ridge+(1-r)*19*Math.sin(a*10.3+r*16);return [x,py(x,z)+h-14,z];};
-  for(let i=0;i<n;i++)for(let j=0;j<rs;j++){const a=vert(i,j),b=vert(i+1,j),c=vert(i+1,j+1),d=vert(i,j+1),e=(a[1]-py(a[0],a[2]));face(g,[a,b,c],e>80?'#9cb5bd':e>40?'#6b8891':'#4d6b68');g.faces.at(-1).surface='land';face(g,[a,c,d],e>80?'#92aab6':e>40?'#59747f':'#42625e');g.faces.at(-1).surface='land';}
+ for(const {cx,cz,sx,sz,seed} of ELYSIUM_ISLANDS){
+  const sides=40,rings=15;
+  const point=(i,j)=>{
+   const angle=i*TAU/sides,r=j/rings,x=Math.cos(angle)*r*sx,z=Math.sin(angle)*r*sz;
+   const h=islandHeight(cx,cz,sx,sz,seed,ISLAND_RADIUS,ISLAND_LEVEL,x,z);
+   return [cx+x,h.y,cz+z];
+  };
+  const vertices=Array.from({length:rings+1},(_,j)=>Array.from({length:sides},(_,i)=>point(i,j)));
+  for(let j=0;j<rings;j++)for(let i=0;i<sides;i++){
+   const next=(i+1)%sides;
+   const a=vertices[j][i],b=vertices[j][next],c=vertices[j+1][next],d=vertices[j+1][i];
+   const h=d[1]-py(d[0],d[2]),color=h>245?'#c0c9c9':h>110?'#868378':h>22?'#65714f':'#a4997a';
+   for(const tri of j===0?[[a,c,d]]:[[a,b,c],[a,c,d]]){
+    face(g,tri,color);g.faces.at(-1).surface='land';
+   }
+  }
  }return g;
 }
 const SURFACE=surfaceMesh(),IDENT=new THREE.Quaternion(),ZERO=V(),PLANET_CENTER=V(0,-4350,0);
-const WATER_GLINTS=(()=>{const rnd=seed(72391),a=[];for(let i=0;i<390;i++){const x=(rnd()-.5)*5100,z=(rnd()-.5)*5100;if(x*x+z*z>4100*4100*.8)continue;if([[-520,-850,520,350],[620,-1080,510,390],[-980,-160,250,350]].some(([cx,cz,sx,sz])=>((x-cx)/sx)**2+((z-cz)/sz)**2<.95))continue;const y=-4350+Math.sqrt(4100*4100-x*x-z*z)+4.0;a.push({p:V(x,y,z),span:12+rnd()*28,phase:rnd()*TAU});}return a;})();
+const WATER_GLINTS=(()=>{const rnd=seed(72391),a=[];for(let i=0;i<390;i++){const x=(rnd()-.5)*5100,z=(rnd()-.5)*5100;if(x*x+z*z>4100*4100*.8)continue;if(ELYSIUM_ISLANDS.some(({cx,cz,sx,sz})=>((x-cx)/sx)**2+((z-cz)/sz)**2<.95))continue;const y=-4350+Math.sqrt(4100*4100-x*x-z*z)+4.0;a.push({p:V(x,y,z),span:12+rnd()*28,phase:rnd()*TAU});}return a;})();
 
 export function createCompatibilityWorld(canvas){
  const ctx=canvas.getContext('2d',{alpha:false});
@@ -239,8 +253,10 @@ export function createCompatibilityWorld(canvas){
     const ax=upView.x/n,ay=-upView.y/n,dip=Math.sqrt(Math.max(0,1-(4100/Math.max(4100,altitude+4100))**2));
     const centerShift=clamp(focal*(upView.z-dip)/n,-height*3,height*3),hx=halfW+ax*centerShift,hy=halfH+ay*centerShift;
     const grad=ctx.createLinearGradient(hx-ax*height*.20,hy-ay*height*.20,hx+ax*height*.92,hy+ay*height*.92);
-    grad.addColorStop(0,'#3b8ea6');grad.addColorStop(.19,'#9ec2c9');grad.addColorStop(.36,'#5c98c1');grad.addColorStop(.62,'#23518d');grad.addColorStop(.84,'#112851');grad.addColorStop(1,'#080f26');
-    ctx.globalAlpha=haze*.89;ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);ctx.globalAlpha=1;
+    grad.addColorStop(0,'#789ba9');grad.addColorStop(.18,'#b9cfd9');grad.addColorStop(.52,'#74a5c6');grad.addColorStop(1,'#467cac');
+    ctx.globalAlpha=haze;ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);ctx.globalAlpha=1;
+   }else{
+    ctx.globalAlpha=haze;ctx.fillStyle=upView.z<0?'#467cac':'#789ba9';ctx.fillRect(0,0,width,height);ctx.globalAlpha=1;
    }
    if(sun){const r=Math.max(width,height)*.75,grad=ctx.createRadialGradient(sun.x,sun.y,1,sun.x,sun.y,r);grad.addColorStop(0,'rgba(255,223,149,'+(haze*.60)+')');grad.addColorStop(.18,'rgba(255,181,102,'+(haze*.34)+')');grad.addColorStop(.47,'rgba(240,169,112,'+(haze*.10)+')');grad.addColorStop(1,'rgba(230,159,114,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);}
   }
@@ -326,6 +342,7 @@ export function createCompatibilityWorld(canvas){
   if(mode==='cockpit'){desired.set(0,Math.max(.8,size*.09),-size*.17).applyQuaternion(state.q).add(state.pos);look.set(0,.3,-110).applyQuaternion(state.q).add(state.pos);}
   else{desired.set(0,elev,dist).applyQuaternion(state.q).add(state.pos);look.set(0,.5,-Math.max(25,size*.7)).applyQuaternion(state.q).add(state.pos);}
   if(!ready||prevMode!==mode||cam.position.distanceToSquared(desired)>38000){cam.position.copy(desired);camTarget.copy(look);ready=true;}else{cam.position.lerp(desired,1-Math.exp(-dt*(mode==='cockpit'?22:11)));camTarget.lerp(look,1-Math.exp(-dt*14));}
+  if(sector===0)clearElysiumSurface(cam.position);
   camUp.set(0,1,0).applyQuaternion(state.q);cam.up.copy(camUp);cam.lookAt(camTarget);cam.updateMatrixWorld(true);qInv.copy(cam.quaternion).invert();prevMode=mode;cam.fov=mode==='cockpit'?77:64+clamp(speed/250)*8;resize();light.copy(sunDirs[sector]);altitude=cam.position.distanceTo(PLANET_CENTER)-4100;planetUp.copy(cam.position).sub(PLANET_CENTER).normalize();haze=sector===0?.91*(1-clamp((altitude-190)/1080))**1.4:0;background();
   [...PLANETS[sector]].sort((a,b)=>b.pos.distanceToSquared(cam.position)-a.pos.distanceToSquared(cam.position)).forEach(drawPlanet);
   if(sector===0&&altitude<1700){

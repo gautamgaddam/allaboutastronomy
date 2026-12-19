@@ -7,7 +7,7 @@ import {
   MISSIONS, SECTORS,
 } from './novaSim.js';
 import {normalizeProgress,mergeProgress} from './novaProgress.js';
-import {ELYSIUM_ISLANDS,islandSurfaceAt} from './novaTerrain.js';
+import {ELYSIUM_ISLANDS,islandSurfaceAt,clearElysiumSurface} from './novaTerrain.js';
 
 const STEP = 1 / 60;
 const NONE = new Set();
@@ -528,4 +528,19 @@ test('fleet ships survive save restoration and can thrust and fire in solo modes
       assert.ok(events.some(event => event.type === 'fire' && event.ownerId === 'player'));
     }
   }
+});
+
+
+test('a low flight camera clears the ridge and ocean while preserving altitude above them', () => {
+  const {cx,cz}=ELYSIUM_ISLANDS[0];
+  const ground=islandSurfaceAt(cx,cz).y;
+  const camera=new Vector3(cx,ground-5,cz);
+  clearElysiumSurface(camera);
+  assert.ok(camera.y>ground);
+  camera.set(0,-300,0);
+  clearElysiumSurface(camera);
+  assert.ok(camera.y>-247);
+  camera.set(cx,ground+100,cz);
+  clearElysiumSurface(camera);
+  assert.equal(camera.y,ground+100);
 });
