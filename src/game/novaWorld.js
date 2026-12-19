@@ -20,6 +20,18 @@ function noise(u,v,f,seed){
  return mix(mix(hash(w,iy,seed),hash(w1,iy,seed),a*a*(3-2*a)),mix(hash(w,iy+1,seed),hash(w1,iy+1,seed),a*a*(3-2*a)),b*b*(3-2*b));
 }
 function fbm(u,v,seed,f=3,oct=5){let s=0,a=.55,n=0;for(let i=0;i<oct;i++){s+=a*noise(u,v,f,seed+i*101);n+=a;f*=2;a*=.5;}return s/n;}
+function crater(u,v,seed,grid){
+ const x=u*grid,y=v*grid*.5,ix=Math.floor(x),iy=Math.floor(y);let depth=0,rim=0;
+ for(let oy=0;oy<=1;oy++)for(let ox=0;ox<=1;ox++){
+  const cx=ix+ox,cy=iy+oy;if(hash(cx,cy,seed)<.57)continue;
+  const radius=.22+hash(cx,cy,seed+19)*.27;
+  const dx=x-(cx+.16+hash(cx,cy,seed+3)*.68),dy=y-(cy+.16+hash(cx,cy,seed+7)*.68);
+  const d=Math.hypot(dx,dy)/radius;
+  depth+=Math.max(0,1-d*d)*.72;
+  rim+=Math.exp(-Math.pow((d-1)*5,2))*.48;
+ }
+ return {depth:clamp(depth),rim:clamp(rim)};
+}
 const texCache=new Map();
 function makeTex(key,w,h,fn){
  if(texCache.has(key))return texCache.get(key).clone();
@@ -47,6 +59,7 @@ function planetMap(kind,seed){
  return makeTex(kind+'-'+seed,1024,512,(u,v)=>{
   const w=(fbm(u,v,seed+20,4,3)-.5)*.16,wv=(fbm(u,v,seed+30,4,3)-.5)*.09;
   const f=fbm(u+w,v+wv,seed,5,6),n=fbm(u,v,seed+123,24,4),detail=hash(Math.floor(u*1024),Math.floor(v*512),seed)-.5;
+  const scars=kind==='red'||kind==='moon'?crater(u,v,seed+401,kind==='moon'?37:49):null;
   let r,g,b;
   if(kind==='ocean'){
    const pole=smooth(.73,.98,Math.abs(v-.5)*2),land=smooth(.495,.535,f);
@@ -63,12 +76,34 @@ function planetMap(kind,seed){
   }else if(kind==='red'){
    let t=f*.65+n*.35;r=mix(47,195,t);g=mix(25,105,t);b=mix(22,64,t);
    const vein=smooth(.79,.96,1-4*Math.abs(n-.51))*smooth(.52,.68,f);
-   r=mix(r,238,vein*.7);g=mix(g,98,vein*.55);
+   const dune=Math.sin((u*63+v*27+f*9)*TAU)*Math.sin((v*18+n*2)*TAU);
+   const strata=smooth(.60,.74,f)*(.5+.5*Math.sin(v*TAU*120+u*24));
+   r=mix(r,238,vein*.7)+dune*7+strata*17-scars.depth*28+scars.rim*35;
+   g=mix(g,98,vein*.55)+dune*4+strata*12-scars.depth*17+scars.rim*20;
+   b+=strata*7-scars.depth*12+scars.rim*12;
   }else{
-   const t=f*.75+n*.25;const craters=smooth(.40,.54,n)*(1-smooth(.55,.66,n));
-   r=50+115*t-craters*12;g=55+111*t-craters*13;b=70+105*t-craters*16;
+   const t=f*.75+n*.25,ice=smooth(.54,.73,f);
+   const fracture=Math.pow(1-Math.abs(Math.sin((u*27+v*11+f*4)*TAU)),14)*.55;
+   r=50+115*t+ice*34-fracture*37-scars.depth*36+scars.rim*42;
+   g=55+111*t+ice*42-fracture*32-scars.depth*37+scars.rim*42;
+   b=70+105*t+ice*53-fracture*24-scars.depth*33+scars.rim*42;
   }
   return [r+detail*6,g+detail*6,b+detail*6];
+ });
+}
+function heightMap(kind,seed){
+ const map=makeTex('height-'+kind+'-'+seed,512,256,(u,v)=>{
+  const broad=fbm(u,v,seed+71,5,4),fine=fbm(u,v,seed+117,33,3);
+  const scar=kind==='red'||kind==='moon'?crater(u,v,seed+401,kind==='moon'?37:49):{depth:0,rim:0};
+  const h=clamp(.35+broad*.42+fine*.20-scar.depth*.28+scar.rim*.18);
+  return [h*255,h*255,h*255];
+ });map.colorSpace=THREE.NoColorSpace;return map;
+}
+function cloudMap(seed){
+ return makeTex('planet-cloud-'+seed,512,256,(u,v)=>{
+  const n=fbm(u,v,seed+619,8,5),wisps=fbm(u+.03,v-.04,seed+111,22,3);
+  const a=smooth(.52,.76,n*.75+wisps*.25);
+  return [235,242,247,Math.round(a*205)];
  });
 }
 function radialTexture(){
@@ -96,8 +131,12 @@ function ringMap(){
  });
 }
 function planet({pos,r,kind,seed=1,ring=false,atmoColor},sun){
- const group=new THREE.Group(),map=planetMap(kind,seed),surface=new THREE.Mesh(new THREE.SphereGeometry(r,88,58),new THREE.MeshStandardMaterial({map,roughness:kind==='ocean'?.82:1,metalness:0}));
+ const group=new THREE.Group(),map=planetMap(kind,seed),surface=new THREE.Mesh(new THREE.SphereGeometry(r,kind==='gas'?88:128,kind==='gas'?58:80),new THREE.MeshStandardMaterial({map,bumpMap:kind==='gas'?null:heightMap(kind,seed),bumpScale:kind==='moon'?r*.004:r*.0025,roughness:kind==='ocean'?.82:1,metalness:0}));
  surface.rotation.z=.13;group.add(surface);group.userData.body=surface;
+ if(kind==='ocean'){
+  const clouds=new THREE.Mesh(new THREE.SphereGeometry(r*1.008,88,58),new THREE.MeshBasicMaterial({map:cloudMap(seed),transparent:true,depthWrite:false,side:THREE.FrontSide,opacity:.62}));
+  group.add(clouds);group.userData.clouds=clouds;
+ }
  if(atmoColor)group.add(atmosphere(r,atmoColor,sun));
  if(ring){
   const geo=new THREE.RingGeometry(r*1.28,r*2.19,128,16),p=geo.attributes.position,uv=geo.attributes.uv;
@@ -198,17 +237,42 @@ function landmark(kind,pos){
  }
  root.position.set(...pos);return root;
 }
+function islandHeight(cx,cz,sx,sz,seed,R,level,x,z){
+ const u=x/sx*.5+.5,v=z/sz*.5+.5,r=Math.sqrt((x/sx)**2+(z/sz)**2),f=fbm(u,v,seed,3,6);
+ const base=Math.pow(Math.max(0,1-r),1.5),ridge=Math.pow(clamp(1-2*Math.abs(f-.48)),2.4),elev=base*(55+ridge*360+140*f);
+ const wx=x+cx,wz=z+cz,t=-R+Math.sqrt(Math.max(0,R*R-wx*wx-wz*wz));
+ return {y:level+t-14+elev,elev,f};
+}
+function islandDetails(cx,cz,sx,sz,seed,R,level){
+ const root=new THREE.Group(),rng=seeded(seed+911),dummy=new THREE.Object3D();
+ const rocks=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:0x64756c,roughness:1,flatShading:true}),120);
+ const spires=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,5),new THREE.MeshStandardMaterial({color:0x466d68,roughness:.9,flatShading:true}),50);
+ const plants=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,5),new THREE.MeshStandardMaterial({color:0x477c6a,roughness:.92,flatShading:true}),95);
+ for(const [kind,inst,count] of [['rock',rocks,120],['spire',spires,50],['plant',plants,95]]){
+  let placed=0,tries=0;while(placed<count&&tries++<count*12){
+   const x=(rng()*2-1)*sx*.9,z=(rng()*2-1)*sz*.9;
+   if((x/sx)**2+(z/sz)**2>.78)continue;
+   const {y,elev}=islandHeight(cx,cz,sx,sz,seed,R,level,x,z);
+   if(elev<22)continue;
+   const size=kind==='rock'?2+rng()*9:kind==='spire'?13+rng()*35:4+rng()*13;
+   dummy.position.set(x,y+(kind==='rock'?size*.35:size*.48),z);
+   dummy.rotation.set(kind==='rock'?rng()*TAU:0,rng()*TAU,kind==='spire'?(rng()-.5)*.2:0);
+   dummy.scale.set(kind==='rock'?size*(.75+rng()):kind==='spire'?size*.20:size*.17,kind==='rock'?size*.55:size,kind==='rock'?size*(.6+rng()):kind==='spire'?size*.18:size*.17);
+   dummy.updateMatrix();inst.setMatrixAt(placed,dummy.matrix);placed++;
+  }
+  inst.count=placed;inst.instanceMatrix.needsUpdate=true;inst.computeBoundingSphere();root.add(inst);
+ }
+ return root;
+}
 function terrainIsland(cx,cz,sx,sz,seed,R,level){
  const g=new THREE.PlaneGeometry(sx*2,sz*2,48,48);g.rotateX(-PI/2);const p=g.attributes.position,colors=[];
- const low=new THREE.Color(0x27332c),high=new THREE.Color(0x5d6261),snow=new THREE.Color(0xb0b7b5);
+ const low=new THREE.Color(0x24392e),high=new THREE.Color(0x536d61),snow=new THREE.Color(0x929c93);
  for(let i=0;i<p.count;i++){
-  const x=p.getX(i),z=p.getZ(i),u=x/sx*.5+.5,v=z/sz*.5+.5,r=Math.sqrt((x/sx)**2+(z/sz)**2),f=fbm(u,v,seed,3,6);
-  const base=Math.pow(Math.max(0,1-r),1.5),ridge=Math.pow(clamp(1-2*Math.abs(f-.48)),2.4),elev=base*(55+ridge*360+140*f);
-  const wx=x+cx,wz=z+cz;const t=-R+Math.sqrt(Math.max(0,R*R-wx*wx-wz*wz));
-  p.setY(i,level+t-14+elev);const col=low.clone().lerp(high,smooth(20,95,elev)).lerp(snow,smooth(100,160,elev)*.75);col.multiplyScalar(.8+f*.4);colors.push(col.r,col.g,col.b);
+  const x=p.getX(i),z=p.getZ(i),{y,elev,f}=islandHeight(cx,cz,sx,sz,seed,R,level,x,z);
+  p.setY(i,y);const col=low.clone().lerp(high,smooth(20,95,elev)).lerp(snow,smooth(200,420,elev)*.48);col.multiplyScalar(.8+f*.4);colors.push(col.r,col.g,col.b);
  }
  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();
- const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94,metalness:.02}));m.castShadow=true;m.receiveShadow=true;m.position.set(cx,0,cz);return m;
+ const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94,metalness:.02}));m.castShadow=true;m.receiveShadow=true;m.position.set(cx,0,cz);m.add(islandDetails(cx,cz,sx,sz,seed,R,level));return m;
 }
 function ocean(sun,R,level){
  const g=new THREE.PlaneGeometry(2500,2500,90,90);g.rotateX(-PI/2);
@@ -361,7 +425,7 @@ export function createWorld(canvas){
   cockpit.update(state,mode,time);
   const altitude=camera.position.distanceTo(V(0,-4350,0))-4100,haze=sector===0?.96*(1-smooth(450,1400,altitude)):0;
   sky.userData.sky.material.uniforms.haze.value=haze;sky.userData.sky.material.uniforms.time.value=time;sky.userData.sky.material.uniforms.samples.value=quality==='high'?16:quality==='medium'?8:6;sky.userData.points.material.uniforms.opacity.value=1-haze*.89;
-  for(const g of worldBodies)if(g.userData.body&&!(sector===0&&g===worldBodies[0]))g.userData.body.rotation.y+=dt*.007;
+  for(const g of worldBodies){if(g.userData.body&&!(sector===0&&g===worldBodies[0]))g.userData.body.rotation.y+=dt*.007;if(g.userData.clouds)g.userData.clouds.rotation.y+=dt*.012;}
   if(water){water.material.uniforms.time.value=time;water.visible=altitude<1500;}
   for(const g of worldLandmarks){if(g.userData.spin)g.rotation.z+=dt*g.userData.spin;if(g.userData.rotor)g.userData.rotor.rotation.z+=dt*.12;if(g.userData.field)g.userData.field.material.uniforms.t.value=time;}
   pipeline.render(viewport,quality,dt);return state.target?project(state.target):null;

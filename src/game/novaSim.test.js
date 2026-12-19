@@ -2,13 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Matrix4, Vector3 } from 'three';
 import {
-  createGame, stepGame, selectMission, advanceMission, retryMission,
+  createGame, stepGame, selectMission, setMissionApproach, advanceMission, retryMission,
   selectSector, cycleTarget, selectTarget, scanTarget, dock, aimMouse, getSnapshot,
   MISSIONS, SECTORS,
 } from './novaSim.js';
 
 const STEP = 1 / 60;
 const NONE = new Set();
+test('trusting Kade changes the relay encounter and brings him to the siege', () => {
+  const state=createGame('spectre','story',4);
+  assert.equal(state.entities.filter(e=>e.team==='enemy').length,3);
+  assert.equal(setMissionApproach(state,'trust'),true);
+  assert.equal(state.entities.filter(e=>e.team==='enemy').length,4);
+  assert.ok(state.entities.some(e=>e.id==='kade-wing'&&e.team==='ally'));
+  assert.equal(selectMission(state,5),true);
+  assert.ok(state.entities.some(e=>e.id==='kade-wing'&&e.team==='ally'));
+  assert.equal(setMissionApproach(state,'jam'),false,'the route is only changed during chapter five');
+});
 function ticks(state, seconds, keys = NONE, stop = () => false) {
   const events = [];
   for (let i = 0; i < Math.ceil(seconds / STEP); i++) {

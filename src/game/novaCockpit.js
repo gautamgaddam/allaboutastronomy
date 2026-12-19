@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Camera-space view model: its scale stays readable in every playable ship.
 export function createCockpitView(camera){
   const root=new THREE.Group();root.visible=false;camera.add(root);
-  const paint=(color,emissive=0)=>new THREE.MeshBasicMaterial({color,depthTest:false,depthWrite:false,toneMapped:false,transparent:false});
+  const paint=color=>new THREE.MeshBasicMaterial({color,depthTest:false,depthWrite:false,toneMapped:false});
   const shell=paint(0x182934),edge=paint(0x557585),trim=paint(0x91aeb6),seat=paint(0x263c4a);
   const suit=paint(0x758b92),suitDark=paint(0x354c58),glove=paint(0x151f2c),skin=paint(0xb38d72);
   const cyan=paint(0x53dfed),amber=paint(0xffba74),screen=paint(0x123645);
