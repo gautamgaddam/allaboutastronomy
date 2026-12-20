@@ -3,6 +3,7 @@
 import {Vector3, Quaternion, Matrix4} from 'three';
 import {islandHeight,islandSurfaceAt,ISLAND_RADIUS,ISLAND_LEVEL} from './novaTerrain.js';
 
+import {pilotProfile,equippedStats,surfacePort,advanceTransit,moveRover,prepareRace,guideRace,scoreRace} from './novaAdventure.js';
 import {startOperation,updateOperation} from './novaCampaign.js';
 import {rotateShip, thrustShip, steerTo} from './novaMotion.js';
 import {signalRoute, startSignals, moveSignalShip, updateSignals} from './novaSignals.js';
@@ -214,6 +215,11 @@ function refreshTarget(s) {
 }
 function setEncounter(s, checkpoint = null) {
   s.signals = null;
+  s.race=null;s.transit=null;s.surface=null;s.chapterStars=0;
+  s.port=s.mode==='free'?surfacePort(s.sector):null;
+  const moon=s.port?.moon;
+  s.bodies=moon?[...STATIC_COLLIDERS[s.sector],{pos:moon.pos,radius:moon.r,kind:'planet'}]:STATIC_COLLIDERS[s.sector];
+  s.ship=equippedStats(stats(s.shipId),s.pilot);
   s.angularVelocity=V();s.aimOffset=V();s.thrustAxes=V();
   const mission=chooseMission(s);
   s.entities=[];s.shots=[];s.effects=[];s.landmarks=LANDMARK_DATA[s.sector].map(l=>({...l,pos:V(...l.pos)}));
@@ -230,6 +236,10 @@ function setEncounter(s, checkpoint = null) {
   ];
   s.velocity.set(0,0,0);s.pos.set(0,0,95);s.q.identity();
   s._acc=0;s.rng=(0xDEADBEEF^((s.sector+1)*10037)^((s.missionIndex+1)*11771))>>>0;
+  if(s.mode==='race'){
+    prepareRace(s,createEntity);
+    return;
+  }
   if(!mission){
     createEntity(s,'horizon','ally',[-115,-16,-140],'patrol');
     createEntity(s,'spectre','ally',[125,20,-170],'patrol');
@@ -288,15 +298,17 @@ function setEncounter(s, checkpoint = null) {
 }
 /**
  * Create local game state. Mutable Three.Vector3/Quaternion objects.
- * shipId is a SHIP_STATS key; mode 'story' or 'free' (alias multiplayer).
+ * shipId is a SHIP_STATS key. Race uses the chapter argument as a course index.
  * Forward is local -Z. sector indices 0..2. HUD hull/shield/energy/heat 0..100.
  */
-export function createGame(shipId='spectre',mode='story',missionIndex=0,storyChoices={},difficulty='medium'){
+export function createGame(shipId='spectre',mode='story',missionIndex=0,storyChoices={},difficulty='medium',profile={}){
   if(!SHIP_STATS[shipId])shipId='spectre';
   difficulty=DIFFICULTY[difficulty]?difficulty:'medium';
   const index=quantizeMission(missionIndex),story=mode==='story';
-  const s={shipId,mode:story?'story':mode==='multiplayer'?'multiplayer':'free',
-    missionIndex:index,sector:story?MISSIONS[index].sector:0,time:0,tick:0,credits:0,kills:0,
+  const pilot=pilotProfile(mode==='multiplayer'?{}:profile);
+  if(pilot.junior)difficulty='easy';
+  const s={shipId,pilot,junior:pilot.junior,mode:story?'story':mode==='race'?'race':mode==='multiplayer'?'multiplayer':'free',
+    missionIndex:index,sector:story?MISSIONS[index].sector:mode==='race'?sectorIndex(missionIndex):0,time:0,tick:0,credits:0,kills:0,
     discoveries:[],completedMissions:[],pos:V(),q:new Quaternion(),velocity:V(),speed:0,
     objectId:0,eventId:0,rng:1,_acc:0,_events:[],assist:true,ship:stats(shipId),difficulty,difficultyRules:DIFFICULTY[difficulty],storyChoices:story?normalizeStoryChoices(storyChoices):{}};
   Object.defineProperty(s,'vel',{get(){return this.velocity;},enumerable:false});
@@ -356,7 +368,7 @@ export function selectSector(s,index){
 }
 export function changeShip(s,id){
   if(!SHIP_STATS[id])return false;
-  s.shipId=id;s.ship=stats(id);s.message=s.ship.name+' ready.';return true;
+  s.shipId=id;s.ship=equippedStats(stats(id),s.pilot);s.message=s.ship.name+' ready.';return true;
 }
 export function cycleTarget(s){
   const list=s.entities.filter(e=>e.team==='enemy'&&!e.dead&&e.hull>0);
@@ -415,7 +427,7 @@ export function dock(s){
   s.lastHit=s.time;s.message='Docked at Aurora Outpost. Hull and shields restored.';emit(s,'dock');return true;
 }
 function startShot(s,owner,targetDir,team){
-  const player=owner===s,spec=player?stats(s.shipId):ENEMY_STATS[owner.shipId]||ENEMY_STATS.wraith;
+  const player=owner===s,spec=player?s.ship:ENEMY_STATS[owner.shipId]||ENEMY_STATS.wraith;
   const origin=owner.pos.clone().addScaledVector(targetDir,(player?stats(s.shipId).radius:owner.radius)+5);
   const shot={id:'shot-'+(++s.objectId),team,ownerId:player?'player':owner.id,pos:origin,
     prev:origin.clone(),velocity:targetDir.clone().multiplyScalar(player?playerShotSpeed(s.mode):320),
@@ -424,6 +436,7 @@ function startShot(s,owner,targetDir,team){
   s.shots.push(shot);emit(s,'fire',{team,ownerId:shot.ownerId});
 }
 function hurtPlayer(s,amount,pos){
+  if(s.junior||s.race)return;
   let damage=amount/stats(s.shipId).armor;
   const absorb=Math.min(s.shield,damage);s.shield-=absorb;damage-=absorb;
   s.hull=clamp(s.hull-damage,0,100);s.lastHit=s.time;
@@ -456,7 +469,7 @@ function segmentSphereT(a,b,p,r){
 // Retract the camera boom at intervening rocks and planet shells. Raise it
 // over nearby structures when a ship is within their navigation radius.
 export function cameraClearance(s, position) {
-  for(const body of STATIC_COLLIDERS[s.sector]){
+  for(const body of s.bodies||STATIC_COLLIDERS[s.sector]){
     const t=segmentSphereT(s.pos,position,body.pos,body.radius+2);
     if(t<1)position.lerp(s.pos,1-t);
   }
@@ -469,7 +482,7 @@ export function cameraClearance(s, position) {
 }
 
 function collideWorld(s,previous){
-  const colliders=STATIC_COLLIDERS[s.sector]||[],radius=stats(s.shipId).radius;
+  const colliders=s.bodies,radius=stats(s.shipId).radius;
   let first=null,best=Infinity;
   // Test the entire travelled segment, not just the final position.
   for(const c of colliders){
@@ -529,10 +542,22 @@ function updateShots(s,dt){
   }
 }
 function playerControl(s,keys,dt){
-  const spec=stats(s.shipId);s.ship=spec;
+  const spec=s.ship;
   const f=axis(keys,'w','s'),strafe=axis(keys,'d','a'),lift=axis(keys,'r','v');
   const pitch=axis(keys,'arrowup','arrowdown'),yaw=axis(keys,'arrowleft','arrowright'),roll=axis(keys,'q','e');
-  const brake=key(keys,' ','space','spacebar'),firing=key(keys,'fire','f','mouse0');
+  const brake=key(keys,' ','space','spacebar');
+  let firing=key(keys,'fire','f','mouse0');
+  let autoTarget=null;
+  if(s.junior&&!s.race&&!s.docked){
+    const forward=local.copy(FORWARD).applyQuaternion(s.q);
+    let best=.72;
+    for(const e of s.entities){
+      if(e.team!=='enemy'||e.dead||e.hull<=0||e.pos.distanceToSquared(s.pos)>550*550)continue;
+      const alignment=dir.copy(e.pos).sub(s.pos).normalize().dot(forward);
+      if(alignment>best){best=alignment;autoTarget=e;}
+    }
+    if(autoTarget&&s.energy>18&&s.heat<80)firing=true;
+  }
   // Separate cut-off and restart thresholds prevent rapid engine flicker
   // when a held boost recovers a fraction of one resource per tick.
   if(s.energy<=1||s.boost<=1||s.heat>=94)s.boostCooling=true;
@@ -570,7 +595,7 @@ function playerControl(s,keys,dt){
     let fireDirection=FORWARD.clone().applyQuaternion(s.q).normalize();
     // Assisted target lead only within a tight, visible forward cone.
     const selected=s.entities.find(e=>e.id===s.targetId&&e.team==='enemy'&&e.hull>0&&!e.dead);
-    let target=selected;
+    let target=autoTarget||selected;
     if(!target){
       let best=.955;
       for(const e of s.entities){
@@ -582,7 +607,7 @@ function playerControl(s,keys,dt){
     if(target&&s.assist){
       const dist=target.pos.distanceTo(s.pos);
       dir.copy(target.pos).sub(s.pos).addScaledVector(target.velocity,leadSeconds(s.mode,dist)).normalize();
-      if(dist<620&&dir.dot(fireDirection)>.945)fireDirection.lerp(dir,.94).normalize();
+      if(dist<620&&dir.dot(fireDirection)>(s.junior?.5:.945))fireDirection.lerp(dir,s.junior?1:.94).normalize();
     }
     startShot(s,s,fireDirection,'player');s.energy-=4.8;s.heat=clamp(s.heat+2.1,0,100);
     s.cooldown=spec.fireRate;
@@ -738,6 +763,8 @@ function success(s){
   if(s.signals)s.storyChoices['lost-signals']=s.signals.route;
   s.status=s.missionStatus='success';s.objectiveProgress=s.objectiveTotal;
   if(!s.completedMissions.includes(mission.id)){s.completedMissions.push(mission.id);s.credits+=mission.reward;s.missionRewarded=true;}
+  const bit=1<<s.missionIndex;
+  if(!(s.pilot.chapters&bit)){s.pilot.chapters|=bit;s.pilot.stars+=3;s.chapterStars=3;}
   s.message=s.missionIndex===MISSIONS.length-1?'Helion Gateway liberated. Campaign complete.':'Mission accomplished. Return to command to continue.';
   emit(s,'mission-success',{missionId:mission.id,reward:s.missionRewarded?mission.reward:0,chapter:mission.chapter});
 }
@@ -757,6 +784,22 @@ function missionUpdate(s,dt){
 }
 function tickGame(s,keys,dt){
   s.tick++;s.time+=dt;
+  if(s.transit){advanceTransit(s,dt,selectSector);return;}
+  if(s.surface){moveRover(s,keys,dt);return;}
+  if(s.race){
+    const race=s.race;
+    if(race.countdown>0){
+      const before=Math.ceil(race.countdown);
+      race.countdown=Math.max(0,race.countdown-dt);
+      if(Math.ceil(race.countdown)!==before)emit(s,race.countdown?'ui':'dock');
+      return;
+    }
+    race.elapsed+=dt;
+    guideRace(s,keys,dt);
+    playerControl(s,keys,dt);
+    scoreRace(s,oldPos);
+    return;
+  }
   s.weaponBoostSeconds=Math.max(0,s.weaponBoostSeconds-dt);
   for(let i=s.powerups.length-1;i>=0;i--){
     const pickup=s.powerups[i];
@@ -814,7 +857,14 @@ export function getSnapshot(s){
     name:s.guide.name||stats(s.guide.shipId).name,
     distance:Math.ceil(s.guide.pos.distanceTo(s.pos))
   }:null;
-  return {guide,signal,shipId:s.shipId,shipName:stats(s.shipId).name,mode:s.mode,sector:s.sector,sectorName:SECTORS[s.sector].name,
+  const {race,transit,port,surface}=s;
+  const activity={
+    race:race&&{countdown:Math.ceil(race.countdown),index:race.index,count:race.gates.length,time:race.elapsed,place:race.place,missed:race.elapsed<race.missedUntil},
+    transit:transit&&{kind:transit.kind,progress:transit.elapsed/transit.duration,destination:transit.destination},
+    surface:surface&&{...surface},portDistance:port?Math.round(port.pos.distanceTo(s.pos)):null,
+    stars:s.pilot.stars,samples:s.pilot.samples
+  };
+  return {...activity,guide,signal,shipId:s.shipId,shipName:stats(s.shipId).name,mode:s.mode,sector:s.sector,sectorName:SECTORS[s.sector].name,
     difficulty:s.difficulty,powerups:s.powerups.map(p=>({id:p.id,kind:p.kind,pos:p.pos.toArray()})),weaponBoostSeconds:s.weaponBoostSeconds,
     time:s.time,speed:s.speed,hull:s.hull,shield:s.shield,energy:s.energy,heat:s.heat,boost:s.boost,boosting:s.boosting,boostCooling:s.boostCooling,throttle:s.throttle,assist:s.assist,
     missionIndex:s.missionIndex,missionStatus:s.missionStatus,status:s.missionStatus,mission:m,missionTitle:m?.title||'Free Roam',

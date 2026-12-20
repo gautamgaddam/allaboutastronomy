@@ -66,7 +66,7 @@ export function createRadar(layer, renderer) {
       let style=enemy?'hostile':e.team==='ally'?'friendly':'nf-nav-mark';
       if(selected)style+=' locked';
       if(mission)style+=' mission-mark';
-      const name=e.revealed?'Bomber':mission||details?e.name||e.shipId:'';
+      const name=e.role==='racer'?e.name:e.revealed?'Bomber':mission||details?e.name||e.shipId:'';
       mark(e.id,point,style,point.edge?'':name);
       if(selected && enemy && !point.edge && near){
         lead.copy(e.pos).addScaledVector(e.velocity,leadSeconds(game.mode,e.pos.distanceTo(game.pos)));
@@ -81,7 +81,11 @@ export function createRadar(layer, renderer) {
       const point=pointAt(l.pos);
       if(point && (!point.edge||mission||selected))mark(l.id,point,'nf-nav-mark'+(mission?' mission-mark':'')+(selected?' locked':''),point.edge?'':l.name);
     }
-    if(current?.waypoint){
+    if(game.port&&!game.transit){
+      const point=pointAt(game.port.pos);
+      if(point)mark('pad',point,'nf-nav-mark mission-mark nv-pad',point.edge||point.top>height-125?'':game.port.name);
+    }
+    if(current?.waypoint&&!game.race?.countdown){
       const point=pointAt(current.pos);
       if(point)mark('waypoint',point,'nf-nav-mark mission-mark locked',point.edge?'':current.name);
     }

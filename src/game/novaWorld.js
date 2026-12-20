@@ -1,3 +1,4 @@
+import {GATE_RADIUS,LIVERIES} from './novaAdventure.js';
 import {createFlightCamera} from './novaCamera.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -409,7 +410,7 @@ function flightScenery(scene){
  }
  scene.add(beacon,wreck,jets);
  return (state,mode,size)=>{
-  beacon.visible=!!state.guide?.waypoint;
+  beacon.visible=!state.race&&!!state.guide?.waypoint;
   if(beacon.visible){
    beacon.position.copy(state.guide.pos);
    beacon.rotation.y=state.time*.21;
@@ -426,8 +427,8 @@ function flightScenery(scene){
  };
 }
 
-function newShipVisual(id,team='ally'){
- const model=createShip(id);
+function newShipVisual(id,team='ally',paint){
+ const model=createShip(id,paint);
  return {model,shipId:id,jets:attachJets(model,factionColor(team)),team};
 }
 // Boost trails use elapsed time and fixed sampling, independent of render FPS.
@@ -498,7 +499,8 @@ export function createWorld(canvas){
  const imageLighting=installEnvironment(renderer,scene),pipeline=cinematicPipeline(renderer,scene,camera);
  const scenery=flightScenery(scene),trails=flightTrails(scene),shots=shotsBatch(scene),effects=effectsBatch(scene),models=new Map(),pickupModels=new Map();let player=null,sector=-1,sky=null,worldBodies=[],worldLandmarks=[],water=null,camReady=false,disposed=false,viewport={w:1,h:1,dpr:1},lastTime=0;
  const followShip=createFlightCamera(camera),camUp=V(),pvec=V(),direction=V(),tmp=V();
- function changeSector(next){
+ let rings=[];
+ function changeSector(next,state){
   next=clamp(Math.floor(Number(next)||0),0,2);if(next===sector)return;
   cleanObject(env);env.clear();sector=next;const spec=SECTORS[sector],sun=V(...spec.sun).normalize();key.position.set(...spec.sun);key.color.set(spec.sunColor);ambient.color.set(sector===2?0xffc9b4:0x95c9ef);
   sky=createSky(sector,sun);env.add(sky);env.add(makeSun(V(...spec.sun),spec.sunColor));worldBodies=spec.planets.map(p=>planet(p,sun));worldBodies.forEach(g=>env.add(g));env.add(asteroidField(sector));worldLandmarks=[];water=null;
@@ -508,7 +510,31 @@ export function createWorld(canvas){
    for(const island of ELYSIUM_ISLANDS)env.add(terrainIsland(island.cx,island.cz,island.sx,island.sz,island.seed,ISLAND_RADIUS,ISLAND_LEVEL));
   }else if(sector===1){worldLandmarks.push(landmark('beacon',[130,35,-410]),landmark('relay',[-180,75,-500]));}
   else worldLandmarks.push(landmark('gateway',[0,20,-900]));
-  worldLandmarks.forEach(g=>env.add(g));camReady=false;
+  if(!state.race)worldLandmarks.forEach(g=>env.add(g));
+  if(state.port){
+   const {pos,moon}=state.port;
+   if(moon)env.add(planet({...moon,pos:moon.pos.toArray(),seed:770+sector},sun));
+   const pad=new THREE.Group();
+   mesh(pad,new THREE.CylinderGeometry(75,80,14,32),metal(0x384564),[0,-7,0]);
+   for(const r of [22,58,70])tube(pad,r,.9,emit(0x99ff57,1.6),[0,.3,0],[PI/2,0,0]);
+   for(const x of [-35,35])for(const z of [-36,36]){
+    box(pad,[5,13,5],metal(0xa64629),[x,6,z]);
+    box(pad,[5,2,5],emit(0xffb936,2),[x,13,z]);
+   }
+   pad.position.copy(pos);env.add(pad);
+  }
+  rings=(state.race?.gates||[]).map(gate=>{
+   const hoop=new THREE.Group();
+   tube(hoop,GATE_RADIUS+2.6,2.6,metal(0x612633));
+   const neon=new THREE.MeshBasicMaterial({color:0x50dfff,toneMapped:false});
+   tube(hoop,GATE_RADIUS,1.25,neon);
+   for(let j=0;j<12;j++){
+    const t=j*TAU/12;
+    box(hoop,[4,7,7],neon,[(GATE_RADIUS+3)*Math.sin(t),(GATE_RADIUS+3)*Math.cos(t),0],[0,0,-t]);
+   }
+   hoop.position.copy(gate.pos);env.add(hoop);return {hoop,neon};
+  });
+  camReady=false;
  }
  function project(pos){
   if(disposed||!pos)return null;
@@ -521,11 +547,15 @@ export function createWorld(canvas){
  function render(state,dt=1/60,view='chase',zoom=1){
   if(disposed||!state?.pos||!state?.q)return null;
   const mode=typeof view==='string'?view:view?.mode||'chase',quality=typeof view==='string'?(globalThis.matchMedia?.('(pointer: coarse)').matches?'medium':'high'):view?.quality||'high',time=Number(state.time)||lastTime+dt;
-  lastTime=time;dt=clamp(dt,0,.09);viewport=dimensions(canvas,renderer,camera,quality);changeSector(state.sector);
-  if(!player||player.shipId!==state.shipId){if(player){entityRoot.remove(player.model);cleanObject(player.model);}player=newShipVisual(state.shipId,'player');entityRoot.add(player.model);camReady=false;}
+  lastTime=time;dt=clamp(dt,0,.09);viewport=dimensions(canvas,renderer,camera,quality);changeSector(state.sector,state);
+  if(state.race)for(const [i,{hoop,neon}] of rings.entries()){
+   hoop.visible=i>=state.race.index;
+   neon.color.set(i===state.race.index?0xc5ff44:0x44ccff);
+  }
+  if(!player||player.shipId!==state.shipId){if(player){entityRoot.remove(player.model);cleanObject(player.model);}player=newShipVisual(state.shipId,'player',LIVERIES[state.pilot?.paint]);entityRoot.add(player.model);camReady=false;}
   player.model.position.copy(state.pos);player.model.quaternion.copy(state.q);player.model.visible=mode!=='cockpit';const enginePower=clamp((Number(state.throttle)||0)*(state.boosting?1.3:.6),0,1.3);setJetPower(player.jets,enginePower,time);
   for(const jet of player.jets){
-   jet.children[0].material.color.set(state.boosting?0xaaff24:0xff6826);
+   jet.children[0].material.color.set(state.boosting?0xaaff24:(LIVERIES[state.pilot?.paint]?.jet||0xff6826));
    jet.children[0].material.opacity=.58;
    jet.children[1].material.color.set(state.boosting?0xebff97:0xffedaa);
    jet.children[1].material.opacity=.83;
@@ -592,8 +622,10 @@ export function createShipPreview(canvas,initialId){
  const hangar=previewHangar();scene.add(hangar);
  const still=matchMedia('(prefers-reduced-motion: reduce)');
  let model=null,shipId=null,angle=2.52,tilt=.31,drag=false,px=0,py=0,size=12,disposed=false,inspected=false,elapsed=0;
- function setShip(id){
-  if(id===shipId&&model)return;if(model){group.remove(model);cleanObject(model);}shipId=id;model=createShip(id);group.add(model);
+ let currentPaint;
+ function setShip(id,paint){
+  if(id===shipId&&model&&paint===currentPaint)return;
+  currentPaint=paint;if(model){group.remove(model);cleanObject(model);}shipId=id;model=createShip(id,paint);group.add(model);
   const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(V()),ext=bounds.getSize(V());
   size=Math.max(ext.x,ext.y,ext.z,8);model.position.sub(center);
   hangar.scale.setScalar(size*.88);hangar.position.y=-ext.y*.5-size*.095;

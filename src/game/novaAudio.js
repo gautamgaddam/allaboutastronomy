@@ -47,7 +47,7 @@ export function createFlightAudio(){
   function play(type){
     if(disposed)return;
     if(['fire','hit','player-hit','destroyed'].includes(type)&&context)combatUntil=context.currentTime+7;
-    const spec={ui:[620,820,.065,.05,'sine'],fire:[780,95,.14,.11,'sawtooth'],hit:[230,48,.16,.14,'triangle'],'player-hit':[150,28,.28,.17,'sawtooth'],destroyed:[115,22,.8,.18,'sawtooth'],'mission-success':[440,660,.4,.10],scan:[680,1320,.35,.08],dock:[280,560,.4,.09]}[type];
+    const spec={jump:[80,1150,1.2,.12,'triangle'],ui:[620,820,.065,.05,'sine'],fire:[780,95,.14,.11,'sawtooth'],hit:[230,48,.16,.14,'triangle'],'player-hit':[150,28,.28,.17,'sawtooth'],destroyed:[115,22,.8,.18,'sawtooth'],'mission-success':[440,660,.4,.10],scan:[680,1320,.35,.08],dock:[280,560,.4,.09]}[type];
     if(spec)note(...spec);
     if(type==='destroyed')note(56,24,1.2,.20,'triangle');
     if(type==='mission-success'){combatUntil=0;note(550,550,.4,.08,'sine',.15);note(880,880,.6,.08,'sine',.3);}

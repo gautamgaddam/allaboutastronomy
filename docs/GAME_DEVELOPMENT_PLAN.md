@@ -8,6 +8,12 @@ Milestone 2 is in progress. Lost Signals introduces an earlier persistent decisi
 
 Milestone 1 is implemented: Kade's route is saved and restored, co-op hits use ship size and armor, and Elysium island terrain has a shared visual and collision height sample. The combined gate passed with 32 tests and a production build. Co-op weapon resource parity and timer catch-up remain open for the next rules pass.
 
+## Solo adventures
+
+The galaxy map links the three fictional sectors in free roam. A jump or assisted landing temporarily controls the ship and suppresses weapons. Each sector has a marked landing pad and a top-down rover area with three one-time crystal rewards. Travel and exploration leave campaign checkpoints intact.
+
+Races use the fixed flight clock, a countdown, three computer pilots and nine gates. Test crossings across the entire simulation step, recover missed gates and award stars once at the finish. Junior Pilot assists steering and protects the ship while leaving mission objectives active. Keep race times, stars, cosmetics and upgrades local to the pilot. Exclude solo modifiers from co-op.
+
 ## Current campaign pass
 
 | Chapter | Primary goal | Pressure and decision |

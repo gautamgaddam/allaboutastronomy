@@ -2,6 +2,13 @@
 
 An original space-opera game integrated at `/game`. The game uses Three.js for its interactive 3D scenes. The site remains usable independently of the game.
 
+## Solo adventures
+
+- Turn on Junior Pilot in the hangar for automatic targeting and fire, damage protection, steering help in races and short robot hints. Story objectives still matter. Spoken tips depend on local English voice support.
+- Select Race and a course. Fly through nine green gates in order against three rivals. Miss a gate and you get another approach. Hold Boost on straight sections. Junior Pilot can steer the course for you.
+- In Free roam, open Galaxy map (G), choose one of three sectors and jump. Within 650 units of the marked pad, use Land (L). Tap a crystal or drive the rover with the arrow keys or WASD. Take off to resume flight.
+- Each new crystal earns two stars. First chapter clears earn three. Races award one to four per finish. In Garage choose a fleet paint scheme and buy up to three engine, shield or blaster levels for 3, 5 and 7 stars. Progress and course records stay in this browser, separate from the campaign save. Co-op uses standard ship stats.
+
 ## Play
 
 Choose any of the eight ships in the hangar. The Allied and Hostile filters group ships by their original fleet. You fly for Aurora in the campaign with either fleet’s ships. Select Easy, Medium, or Hard, then launch a story chapter or enter free roam. Complete chapters to unlock the next one on this browser.

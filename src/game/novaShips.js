@@ -57,18 +57,18 @@ function getSurfaceMaps() {
 }
 function plated(color, metalness=.32, roughness=.48){return mat(color,metalness,roughness,{...getSurfaceMaps(),bumpScale:.018,envMapIntensity:1.25})}
 
-function palette(s) {
+function palette(s,paint) {
   const enemy = s.faction === 'Obsidian Dominion';
   return {
-    hull: plated(enemy ? '#534257' : '#eddfbe', .38, .53),
-    armor: plated(enemy ? '#826071' : '#fff6dc', .26, .45),
+    hull: plated(paint?.body || (enemy ? '#534257' : '#eddfbe'), .38, .53),
+    armor: plated(paint?.trim || (enemy ? '#826071' : '#fff6dc'), .26, .45),
     mid: plated(enemy ? '#35293b' : '#934032', .5, .5),
     dark: mat(enemy ? '#0c1017' : '#1c2c38', .65, .46),
     steel: mat(enemy ? '#737b86' : '#8fabb6', .9, .31),
-    accent: mat(s.color, .45, .35),
+    accent: mat(paint?.trim||s.color, .45, .35),
     muted: mat(enemy ? '#962440' : '#b64624', .6, .44),
     glass: new THREE.MeshPhysicalMaterial({color:enemy?'#5d2738':'#153946',metalness:.35,roughness:.08,clearcoat:1,clearcoatRoughness:.035,envMapIntensity:2.2,emissive:enemy?'#41101b':'#0a2635',emissiveIntensity:.16}),
-    light: emissive(s.engineColor, .65),
+    light: emissive(paint?.jet||s.engineColor, .65),
     signal: emissive(enemy ? '#ffc3a0' : '#fff5d3', .95),
     navGreen: emissive('#47f9c0', 1.5),
     navRed: emissive('#ff3954', 1.5)
@@ -580,8 +580,8 @@ function eclipse(b) {
 const build = {spectre,titan,horizon,wraith,ravager,leviathan,executioner,eclipse};
 
 /** Build an independent original ship. No DOM, external textures or GPU required here. */
-export function createShip(id = 'spectre') {
-  const s=getShipSpec(id), group=new THREE.Group(), visual=new THREE.Group(), builder=new Builder(visual,palette(s));
+export function createShip(id = 'spectre',paint) {
+  const s=getShipSpec(id), group=new THREE.Group(), visual=new THREE.Group(), builder=new Builder(visual,palette(s,paint));
   group.name=s.id; visual.name='ship_visual'; group.add(visual);
   build[s.id](builder); builder.finish();
   // Normalize geometric length from original geometry so all ship dimensions agree with catalog.
