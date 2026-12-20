@@ -10,6 +10,8 @@ function sound(){}
 prepare(makeYard());
 return {yard,solid,deck,near,update,input,fillTargets,STEP,
  auto(value){autoGuns=value},
+ load(index){zone=index;prepare(makeYard(index));this.yard=yard;return maps[index]},
+ score(){pointScored()},
  canShoot(){
    const b=axes(s.yaw,s.pitch,s.bank+s.roll);
    return [-1,1].some(side=>clearShot(muzzle(b,side),s.aim.t.p));
@@ -81,4 +83,49 @@ test('easy automatic guns can earn a star with no steering or trigger input',()=
  const s=start();s.active=true;game.auto(true);
  try{run(15);assert.ok(s.kills>=3);assert.ok(s.scrap>=30)}
  finally{game.auto(false)}
+});
+
+test('new map goals finish with easy flight and award the bonus once per run',()=>{
+ for(const index of [1,2,3]){
+   const map=game.load(index),s=start();
+   s.active=true;game.input.fire=index===3;
+   run(50);
+   assert.equal(s.score,map.goal,map.name);
+   assert.ok(s.scrap>=100);
+   assert.equal(s.pickups.length,0);
+   const scrap=s.scrap;game.score();assert.equal(s.scrap,scrap);
+   if(index!==3){
+     assert.equal(game.yard.tiles.length,256);
+     assert.ok(game.yard.mesh.length>1_500_000);
+     for(const [x,z] of [[-4,15],[250,600],[4331,3672],[6143,6145]]){
+       assert.ok(Math.abs(game.deck(x,z)-game.deck(x+6144,z-6144))<1e-9);
+     }
+   }
+ }
+});
+test('random boost, turns and view changes stay clear on each new map for 500 seconds',()=>{
+ for(const index of [1,2,3]){
+   const map=game.load(index),s=start();
+   let seed=2831,inside=0;
+   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+   s.active=true;s.p[2]=6143;
+   for(let n=0;n<60000;n++){
+     if(n%71===0){
+       game.input.x=random()*2-1;game.input.y=random()*1.55-.81;
+       game.input.boost=random()>.3;game.input.fire=random()>.15;game.input.roll=random()>.7;
+       s.view=1+Math.floor(random()*3);
+     }
+     game.update(game.STEP);
+     if(game.solid(s.p,s.p,8))inside++;
+     if(![...s.p,s.speed,s.pitch,s.bank,s.cameraYaw,s.turnRate,s.heat].every(Number.isFinite))
+       assert.fail(map.name+' non-finite flight state at tick '+n);
+     if(n%120===0){
+       assert.ok(s.trail.length<=38&&s.heat>=0&&s.heat<=8);
+       assert.ok(s.trail.every(o=>Math.hypot(...o.p.map((v,i)=>v-s.p[i]))<260));
+       assert.ok(s.pickups.length<=4);
+     }
+   }
+   assert.equal(inside,0,map.name);
+   assert.equal(Math.round(s.clock),500);
+ }
 });
