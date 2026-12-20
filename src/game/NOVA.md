@@ -40,7 +40,7 @@ Retry starts at the chosen route with a restored ship. After reloading, select C
 
 ## Graphics and simulation
 
-The main renderer uses WebGL 2, procedural original spacecraft and planetary scenes. The cockpit is a camera space view model; the CPU compatibility renderer draws a simplified cockpit. Planet textures add craters, fractures, dunes and layered ridges. Elysium islands add scattered rock formations and vegetation. The hangar lighting is softened and flight HUD/navigation markers use a clearer visual hierarchy. These features draw on [NASA's Martian dune textures](https://science.nasa.gov/photojournal/textures-where-curiosity-rover-studied-a-martian-dune/) and [Europa's disrupted ice terrain](https://science.nasa.gov/missions/europa-clipper/europa-clipper-resources/landscapes-and-features-of-europa/), adapted to the fictional worlds. The island terrain mesh and player collision share height samples; small rock and plant props are decorative. Other worlds use compressed fictional units and approximate collision shells. Flight assistance, fictional shields and gateway travel support playable pacing. The game does not model real astronomical distances or full orbital mechanics.
+The main renderer uses WebGL 2, procedural original spacecraft and planetary scenes. Both graphics modes share a pixel cockpit. HDG measures heading clockwise from sector north (−Z). RNG shows distance to the current target in game units. On wider displays, the scope plots nearby contacts within 1,000 units and the horizon follows pitch and bank. Planet textures add craters, fractures, dunes and layered ridges. Elysium islands add scattered rock formations and vegetation. The hangar combines a painted orbital shipyard with a rotatable spacecraft and mooring platform. These features draw on [NASA's Martian dune textures](https://science.nasa.gov/photojournal/textures-where-curiosity-rover-studied-a-martian-dune/) and [Europa's disrupted ice terrain](https://science.nasa.gov/missions/europa-clipper/europa-clipper-resources/landscapes-and-features-of-europa/), adapted to the fictional worlds. The island terrain mesh and player collision share height samples; small rock and plant props are decorative. Other worlds use compressed fictional units and approximate collision shells. Flight assistance, fictional shields and gateway travel support playable pacing. The game does not model real astronomical distances or full orbital mechanics.
 
 ## Design direction
 
@@ -61,6 +61,7 @@ Run `npm run server:nova` to start the Node server on localhost port 8787. Choos
 ## Source layout
 
 - `novaShips.js` defines original procedural models and ship catalog.
+- `novaPort.js` paints the hangar backdrop when the viewport changes.
 - `novaCockpit.js` builds the first person pilot and instrument view.
 - `novaTerrain.js` shares Elysium island geometry samples with the flight collision rule.
 - `novaProgress.js` validates and saves campaign choices and chapter progress.

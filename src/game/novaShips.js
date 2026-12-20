@@ -19,7 +19,7 @@ const spec = (id, name, role, faction, color, engineColor, size, hull, shield, s
 });
 
 export const SHIP_CATALOG = [
-  spec('spectre', 'V-01 Spectre', 'Light interceptor', 'Aurora Vanguard', '#5ebfff', '#55cdff', 12, 100, 90, 178, 2.25, 54, 19, 'Fast, precise interceptor with swept flight surfaces, twin engines and agile handling.'),
+  spec('spectre', 'V-01 Spectre', 'Light interceptor', 'Aurora Vanguard', '#ff6228', '#ffbe51', 12, 100, 90, 178, 2.25, 54, 19, 'Fast, precise interceptor with swept flight surfaces, twin engines and agile handling.'),
   spec('titan', 'V-07 Titan', 'Heavy gunship', 'Aurora Vanguard', '#f3aa62', '#ffb66c', 13, 180, 135, 125, 1.35, 38, 33, 'Heavily armored strike craft with three thrusters and reinforced side batteries.'),
   spec('horizon', 'V-12 Horizon', 'Survey spacecraft', 'Aurora Vanguard', '#83e2c2', '#75f5db', 14, 120, 150, 146, 1.6, 42, 15, 'Long-range exploration craft equipped with sensor arrays, cargo pods and redundant propulsion.'),
   spec('leviathan', 'V-90 Leviathan', 'Fleet carrier', 'Aurora Vanguard', '#9bc9fd', '#8dccff', 90, 1700, 1150, 75, .45, 16, 56, 'Massive carrier with launch bays, defensive emplacements and an illuminated docking spine.'),
@@ -60,13 +60,13 @@ function plated(color, metalness=.32, roughness=.48){return mat(color,metalness,
 function palette(s) {
   const enemy = s.faction === 'Obsidian Dominion';
   return {
-    hull: plated(enemy ? '#414b59' : '#c8d4d8', .38, .53),
-    armor: plated(enemy ? '#697382' : '#edf0e9', .26, .45),
-    mid: plated(enemy ? '#29343f' : '#78929f', .5, .5),
+    hull: plated(enemy ? '#534257' : '#eddfbe', .38, .53),
+    armor: plated(enemy ? '#826071' : '#fff6dc', .26, .45),
+    mid: plated(enemy ? '#35293b' : '#934032', .5, .5),
     dark: mat(enemy ? '#0c1017' : '#1c2c38', .65, .46),
     steel: mat(enemy ? '#737b86' : '#8fabb6', .9, .31),
     accent: mat(s.color, .45, .35),
-    muted: mat(enemy ? '#733040' : '#2f6583', .6, .44),
+    muted: mat(enemy ? '#962440' : '#b64624', .6, .44),
     glass: new THREE.MeshPhysicalMaterial({color:enemy?'#5d2738':'#153946',metalness:.35,roughness:.08,clearcoat:1,clearcoatRoughness:.035,envMapIntensity:2.2,emissive:enemy?'#41101b':'#0a2635',emissiveIntensity:.16}),
     light: emissive(s.engineColor, .65),
     signal: emissive(enemy ? '#ffc3a0' : '#fff5d3', .95),

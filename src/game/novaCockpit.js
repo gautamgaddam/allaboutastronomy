@@ -1,55 +1,132 @@
-import * as THREE from 'three';
+import { Vector3, Quaternion } from 'three';
 
-// Camera-space view model: its scale stays readable in every playable ship.
-export function createCockpitView(camera){
-  const root=new THREE.Group();root.visible=false;camera.add(root);
-  const paint=color=>new THREE.MeshBasicMaterial({color,depthTest:false,depthWrite:false,toneMapped:false});
-  const shell=paint(0x182934),edge=paint(0x557585),trim=paint(0x91aeb6),seat=paint(0x263c4a);
-  const suit=paint(0x758b92),suitDark=paint(0x354c58),glove=paint(0x151f2c),skin=paint(0xb38d72);
-  const cyan=paint(0x53dfed),amber=paint(0xffba74),screen=paint(0x123645);
-  function part(geometry,material,position,rotation){const mesh=new THREE.Mesh(geometry,material);mesh.position.set(...position);if(rotation)mesh.rotation.set(...rotation);mesh.renderOrder=100;root.add(mesh);return mesh;}
-  function box(size,material,position,rotation){return part(new THREE.BoxGeometry(...size),material,position,rotation);}
-  function bar(a,b,r,material){const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);const m=part(new THREE.CylinderGeometry(r,r,delta.length(),8),material,start.clone().add(end).multiplyScalar(.5).toArray());m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());return m;}
+const forward = new Vector3(), right = new Vector3(), up = new Vector3();
+const local = new Vector3(), inverse = new Quaternion();
+const clamp = x => Math.min(1, Math.max(-1, x));
 
-  // Canopy and dashboard frame leave the aiming axis unobstructed.
-  bar([-1.5,-.82,-1.65],[-1.04,.75,-2.45],.055,edge);
-  bar([1.5,-.82,-1.65],[1.04,.75,-2.45],.055,edge);
-  bar([-1.04,.75,-2.45],[1.04,.75,-2.45],.042,trim);
-  bar([-1.5,-.82,-1.65],[-1.96,.22,-2.9],.07,shell);
-  bar([1.5,-.82,-1.65],[1.96,.22,-2.9],.07,shell);
-  box([3.75,.48,.68],shell,[0,-1.33,-2.05],[-.18,0,0]);
-  box([2.45,.17,.64],edge,[0,-1.03,-2.39],[-.34,0,0]);
-  box([1.33,.045,.43],screen,[0,-.95,-2.40],[-.34,0,0]);
-  box([.82,.014,.017],cyan,[0,-.91,-2.17]);
-  for(const side of [-1,1]){
-    box([.65,.26,.60],seat,[side*1.30,-1.20,-1.98],[-.20,side*.16,0]);
-    box([.48,.08,.30],screen,[side*1.32,-1.03,-2.18],[-.26,side*.12,0]);
-    for(let i=0;i<3;i++)box([.10,.018,.025],i===2?amber:cyan,[side*(1.14+i*.13),-.975,-2.01]);
-    box([.27,.11,.48],suitDark,[side*.96,-1.27,-1.43],[0,side*.35,0]);
-  }
-  // Visible pilot forearms and hands holding independent flight grips.
-  const hands=[];
-  for(const side of [-1,1]){
-    bar([side*.97,-1.44,-.85],[side*.74,-1.09,-1.62],.19,suit);
-    bar([side*.74,-1.09,-1.62],[side*.67,-.92,-1.98],.125,suitDark);
-    const hand=new THREE.Group();hand.position.set(side*.68,-.91,-1.98);root.add(hand);hands.push(hand);
-    const palm=new THREE.Mesh(new THREE.BoxGeometry(.22,.16,.29),glove);palm.renderOrder=101;hand.add(palm);
-    const grip=new THREE.Mesh(new THREE.CylinderGeometry(.07,.075,.33,10),shell);grip.position.set(0,-.19,-.04);grip.renderOrder=100;hand.add(grip);
-    for(let i=0;i<3;i++){const finger=new THREE.Mesh(new THREE.BoxGeometry(.06,.055,.20),glove);finger.position.set(side*(i-1)*.065,-.045,-.17);finger.renderOrder=102;hand.add(finger);}
-    const thumb=new THREE.Mesh(new THREE.BoxGeometry(.08,.075,.15),skin);thumb.position.set(-side*.135,-.02,.06);thumb.rotation.z=side*.35;thumb.renderOrder=102;hand.add(thumb);
-    const cuff=new THREE.Mesh(new THREE.BoxGeometry(.28,.19,.12),edge);cuff.position.z=.19;cuff.renderOrder=101;hand.add(cuff);
-  }
-  const lights=[];
-  for(let i=0;i<9;i++){const led=box([.07,.018,.034],i===4?amber:cyan,[(i-4)*.11,-.984,-2.16]);lights.push(led);}
+// The readout is relative to the sector's -Z axis. Orientation and contact
+// positions come from the simulation, independently of chase zoom and camera lag.
+export function instrumentData(state) {
+  forward.set(0,0,-1).applyQuaternion(state.q);
+  up.set(0,1,0).applyQuaternion(state.q);
+  right.set(1,0,0).applyQuaternion(state.q);
+  const target = state.mode === 'multiplayer'
+    ? state.entities.find(e=>e.id===state.targetId&&!e.dead&&e.hull>0)?.pos
+    : state.target;
+  const heading = (360 + Math.round(Math.atan2(forward.x,-forward.z)*180/Math.PI))%360;
   return {
-    root,
-    update(state,mode,time){root.visible=mode==='cockpit';if(!root.visible)return;
-      const t=Number(time)||0,roll=state?.q?.z||0;
-      root.position.set(Math.sin(t*8)*.004,Math.sin(t*5)*.005,0);
-      hands[0].rotation.x=Math.sin(t*1.8)*.035;hands[1].rotation.x=-Math.sin(t*1.8)*.035;
-      hands[0].rotation.z=-roll*.13;hands[1].rotation.z=roll*.13;
-      lights.forEach((led,i)=>{led.visible=i===4||Math.sin(t*2+i*.8)>-.4;});
-    },
-    dispose(){camera.remove(root);root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}
+    heading, pitch: Math.asin(clamp(forward.y)), bank: Math.atan2(right.y,up.y),
+    range: target ? Math.round(state.pos.distanceTo(target)) : null,
   };
+}
+
+// A single pixel plane for both rendering modes. Keep the glass and instruments
+// independent of the world resolution so changing zoom never crops the gauges.
+export function drawCockpit(canvas, state, controls, hudWidth) {
+  const width=canvas.clientWidth, height=canvas.clientHeight;
+  if(!width||!height)return;
+  const scale=Math.max(1,Math.min(3,width/440,height/310));
+  const w=Math.round(width/scale), h=Math.round(height/scale);
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,w,h);
+  const dark='#100f1c',shell='#30273b',edge='#705064',rim='#d67948',glow='#ffad39',lime='#c1fc66';
+  const center=Math.round(w/2),half=Math.ceil(hudWidth/(2*scale))+7;
+  const deck=h-Math.max(48,Math.round(94/scale));
+  const {heading,bank,pitch,range}=instrumentData(state);
+  function box(x,y,b,d,c){
+    ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(b),Math.round(d));
+  }
+  function bolt(x,y){
+    box(x-2,y-2,5,5,dark);box(x-1,y-1,3,3,edge);box(x-1,y-1,2,1,'#dfaa81');
+  }
+  function label(str,x,y,color){
+    ctx.fillStyle=color;ctx.font='bold 10px monospace';ctx.textAlign='center';
+    ctx.fillText(str,Math.round(x),Math.round(y));
+  }
+  function panel(x,y,b,d){
+    box(x-2,y-2,b+4,d+4,edge);box(x-1,y-1,b+2,d+2,dark);box(x,y,b,d,'#0c171e');
+  }
+  const narrow=w<500;
+  for(const side of [-1,1]){
+    ctx.save();ctx.translate(side===1?0:w,0);ctx.scale(side,1);
+    // Stepped canopy ribs with a copper lip and illuminated fasteners.
+    for(let y=0;y<deck;y++){
+      const x=Math.round(Math.max(0,(.19-y/h*.25))*w)-9;
+      box(x,y,14,1,dark);box(x+2,y,8,1,shell);box(x+9,y,2,1,edge);box(x+12,y,1,1,rim);
+      if(y%49===0)bolt(x+6,y);
+    }
+    for(let x=0;x<=center+1;x+=3){
+      const top=deck+Math.min(14,Math.floor(x/9))-5;
+      box(x,top,3,h-top,dark);box(x,top+2,3,2,rim);
+      box(x,top+5,3,h-top,shell);box(x,top+5,3,2,edge);
+    }
+    for(let j=0;j<7;j++)box(j*6+5,deck+11,4,4,j%2?dark:glow);
+    for(let x=5;x<center-half;x+=29)bolt(x,h-6);
+    ctx.restore();
+  }
+  box(center-half-3,deck,half*2+6,h-deck,dark);
+  box(center-half,deck+2,half*2,h-deck,edge);
+  box(center-half+2,deck+4,half*2-4,h-deck,shell);
+  for(let i=-1;i<=1;i++)box(center-12+i*29,deck+3,24,2,state.boosting?lime:glow);
+
+  // Contact scope and attitude display sit beside the speed and systems cluster.
+  const room=center-half;
+  if(room>95&&height>510){
+    const y=deck+25, x=center+half+30;
+    panel(x-23,y-18,46,38);
+    for(let j=-14;j<=14;j++){
+      for(let i=-14;i<=14;i++)if(i*i+j*j<=196)
+        box(x+i,y+j,1,1,j*Math.cos(bank)+i*Math.sin(bank)>pitch*12?'#953e2b':'#295878');
+    }
+    box(x-10,y,8,1,glow);box(x+3,y,8,1,glow);box(x,y,1,2,'white');
+    const radar=center-half-30;
+    panel(radar-23,y-18,46,38);
+    ctx.strokeStyle='#598866';ctx.beginPath();ctx.arc(radar,y,16,0,Math.PI*2);ctx.stroke();
+    box(radar-16,y,33,1,'#355442');box(radar,y-16,1,33,'#355442');
+    inverse.copy(state.q).invert();
+    for(const e of state.entities){
+      if(e.dead||e.hull<=0)continue;
+      local.copy(e.pos).sub(state.pos).applyQuaternion(inverse);
+      if(local.lengthSq()>1000*1000)continue;
+      box(radar+local.x*.015-1,y+local.z*.015-1,3,3,e.team==='enemy'?'#ff5d48':'#55d6ff');
+    }
+    box(radar-1,y-1,3,3,lime);
+  }
+  // Right hand steers and fires. Left hand follows thrust and braking.
+  const spin=state.angularVelocity, thrust=state.thrustAxes;
+  const online=state.mode==='multiplayer';
+  const axis=(a,b)=>Number(controls.has(a))-Number(controls.has(b));
+  const firing=online?(controls.has('fire')||controls.has('f')):state.cooldown>0;
+  const steer=online?axis('arrowright','arrowleft')+.4*axis('e','q'):-spin.y-state.aimOffset.y*6-spin.z*.4;
+  const pitchInput=online?axis('arrowdown','arrowup'):-spin.x-state.aimOffset.x*6;
+  const strafe=online?axis('d','a'):thrust.x;
+  const throttle=online?axis('w','s'):thrust.z;
+  for(const side of [-1,1]){
+    const stick=side>0;
+    const dx=stick?clamp(steer):strafe;
+    const dy=stick?clamp(pitchInput):(controls.has(' ')?1:-throttle);
+    const spread=narrow?w*.32:Math.min(center-30,Math.max(half+82,w*.29));
+    const x=Math.round(center+side*spread+dx*8);
+    const y=Math.round(deck+(narrow?-12:4)+dy*7-(state.boosting&&!stick?5:0));
+    ctx.save();ctx.translate(x,y);ctx.scale(side,1);
+    box(-6,-6,14,57,dark);box(-4,-4,10,24,edge);
+    box(-3,-4,8,4,stick?(firing?'#fffa9a':'#ff6038'):(state.boosting?lime:glow));
+    for(let j=0;j<h-y;j+=3){
+      const shift=Math.max(0,Math.floor((j-14)*.6));
+      box(shift-10,j,25,3,dark);
+      box(shift-7,j,19,3,j<20?'#3a3547':j<27?rim:'#772b2d');
+      box(shift-7,j,3,3,j<20?edge:glow);
+    }
+    for(let i=0;i<4;i++){
+      box(-10+4*i,1,3,9,dark);box(-10+4*i,1,3,6,'#846070');box(-10+4*i,1,3,2,'#e8b78a');
+    }
+    box(-13,7,7,9,dark);box(-12,8,6,6,edge);box(-11,8,4,2,rim);
+    box(-5,20,19,3,'#ffce61');box(-4,29,20,3,dark);
+    ctx.restore();
+  }
+  const stripY=deck-16;
+  panel(center-61,stripY,122,14);
+  label('HDG '+String(heading).padStart(3,'0'),center-30,stripY+11,lime);
+  label('RNG '+(range??'---'),center+28,stripY+11,'#ffc765');
 }

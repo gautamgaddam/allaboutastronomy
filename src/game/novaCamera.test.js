@@ -1,3 +1,4 @@
+import {instrumentData} from './novaCockpit.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {PerspectiveCamera, Quaternion, Vector3} from 'three';
@@ -66,4 +67,29 @@ test('lead time tracks the weapon velocity in solo and cooperative flight',()=>{
   assert.equal(leadSeconds('story',220),.5);
   assert.equal(leadSeconds('free',440),1);
   assert.equal(leadSeconds('multiplayer',130),.5);
+});
+
+test('cockpit shows sector heading, bank, pitch and target range without rotating the ship',()=>{
+  const s={q:new Quaternion(),pos:new Vector3(1,2,3),target:new Vector3(4,6,3)};
+  assert.equal(instrumentData(s).range,5);
+  for(const [angle,heading] of [[0,0],[Math.PI/2,270],[-Math.PI/2,90],[Math.PI,180]]){
+    s.q.setFromAxisAngle(new Vector3(0,1,0),angle);
+    const before=s.q.clone();
+    assert.equal(instrumentData(s).heading,heading);
+    assert.ok(s.q.equals(before));
+  }
+  s.q.setFromAxisAngle(new Vector3(1,0,0),.45);
+  assert.ok(Math.abs(instrumentData(s).pitch-.45)<1e-8);
+  s.q.setFromAxisAngle(new Vector3(0,0,1),-.34);
+  assert.ok(Math.abs(instrumentData(s).bank+.34)<1e-8);
+});
+
+test('cooperative range follows the current snapshot and clears on lost contact',()=>{
+  const s={mode:'multiplayer',q:new Quaternion(),pos:new Vector3(),target:new Vector3(20,0,0),targetId:'chosen',
+    entities:[{id:'chosen',pos:new Vector3(0,0,48),hull:40}]};
+  assert.equal(instrumentData(s).range,48);
+  s.entities[0].pos.z=-101;
+  assert.equal(instrumentData(s).range,101);
+  s.entities=[];
+  assert.equal(instrumentData(s).range,null);
 });

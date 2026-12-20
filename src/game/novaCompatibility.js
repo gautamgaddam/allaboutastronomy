@@ -166,27 +166,6 @@ function makeAsteroids(sector){
   data.push({pos:V(x,y,z),q,scale,r:s*1.6});
  }return data;
 }
-function drawCockpit(ctx,width,height,state){
- const w=width,h=height,cx=w*.5,cy=h*.5,scale=Math.min(w/900,h/600);
- ctx.save();ctx.translate(cx,cy);ctx.scale(scale,scale);
- ctx.lineJoin='round';ctx.lineCap='round';
- const line=(points,color,size)=>{ctx.strokeStyle=color;ctx.lineWidth=size;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();};
- const fill=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
- line([[-450,320],[-310,-220],[-220,-280],[220,-280],[310,-220],[450,320]],'#536d78',10);
- line([[-310,-220],[-220,-280],[220,-280],[310,-220]],'#a0bdc2',4);
- fill([[-460,300],[-250,190],[250,190],[460,300]],'#182b36');
- fill([[-185,203],[-120,152],[120,152],[185,203]],'#123847');
- line([[-115,181],[115,181]],'#4bd5df',4);
- for(const side of [-1,1]){
-  fill([[side*450,300],[side*350,130],[side*230,170],[side*285,300]],'#2a4553');
-  line([[side*430,330],[side*245,260],[side*175,130]],'#778f95',32);
-  line([[side*173,131],[side*152,99]],'#334853',27);
-  fill([[side*135,84],[side*173,88],[side*183,129],[side*144,137]],'#172531');
-  line([[side*164,125],[side*165,178]],'#647b82',9);
-  for(let i=0;i<3;i++)line([[side*(142+i*12),91],[side*(145+i*12),104]],'#a9c2c1',3);
- }
- ctx.fillStyle='#5ed9e4';for(let i=-4;i<=4;i++){ctx.globalAlpha=i===0?1:.35+.35*Math.sin((state.time||0)*2+i);ctx.fillRect(i*16-4,205,8,3);}ctx.restore();
-}
 const ROCK=(()=>{const g=form(),geo=new THREE.IcosahedronGeometry(1,1),p=geo.attributes.position;
  for(let i=0;i<p.count;i+=3){const points=[];for(let j=0;j<3;j++){const x=p.getX(i+j),y=p.getY(i+j),z=p.getZ(i+j),r=1+.09*Math.sin(x*6+y*4)*Math.cos(z*5);points.push([x*r,y*r,z*r]);}face(g,points,'#626974');}geo.dispose();return g;})();
 function surfaceMesh(){
@@ -254,7 +233,7 @@ export function createCompatibilityWorld(canvas){
     const ax=upView.x/n,ay=-upView.y/n,dip=Math.sqrt(Math.max(0,1-(4100/Math.max(4100,altitude+4100))**2));
     const centerShift=clamp(focal*(upView.z-dip)/n,-height*3,height*3),hx=halfW+ax*centerShift,hy=halfH+ay*centerShift;
     const grad=ctx.createLinearGradient(hx-ax*height*.20,hy-ay*height*.20,hx+ax*height*.92,hy+ay*height*.92);
-    grad.addColorStop(0,'#789ba9');grad.addColorStop(.18,'#b9cfd9');grad.addColorStop(.52,'#74a5c6');grad.addColorStop(1,'#467cac');
+    grad.addColorStop(0,'#755876');grad.addColorStop(.18,'#fac598');grad.addColorStop(.52,'#a96871');grad.addColorStop(1,'#3a4473');
     ctx.globalAlpha=haze;ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);ctx.globalAlpha=1;
    }else{
     ctx.globalAlpha=haze;ctx.fillStyle=upView.z<0?'#467cac':'#789ba9';ctx.fillRect(0,0,width,height);ctx.globalAlpha=1;
@@ -327,10 +306,11 @@ export function createCompatibilityWorld(canvas){
   // Draw before the hull and only when the nozzle faces the camera.
   const aft=V(0,0,1).applyQuaternion(q),toward=cam.position.clone().sub(pos).normalize();
   if(aft.dot(toward)<.35)return;
-  const opacity=clamp(power*.25,0,.30);
+  const opacity=clamp(power*.4,0,.5);
+  const plume=team==='player'?(power>1?'186,255,64':'255,153,64'):'167,211,221';
   for(const e of g.engines){const a=V().copy(e.pos).applyQuaternion(q).add(pos),b=V().copy(e.pos).add(V(0,0,.65+power*1.4).multiplyScalar(g.scale)).applyQuaternion(q).add(pos);const p=screen(a),to=screen(b);if(!p||!to)continue;
    const r=Math.max(.7,e.r*focal/p.z);
-   const grad=ctx.createLinearGradient(p.x,p.y,to.x,to.y);grad.addColorStop(0,'rgba(170,201,205,'+opacity+')');grad.addColorStop(.45,'rgba(167,211,221,'+opacity*.35+')');grad.addColorStop(1,'rgba(167,211,221,0)');ctx.strokeStyle=grad;ctx.lineCap='round';ctx.lineWidth=Math.max(.7,r*.45);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(to.x,to.y);ctx.stroke();
+   const grad=ctx.createLinearGradient(p.x,p.y,to.x,to.y);grad.addColorStop(0,'rgba('+plume+','+opacity+')');grad.addColorStop(.45,'rgba('+plume+','+opacity*.35+')');grad.addColorStop(1,'rgba('+plume+',0)');ctx.strokeStyle=grad;ctx.lineCap='round';ctx.lineWidth=Math.max(.7,r*.45);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(to.x,to.y);ctx.stroke();
   }
  }
  function drawShot(shot){const p=screen(shot.pos),b=screen(shot.prev||shot.pos);if(!p||!b)return;const col=TEAM[shot.team]||TEAM.player;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=col+'64';ctx.lineWidth=shot.kind==='plasma'?7:4;ctx.stroke();ctx.strokeStyle=col;ctx.lineWidth=shot.kind==='plasma'?3:1.5;ctx.stroke();}
@@ -384,7 +364,7 @@ export function createCompatibilityWorld(canvas){
   for(const shot of (state.shots||[]).slice(0,450))drawShot(shot);
   for(const effect of (state.effects||[]).slice(0,90))drawEffect(effect);
   if(mode!=='cockpit'){const g=shipMesh(state.shipId);drawEngines(g,state.pos,state.q,(state.throttle||0)*(state.boosting?1.3:.6),'player');drawMesh(g,state.pos,state.q,null,1.09,true);}
-  else drawCockpit(ctx,width,height,state);
+
   return state.target?project(state.target):null;
  }
  return {render,project,dispose(){disposed=true;planetImages.clear();nebulaImages.clear();},camera:cam,compatibility:true};

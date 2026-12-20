@@ -6,7 +6,6 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createShip } from './novaShips.js';
-import { createCockpitView } from './novaCockpit.js';
 import { ELYSIUM_ISLANDS, ISLAND_RADIUS, ISLAND_LEVEL, hash, fbm, islandHeight, clearElysiumSurface } from './novaTerrain.js';
 
 const PI=Math.PI, TAU=2*PI, WHITE=new THREE.Color(0xffffff), UP=new THREE.Vector3(0,1,0);
@@ -178,7 +177,7 @@ void main(){
  float elevation=dot(d,normalize(radial));
  float horizon=exp(-4.*abs(elevation));
  float sunward=max(0.,dot(d,sun));
- vec3 air=mix(vec3(.034,.145,.37),vec3(.43,.56,.65),horizon);
+ vec3 air=mix(vec3(.042,.095,.30),vec3(.99,.435,.22),horizon);
  air+=vec3(.22,.105,.032)*pow(sunward,14.);
  vec3 c=mix(texture2D(map,vUv).rgb*.28,air,haze);
  if(haze>.001){
@@ -191,12 +190,12 @@ void main(){
   vec2 noise=texture2D(cloudNoise,uv).rg;
   float cloud=smoothstep(.40,.56,noise.r+.23*(noise.g-.5));
   float lightEdge=clamp((noise.r-texture2D(cloudNoise,uv+sun.xz*.009).r)*6.+.48,0.,1.);
-  vec3 cloudColor=mix(vec3(.31,.39,.47),vec3(1.,.98,.93),lightEdge);
+  vec3 cloudColor=mix(vec3(.32,.21,.36),vec3(1.,.76,.48),lightEdge);
   cloudColor+=vec3(.09,.055,.015)*pow(sunward,9.);
   float visibility=smoothstep(-.24,.08,elevation)*(1.-smoothstep(4460.,4650.,length(radial)));
   c=mix(c,cloudColor,cloud*haze*visibility*.91);
  }
-gl_FragColor=vec4(c,1.);
+gl_FragColor=vec4(mix(c,floor(c*42.)/42.,haze*.82),1.);
 #include <colorspace_fragment>
 }`
  }));
@@ -333,11 +332,11 @@ function cleanObject(obj,disposeTextures=true){
  obj.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);if(m.uniforms)for(const u of Object.values(m.uniforms))if(u.value?.isTexture)textures.add(u.value);}});
  geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());if(disposeTextures)textures.forEach(t=>{if(!t.userData.sharedShipTexture)t.dispose()});
 }
-function setupRenderer(canvas){
+function setupRenderer(canvas,port=false){
  let renderer;
- try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});}
+ try{renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:port,powerPreference:'high-performance'});}
  catch(err){throw new Error('A WebGL2-compatible GPU is required for NOVA FRONTIER. '+(err?.message||''));}
- renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;renderer.setClearColor(0x02040a);
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;renderer.setClearColor(0x02040a,port?0:1);
  return renderer;
 }
 // Prefiltered environment supplies broad specular highlights on the metal hulls.
@@ -351,7 +350,7 @@ function cinematicPipeline(renderer,scene,camera){
  return {render(v,quality,dt){if(quality==='high'){let w=Math.round(v.w*v.dpr),h=Math.round(v.h*v.dpr);if(w!==width||h!==height){width=w;height=h;composer.setPixelRatio(1);composer.setSize(w,h);}composer.render(dt);}else renderer.render(scene,camera);},dispose(){for(const pass of composer.passes)pass.dispose?.();composer.dispose();}};
 }
 function dimensions(canvas,renderer,camera,quality='high'){
- const w=Math.max(1,canvas.clientWidth||canvas.width||640),h=Math.max(1,canvas.clientHeight||canvas.height||360),dpr=Math.min(globalThis.devicePixelRatio||1,quality==='low'?1:quality==='medium'?1.35:1.7);
+ const w=Math.max(1,canvas.clientWidth||canvas.width||640),h=Math.max(1,canvas.clientHeight||canvas.height||360),dpr=Math.min(1,(quality==='low'?340:quality==='medium'?400:520)/h,1120/w);
  const old=renderer.getSize(new THREE.Vector2());if(old.x!==w||old.y!==h||renderer.getPixelRatio()!==dpr){renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}return {w,h,dpr};
 }
 function factionColor(team){return team==='enemy'?0xff624d:team==='neutral'?0xffd275:0x8ceeff;}
@@ -458,7 +457,7 @@ function flightTrails(scene){
    const h=history[Math.min(j,history.length-1)],point=h?.p[lane]||next[lane]||state.pos,prev=history[Math.max(0,Math.min(j-1,history.length-1))]?.p[lane]||point;
    a.copy(point);b.copy(prev).sub(a);eye.copy(camera.position).sub(a);side.crossVectors(b,eye).normalize();if(side.lengthSq()<.01)side.set(1,0,0);
    const fade=j>=history.length?0:clamp(1-(clock-h.t)/lifetime),width=.075*fade,k=(lane*count+j)*6;
-   for(let v=0;v<2;v++){const sign=v?1:-1;positions[k+v*3]=a.x+side.x*width*sign;positions[k+v*3+1]=a.y+side.y*width*sign;positions[k+v*3+2]=a.z+side.z*width*sign;colors[k+v*3]=.65*fade;colors[k+v*3+1]=.8*fade;colors[k+v*3+2]=fade;}
+   for(let v=0;v<2;v++){const sign=v?1:-1;positions[k+v*3]=a.x+side.x*width*sign;positions[k+v*3+1]=a.y+side.y*width*sign;positions[k+v*3+2]=a.z+side.z*width*sign;colors[k+v*3]=.65*fade;colors[k+v*3+1]=fade;colors[k+v*3+2]=.14*fade;}
   }
   geo.attributes.position.needsUpdate=geo.attributes.color.needsUpdate=true;
  };
@@ -494,7 +493,6 @@ const SECTORS=[
 export function createWorld(canvas){
  const renderer=setupRenderer(canvas),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(66,1,.16,33000);
  const env=new THREE.Group(),entityRoot=new THREE.Group();scene.add(env,entityRoot,camera);
- const cockpit=createCockpitView(camera);
  const ambient=new THREE.HemisphereLight(0x9bc9ed,0x243348,.78),key=new THREE.DirectionalLight(0xffe1bf,1.85),fill=new THREE.DirectionalLight(0x81bfff,.50);
  fill.position.set(70,45,90);scene.add(ambient,key,fill);
  const imageLighting=installEnvironment(renderer,scene),pipeline=cinematicPipeline(renderer,scene,camera);
@@ -526,6 +524,12 @@ export function createWorld(canvas){
   lastTime=time;dt=clamp(dt,0,.09);viewport=dimensions(canvas,renderer,camera,quality);changeSector(state.sector);
   if(!player||player.shipId!==state.shipId){if(player){entityRoot.remove(player.model);cleanObject(player.model);}player=newShipVisual(state.shipId,'player');entityRoot.add(player.model);camReady=false;}
   player.model.position.copy(state.pos);player.model.quaternion.copy(state.q);player.model.visible=mode!=='cockpit';const enginePower=clamp((Number(state.throttle)||0)*(state.boosting?1.3:.6),0,1.3);setJetPower(player.jets,enginePower,time);
+  for(const jet of player.jets){
+   jet.children[0].material.color.set(state.boosting?0xaaff24:0xff6826);
+   jet.children[0].material.opacity=.58;
+   jet.children[1].material.color.set(state.boosting?0xebff97:0xffedaa);
+   jet.children[1].material.opacity=.83;
+  }
   const activeIds=new Set();for(const e of state.entities||[]){
    if(!e||e.id===undefined||e.id==='player'||e.hull<=0)continue;activeIds.add(e.id);
    let item=models.get(e.id);if(!item||item.shipId!==e.shipId||item.team!==e.team){if(item){entityRoot.remove(item.model);cleanObject(item.model);}item=['torpedo','generator'].includes(e.role)?missionObject(e):newShipVisual(e.shipId,e.team);models.set(e.id,item);entityRoot.add(item.model);}
@@ -545,7 +549,6 @@ export function createWorld(canvas){
   if(sector===0)clearElysiumSurface(camera.position);
   camUp.set(0,1,0).applyQuaternion(state.q);camera.up.lerp(camUp,1-Math.exp(-dt*(mode==='cockpit'?25:5))).normalize();camera.lookAt(cameraTarget);
   camera.updateMatrixWorld(true);trails(player,state,camera,mode);sky.position.copy(camera.position);sky.userData.points.material.uniforms.pixelRatio.value=viewport.dpr;
-  cockpit.update(state,mode,time);
   const altitude=camera.position.distanceTo(V(0,-4350,0))-4100,haze=sector===0?.96*(1-smooth(450,1400,altitude)):0;
   sky.userData.sky.material.uniforms.haze.value=haze;sky.userData.sky.material.uniforms.time.value=time;sky.userData.points.material.uniforms.opacity.value=(1-haze)**2;
   for(const g of worldBodies){if(g.userData.body&&!(sector===0&&g===worldBodies[0]))g.userData.body.rotation.y+=dt*.007;if(g.userData.surfaceAtmosphere)g.userData.surfaceAtmosphere.visible=altitude>500;
@@ -557,99 +560,56 @@ export function createWorld(canvas){
   for(const g of worldLandmarks){if(g.userData.spin)g.rotation.z+=dt*g.userData.spin;if(g.userData.rotor)g.userData.rotor.rotation.z+=dt*.12;if(g.userData.field)g.userData.field.material.uniforms.t.value=time;}
   pipeline.render(viewport,quality,dt);return state.target?project(state.target):null;
  }
- return {render,project,dispose(){if(disposed)return;disposed=true;cockpit.dispose();cleanObject(scene);pipeline.dispose();imageLighting.dispose();renderer.dispose();},renderer,camera};
+ return {render,project,dispose(){if(disposed)return;disposed=true;cleanObject(scene);pipeline.dispose();imageLighting.dispose();renderer.dispose();},renderer,camera};
 }
 
 function previewHangar(){
- const h=new THREE.Group(),floor=metal(0x253744,.42,.72),steel=metal(0x435867,.48,.64),dark=metal(0x17242e,.7,.47),trim=metal(0x758894,.7,.38);
- const strip=emit(0x658fa0,.48),amber=emit(0xb47945,.55),blue=emit(0x398299,.52);
- // Architecture is expressed in ship-length units, so the same bay comfortably accommodates a carrier.
- box(h,[6.2,.12,6.7],floor,[0,-.06,0]);
- const platform=mesh(h,new THREE.CylinderGeometry(.83,.93,.05,64),dark,[0,.022,0]);
- const deck=mesh(h,new THREE.CylinderGeometry(.71,.71,.016,64),steel,[0,.055,0]);
- tube(h,.80,.012,trim,[0,.065,0],[PI/2,0,0]);tube(h,.74,.008,blue,[0,.066,0],[PI/2,0,0]);
- // Recessed panel seams, guide-lights, bay numbering grooves and deck markings.
- for(let i=-5;i<=5;i++){
-  box(h,[.006,.006,6.4],dark,[i*.52,.004,0]);
-  box(h,[6,.006,.006],dark,[0,.004,i*.57]);
+ const h=new THREE.Group(),steel=metal(0x503f51,.54,.4),dark=metal(0x211d2b,.65,.55);
+ const amber=emit(0xff8726,1.7),yellow=metal(0xffaa28,.62,.14);
+ mesh(h,new THREE.CylinderGeometry(.78,.87,.12,48),dark,[0,-.015,0]);
+ mesh(h,new THREE.CylinderGeometry(.71,.71,.016,48),steel,[0,.055,0]);
+ for(const r of [.43,.49,.67])tube(h,r,.004,dark,[0,.065,0],[PI/2,0,0]);
+ tube(h,.72,.008,amber,[0,.052,0],[PI/2,0,0]);
+ tube(h,.826,.006,amber,[0,-.021,0],[PI/2,0,0]);
+ for(let i=0;i<48;i++){
+  const t=i*TAU/48;
+  box(h,[.045,.005,.054],i%6===0?amber:yellow,[.754*Math.sin(t),.046,.754*Math.cos(t)],[0,t+.38,0]);
+  if(i%4===0)box(h,[.045,.009,.35],dark,[.23*Math.sin(t),.065,.23*Math.cos(t)],[0,t,0]);
  }
- for(let side of [-1,1]){
-  for(let i=0;i<6;i++){
-   box(h,[.05,.018,.22],strip,[side*1.02,.017,-2.7+i*.92]);
-   box(h,[.015,.009,.52],trim,[side*.90,.013,-2.7+i*.92]);
-   box(h,[.22,.012,.045],amber,[side*.88,.014,-1.35+i*.54],[0,side*.38,0]);
-  }
-  box(h,[.07,.27,6.45],dark,[side*2.97,.14,0]);box(h,[.25,.14,6.4],steel,[side*2.90,.05,0]);
- }
- // Distant star field is visible through the open docking hatch, behind the ship.
- for(let side of [-1,1]){
-  box(h,[.12,1.65,6.45],dark,[side*3.02,.83,0]);
-  box(h,[.17,.46,6.45],steel,[side*2.95,.33,0]);
-  for(let i=0;i<6;i++){
-   const z=-2.64+i*1.05;
-   box(h,[.27,1.92,.10],steel,[side*2.90,.89,z]);
-   box(h,[.09,.88,.64],trim,[side*2.91,.93,z+.40]);
-   box(h,[.10,.61,.56],dark,[side*2.855,.96,z+.40]);
-   box(h,[.07,.035,.49],blue,[side*2.81,1.21,z+.40]);
-   for(let j=0;j<3;j++)box(h,[.065,.055,.40],steel,[side*2.81,.80+j*.12,z+.40]);
-   box(h,[.03,1.21,.025],strip,[side*2.75,.98,z]);
-  }
-  box(h,[.065,.04,6.3],blue,[side*2.82,1.58,0]);
-  // Bay door frame, leaving a real 3D opening to space at +Z.
-  box(h,[.49,1.75,.25],steel,[side*1.77,.88,3.15]);
-  box(h,[.30,1.49,.28],dark,[side*1.58,.86,3.15]);
-  box(h,[.035,1.39,.29],blue,[side*1.425,.87,3.13]);
-  box(h,[.93,1.75,.16],dark,[side*2.53,.87,3.15]);
-  for(let k=0;k<5;k++)box(h,[.70,.035,.19],trim,[side*2.54,.24+k*.28,3.05]);
- }
- box(h,[3.77,.28,.35],steel,[0,1.78,3.15]);
- box(h,[3.05,.07,.37],blue,[0,1.61,3.12]);
- box(h,[3.8,.12,.29],dark,[0,.06,3.15]);
- for(let i=0;i<8;i++)box(h,[.18,.03,.29],amber,[-1.46+i*.415,.135,3.14]);
- // Overhead beams sit far enough from the inspection orbit not to clip the camera.
- for(let z of [-2.55,-1.25,.16,1.55,2.87]){
-  box(h,[6.05,.15,.15],steel,[0,1.91,z]);box(h,[5.9,.06,.30],dark,[0,1.82,z]);
-  for(let side of [-1,1]){
-   box(h,[1.11,.033,.105],strip,[side*1.50,1.77,z]);
-   box(h,[.13,.63,.20],trim,[side*2.87,1.51,z],[0,0,-side*.28]);
-  }
- }
- box(h,[6.1,.11,6.7],dark,[0,2.06,0]);
  // Ambient contact cue and mooring platform, no false reflections.
  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1.25,1.08),new THREE.MeshBasicMaterial({map:radialTexture(),color:0x000000,transparent:true,opacity:.78,depthWrite:false,toneMapped:false}));
  shadow.rotation.x=-PI/2;shadow.position.y=.074;h.add(shadow);
  return h;
 }
 export function createShipPreview(canvas,initialId){
- const renderer=setupRenderer(canvas),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(44,1,.12,5000),group=new THREE.Group();
- scene.background=new THREE.Color(0x071019);scene.add(group);
- renderer.toneMappingExposure=.78;const imageLighting=installEnvironment(renderer,scene),pipeline=cinematicPipeline(renderer,scene,camera);
- const key=new THREE.DirectionalLight(0xffe9d9,1.55);key.position.set(-20,28,-21);
- const fill=new THREE.DirectionalLight(0x8dcfff,.46);fill.position.set(23,7,-12);
- const back=new THREE.DirectionalLight(0xc7eaff,.58);back.position.set(0,18,35);
- scene.add(key,fill,back,new THREE.HemisphereLight(0x96bcd9,0x263746,.9));
+ const renderer=setupRenderer(canvas,true),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(44,1,.12,5000),group=new THREE.Group();
+ scene.add(group);
+ renderer.toneMappingExposure=1.08;const imageLighting=installEnvironment(renderer,scene);
+ const key=new THREE.DirectionalLight(0xffe2b6,2.25);key.position.set(-20,28,-21);
+ const fill=new THREE.DirectionalLight(0x75cfff,1.05);fill.position.set(23,7,-12);
+ const back=new THREE.DirectionalLight(0xff631c,4.2);back.position.set(0,18,35);
+ scene.add(key,fill,back,new THREE.HemisphereLight(0xb7ccff,0x9c4435,1.1));
  const hangar=previewHangar();scene.add(hangar);
- const sky=createSky(1,V(-.6,.4,.7).normalize());sky.scale.setScalar(.245);scene.add(sky);
- const moon=new THREE.Mesh(new THREE.SphereGeometry(400,40,24),new THREE.MeshStandardMaterial({color:0x8cacc3,map:planetMap('moon',51),roughness:1}));moon.position.set(690,380,2200);scene.add(moon);
- let model=null,shipId=null,angle=2.52,tilt=.27,drag=false,px=0,py=0,size=12,disposed=false,inspected=false,elapsed=0;
+ const still=matchMedia('(prefers-reduced-motion: reduce)');
+ let model=null,shipId=null,angle=2.52,tilt=.31,drag=false,px=0,py=0,size=12,disposed=false,inspected=false,elapsed=0;
  function setShip(id){
   if(id===shipId&&model)return;if(model){group.remove(model);cleanObject(model);}shipId=id;model=createShip(id);group.add(model);
   const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(V()),ext=bounds.getSize(V());
   size=Math.max(ext.x,ext.y,ext.z,8);model.position.sub(center);
-  hangar.scale.setScalar(size);hangar.position.y=-ext.y*.5-size*.095;
-  angle=2.52;tilt=.27;inspected=false;elapsed=0;
+  hangar.scale.setScalar(size*.88);hangar.position.y=-ext.y*.5-size*.095;
+  angle=2.52;tilt=.31;inspected=false;elapsed=0;
  }
  const down=e=>{drag=true;inspected=true;px=e.clientX;py=e.clientY;canvas.setPointerCapture?.(e.pointerId);},
  move=e=>{if(!drag)return;angle+=(e.clientX-px)*.009;tilt=clamp(tilt+(e.clientY-py)*.008,-.24,.65);px=e.clientX;py=e.clientY;},up=()=>{drag=false;};
  canvas.style.touchAction='none';canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
  setShip(initialId);
  function render(dt=1/60){
-  if(disposed)return;const dim=dimensions(canvas,renderer,camera,'high'),mobile=dim.w<760;
-  elapsed+=clamp(dt,0,.08);if(!drag&&!inspected)angle=2.52+Math.sin(elapsed*.19)*.22;
-  const dist=size*(mobile?1.70:1.66);
+  if(disposed)return;const dim=dimensions(canvas,renderer,camera,'high'),mobile=dim.w<=760;
+  elapsed+=clamp(dt,0,.08);if(!drag&&!inspected&&!still.matches)angle=2.52+Math.sin(elapsed*.19)*.22;
+  const dist=size*(mobile?Math.max(1.76,1.62/(dim.w/dim.h)):Math.max(1.59,2.57/(dim.w/dim.h)));
   camera.position.set(Math.sin(angle)*Math.cos(tilt)*dist,Math.sin(tilt)*dist,Math.cos(angle)*Math.cos(tilt)*dist);camera.lookAt(0,0,0);
-  if(mobile){if(camera.view?.enabled)camera.clearViewOffset();}else camera.setViewOffset(dim.w,dim.h,-dim.w*.175,dim.h*.045,dim.w,dim.h);
-  pipeline.render(dim,mobile?'medium':'high',dt);
+  if(mobile){if(camera.view?.enabled)camera.clearViewOffset();}else camera.setViewOffset(dim.w,dim.h,-dim.w*.181,dim.h*.032,dim.w,dim.h);
+  renderer.render(scene,camera);
  }
- return {setShip,render,dispose(){if(disposed)return;disposed=true;canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);cleanObject(scene);pipeline.dispose();imageLighting.dispose();renderer.dispose();}};
+ return {setShip,render,dispose(){if(disposed)return;disposed=true;canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);cleanObject(scene);imageLighting.dispose();renderer.dispose();}};
 }
