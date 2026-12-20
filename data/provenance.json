@@ -1,0 +1,13 @@
+{
+  "catalogue": "OpenNGC",
+  "author": "Mattia Verga and contributors",
+  "source": "https://github.com/mattiaverga/OpenNGC",
+  "source_file": "https://raw.githubusercontent.com/mattiaverga/OpenNGC/master/database_files/NGC.csv",
+  "retrieved": "2026-12-12",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "changes": "Selected classified deep-sky objects, converted sexagesimal J2000 coordinates to degrees, retained selected catalogue fields, grouped object types. LMC added separately in application data.",
+  "catalogue_object_count": 12036,
+  "adapted_sha256": "9586da1e32e6dfa7c7e36e32f47d9bb6ff909622cd0ec26eef0bc55cdf7e4cd5",
+  "optical_mosaic": "CDS/P/DSS2/color via CDS HiPS2FITS, plate carree, equatorial coordinates"
+}
