@@ -1,5 +1,7 @@
+import {hullAttitude} from './novaCamera.js';
 import { Vector3, Quaternion } from 'three';
 
+const attitude = new Quaternion();
 const forward = new Vector3(), right = new Vector3(), up = new Vector3();
 const local = new Vector3(), inverse = new Quaternion();
 const clamp = x => Math.min(1, Math.max(-1, x));
@@ -8,8 +10,9 @@ const clamp = x => Math.min(1, Math.max(-1, x));
 // positions come from the simulation, independently of chase zoom and camera lag.
 export function instrumentData(state) {
   forward.set(0,0,-1).applyQuaternion(state.q);
-  up.set(0,1,0).applyQuaternion(state.q);
-  right.set(1,0,0).applyQuaternion(state.q);
+  hullAttitude(state,attitude,globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  up.set(0,1,0).applyQuaternion(attitude);
+  right.set(1,0,0).applyQuaternion(attitude);
   const target = state.mode === 'multiplayer'
     ? state.entities.find(e=>e.id===state.targetId&&!e.dead&&e.hull>0)?.pos
     : state.target;
@@ -27,8 +30,11 @@ export function drawCockpit(canvas, state, controls, hudWidth) {
   if(!width||!height)return;
   const scale=Math.max(1,Math.min(3,width/440,height/310));
   const w=Math.round(width/scale), h=Math.round(height/scale);
-  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  const ratio=Math.min(1.5,globalThis.devicePixelRatio||1);
+  const pixelsWide=Math.round(width*ratio),pixelsHigh=Math.round(height*ratio);
+  if(canvas.width!==pixelsWide||canvas.height!==pixelsHigh){canvas.width=pixelsWide;canvas.height=pixelsHigh;}
   const ctx=canvas.getContext('2d');
+  ctx.setTransform(pixelsWide/w,0,0,pixelsHigh/h,0,0);
   ctx.clearRect(0,0,w,h);
   const dark='#100f1c',shell='#30273b',edge='#705064',rim='#d67948',glow='#ffad39',lime='#c1fc66';
   const center=Math.round(w/2),half=Math.ceil(hudWidth/(2*scale))+7;

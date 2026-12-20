@@ -789,3 +789,16 @@ test('Aurora is lost if the pilot ignores the bomber after powering all four mas
   assert.match(s.message,/docking arm/);
   assert.equal(s.credits,0);
 });
+
+test('canyon interceptors and player stay above the same terrain when flying away from the corridor',async()=>{
+  const {ridgeHeight}=await import('./novaTerrain.js');
+  for(const [index,keys] of [[4,['d']],[2,['a','w','shift']]]){
+    const state=createGame('spectre','story',index,{},'easy',{junior:true});
+    for(let tick=0;tick<1200;tick++){
+      stepGame(state,keys);
+      for(const e of [state,...state.entities.filter(e=>!e.dead&&e.role==='interceptor')]){
+        assert.ok(e.pos.y>=ridgeHeight(state.sector,e.pos.x,e.pos.z)+(e.radius||0)-.01);
+      }
+    }
+  }
+});

@@ -14,6 +14,12 @@ The galaxy map links the three fictional sectors in free roam. A jump or assiste
 
 Races use the fixed flight clock, a countdown, three computer pilots and nine gates. Test crossings across the entire simulation step, recover missed gates and award stars once at the finish. Junior Pilot assists steering and protects the ship while leaving mission objectives active. Keep race times, stars, cosmetics and upgrades local to the pilot. Exclude solo modifiers from co-op.
 
+## Flight and terrain
+
+In solo flight the boost thrust ramps up over ten simulation steps at 60 Hz. Hull banking follows turns without rotating the firing axis. The chase camera follows part of that bank, the cockpit follows the aim direction and the overhead view stays north up. Reduced motion limits banking and camera effects.
+
+Elysium uses the same height sampler for island meshes and collisions. Vesper and Helion share their terrain triangles with the simulation. Crystal spires and foundry towers use overlapping spheres to approximate their silhouettes. Trees, clouds and distant sky features are decorative. Keep the existing server rules for cooperative patrol.
+
 ## Current campaign pass
 
 | Chapter | Primary goal | Pressure and decision |

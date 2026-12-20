@@ -1,7 +1,7 @@
 // NOVA FRONTIER — independent, deterministic fixed-step gameplay simulation.
 // Positions/speeds/combat values are fictional compressed gameplay units, not real astronomy.
 import {Vector3, Quaternion, Matrix4} from 'three';
-import {islandHeight,islandSurfaceAt,ISLAND_RADIUS,ISLAND_LEVEL} from './novaTerrain.js';
+import {ridgeSites,ridgeHeight,islandHeight,islandSurfaceAt,ISLAND_RADIUS,ISLAND_LEVEL} from './novaTerrain.js';
 
 import {pilotProfile,equippedStats,surfacePort,advanceTransit,moveRover,prepareRace,guideRace,scoreRace} from './novaAdventure.js';
 import {startOperation,updateOperation} from './novaCampaign.js';
@@ -118,6 +118,16 @@ const STATIC_COLLIDERS=PLANET_SHELLS.map((planets,sector)=>{
     for(let k=0;k<6;k++)random(); // three rotations and three color parameters
     if(size>3)bodies.push({pos:V(x,y,z),radius:Math.max(sx,sy,sz)*1.18,kind:'asteroid'});
   }
+  // Overlapping horizontal slices approximate the taper of each tower.
+  for(const site of ridgeSites(sector)){
+    const {x,z,base,radius,height}=site;
+    for(let h=0;h<height;){
+      const taper=sector===1?Math.min(1-h/height*.24,(1-h/height)*3):h/height>.83?.74:1;
+      const r=radius*taper;
+      bodies.push({pos:V(x,base+h,z),radius:r,kind:'spire'});
+      h+=Math.max(6,r*.74);
+    }
+  }
   return bodies;
 });
 const UP=V(0,1,0), FORWARD=V(0,0,-1);
@@ -165,6 +175,14 @@ function effect(s,pos,kind,team,size=1,life=.65){
   if(s.effects.length>=120)s.effects.shift();
   s.effects.push({id:'fx'+(++s.objectId),pos:pos.clone(),kind,team,size,life,maxLife:life});
 }
+function clearRidges(s,e){
+  if(!s.sector||s.mode==='multiplayer')return;
+  const ground=ridgeHeight(s.sector,e.pos.x,e.pos.z)+e.radius+2;
+  if(e.pos.y<ground){
+    e.pos.y=ground;
+    e.velocity.y=Math.max(0,e.velocity.y);
+  }
+}
 function createEntity(s,shipId,team,pos,role='fighter',extra={}){
   const eStats=ENEMY_STATS[shipId]||ENEMY_STATS.wraith;
   const isEnemy=team==='enemy';
@@ -174,6 +192,7 @@ function createEntity(s,shipId,team,pos,role='fighter',extra={}){
     velocity:V(),q:new Quaternion(),hull:maxHull,shield:maxShield,maxHull,maxShield,
     radius:extra.radius??(isEnemy?eStats.radius:stats(shipId).radius),
     cooldown:1+rand(s)*1.5,disabled:false,dead:false,phase:1,spawn:p.clone(),...extra};
+  clearRidges(s,e);e.spawn.copy(e.pos);
   e.q=aimQuaternion(e.pos,s.pos,new Quaternion());
   s.entities.push(e);
   return e;
@@ -220,7 +239,7 @@ function setEncounter(s, checkpoint = null) {
   const moon=s.port?.moon;
   s.bodies=moon?[...STATIC_COLLIDERS[s.sector],{pos:moon.pos,radius:moon.r,kind:'planet'}]:STATIC_COLLIDERS[s.sector];
   s.ship=equippedStats(stats(s.shipId),s.pilot);
-  s.angularVelocity=V();s.aimOffset=V();s.thrustAxes=V();
+  s.bank=0;s.spool=0;s.angularVelocity=V();s.aimOffset=V();s.thrustAxes=V();
   const mission=chooseMission(s);
   s.entities=[];s.shots=[];s.effects=[];s.landmarks=LANDMARK_DATA[s.sector].map(l=>({...l,pos:V(...l.pos)}));
   s.scanned=new Set();s.scanning=false;s.scanProgress=0;s.scanId=null;
@@ -473,10 +492,14 @@ export function cameraClearance(s, position) {
     const t=segmentSphereT(s.pos,position,body.pos,body.radius+2);
     if(t<1)position.lerp(s.pos,1-t);
   }
+  if(s.sector>0&&s.mode!=='multiplayer')
+    position.y=Math.max(position.y,ridgeHeight(s.sector,position.x,position.z)+5);
   for(const point of s.landmarks){
     const radius=point.kind==='station'?38:point.kind==='gateway'?0:16;
     if(radius && position.distanceToSquared(point.pos)<radius*radius){
-      position.y=point.pos.y+radius;
+      const outward=diff.copy(position).sub(point.pos);
+      if(outward.lengthSq()<1e-8)outward.copy(s.pos).sub(point.pos);
+      position.copy(point.pos).addScaledVector(outward.normalize(),radius);
     }
   }
 }
@@ -498,22 +521,22 @@ function collideWorld(s,previous){
   if(inward<0){
     s.velocity.addScaledVector(away,-inward*1.16);
     if(inward< -2){hurtPlayer(s,Math.min(first.kind==='planet'?26:17,2-inward*.22),contact);
-      emit(s,'collision',{kind:first.kind});s.message=first.kind==='planet'?'Surface proximity warning. Maneuver upward.':'Asteroid collision — hull and shields stressed.';}
+      emit(s,'collision',{kind:first.kind});s.message=first.kind==='spire'?'Ridge collision. Steer toward the valley.':first.kind==='planet'?'Surface proximity warning. Maneuver upward.':'Asteroid collision — hull and shields stressed.';}
   }
 }
-function collideIslands(s){
-  if(s.sector!==0)return;
-  const surface=islandSurfaceAt(s.pos.x,s.pos.z),radius=stats(s.shipId).radius;
+function collideTerrain(s){
+  const radius=stats(s.shipId).radius,x=s.pos.x,z=s.pos.z;
+  const surface=s.sector===0?islandSurfaceAt(x,z):{y:ridgeHeight(s.sector,x,z)};
   if(!surface||s.pos.y>=surface.y+radius)return;
-  const {island}=surface,x=s.pos.x,z=s.pos.z;
-  const height=(wx,wz)=>islandHeight(island.cx,island.cz,island.sx,island.sz,island.seed,ISLAND_RADIUS,ISLAND_LEVEL,wx-island.cx,wz-island.cz).y;
+  const {island}=surface;
+  const height=(wx,wz)=>island?islandHeight(island.cx,island.cz,island.sx,island.sz,island.seed,ISLAND_RADIUS,ISLAND_LEVEL,wx-island.cx,wz-island.cz).y:ridgeHeight(s.sector,wx,wz);
   const sx=(height(x+2,z)-height(x-2,z))/4,sz=(height(x,z+2)-height(x,z-2))/4;
   away.set(-sx,1,-sz).normalize();
   s.pos.y=surface.y+radius+.2;
   const inward=s.velocity.dot(away);
   if(inward<0){
     s.velocity.addScaledVector(away,-inward*1.16);
-    if(inward< -2){hurtPlayer(s,Math.min(26,2-inward*.22),s.pos);emit(s,'collision',{kind:'terrain'});s.message='Island surface collision — gain altitude.';}
+    if(inward< -2){hurtPlayer(s,Math.min(26,2-inward*.22),s.pos);emit(s,'collision',{kind:'terrain'});s.message='Terrain collision — gain altitude.';}
   }
 }
 function updateShots(s,dt){
@@ -532,6 +555,12 @@ function updateShots(s,dt){
       if(friendly?e.team!=='enemy':e.team!=='ally')continue;
       const t=segmentSphereT(bullet.prev,bullet.pos,e.pos,e.radius+1.2);
       if(t<best){best=t;hit=e;}
+    }
+    const end=bullet.pos;
+    if(s.sector>0&&(end.y<ridgeHeight(s.sector,end.x,end.z)||
+       (Math.abs(end.x)>462&&s.bodies.some(o=>o.kind==='spire'&&segmentSphereT(bullet.prev,end,o.pos,o.radius)<best)))){
+      s.shots.splice(i,1);
+      continue;
     }
     if(hit){
       const point=bullet.prev.clone().lerp(bullet.pos,best);
@@ -563,6 +592,7 @@ function playerControl(s,keys,dt){
   if(s.energy<=1||s.boost<=1||s.heat>=94)s.boostCooling=true;
   else if(s.energy>=20&&s.boost>=35&&s.heat<=75)s.boostCooling=false;
   const boost=key(keys,'shift','shiftleft','shiftright')&&f>0&&!brake&&!s.boostCooling;
+  s.spool=clamp(s.spool+(boost?6:-4)*dt,0,1);
   s.boosting=boost;s.throttle=brake?0:Math.max(f,0);
   s.thrustAxes.set(brake?0:strafe,brake?0:lift,f);
   rotateShip(s,pitch,yaw,roll,dt);
@@ -579,7 +609,7 @@ function playerControl(s,keys,dt){
     }
     oldPos.copy(s.pos);s.pos.addScaledVector(s.velocity,dt);
     collideWorld(s,oldPos);
-    collideIslands(s);
+    collideTerrain(s);
     s.speed=s.velocity.length();
     // Local gameplay boundary and emergency recovery; prevents precision loss or lost missions.
     if(s.pos.length()>5300||!Number.isFinite(s.pos.length())){
@@ -685,6 +715,7 @@ function updateEntities(s,dt){
       diff.copy(e.spawn).sub(e.pos);
       e.velocity.lerp(diff.clampLength(0,18),Math.min(1,dt*1.2));e.pos.addScaledVector(e.velocity,dt);
     }
+    clearRidges(s,e);
     if(e.team==='ally'&&e.role!=='escort'){ // Wingmen and carriers apply cover fire.
       e.cooldown=Math.max(0,e.cooldown-dt);
       let hostile=null,best=360*360;

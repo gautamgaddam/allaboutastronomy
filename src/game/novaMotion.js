@@ -16,6 +16,9 @@ export function rotateShip(s, pitch, yaw, roll, dt) {
   const drag = lateral.copy(s.aimOffset).multiplyScalar(gain).clampLength(0,turn * dt);
   s.aimOffset.sub(drag);
   axis.copy(s.angularVelocity).multiplyScalar(dt).add(drag).clampLength(0,turn * dt);
+  // Include pointer drags in the bank. The visual roll eases back when steering stops.
+  const tilt = Math.max(-1,Math.min(1,axis.y/(turn*dt)+.28*-s.thrustAxes.x));
+  s.bank += (tilt*.77-s.bank)*(1-Math.exp(-dt*6));
   const angle = axis.length();
   if (angle > 1e-10) s.q.multiply(spin.setFromAxisAngle(axis.normalize(), angle)).normalize();
 }
@@ -38,7 +41,7 @@ export function thrustShip(s, forward, strafe, lift, brake, dt) {
     velocity.sub(lateral);
   }
   const before = velocity.length();
-  velocity.addScaledVector(thrust,accel * (s.boosting ? 1.7 : 1) * dt);
+  velocity.addScaledVector(thrust,accel * (s.boosting ? 1 + .7*s.spool : 1) * dt);
   // Bleed excess speed with counter-thrust instead of snapping to cruise.
   const limit = s.boosting ? speed * boost : speed;
   velocity.clampLength(0,Math.max(limit, before - (s.assist ? accel*.66*dt : 0)));

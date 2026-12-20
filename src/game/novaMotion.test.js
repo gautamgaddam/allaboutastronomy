@@ -201,3 +201,19 @@ test('signal escort brakes gradually when left behind and accelerates again on r
   moveSignalShip(s, FIXED_STEP);
   assert.ok(ship.velocity.length() > 0 && ship.velocity.length() < cruising);
 });
+
+test('boost spools progressively and pointer steering banks then levels the hull',()=>{
+  const state=freeFlight(true);
+  stepGame(state,['w','shift']);
+  assert.ok(state.spool>0&&state.spool<.2);
+  const first=state.speed;
+  fly(state,['w','shift'],11);
+  assert.equal(state.spool,1);
+  assert.ok(state.speed>first*12);
+  aimMouse(state,120,0);
+  fly(state,[],6);
+  assert.ok(state.bank<-.04);
+  fly(state,[],150);
+  assert.ok(Math.abs(state.bank)<.001);
+  assert.equal(state.spool,0);
+});

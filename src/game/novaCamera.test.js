@@ -93,3 +93,36 @@ test('cooperative range follows the current snapshot and clears on lost contact'
   s.entities=[];
   assert.equal(instrumentData(s).range,null);
 });
+
+test('camera arcs through chase, north-up and cockpit while facing either pole',()=>{
+  for(const heading of [0,175,180,269]){
+    const camera=new PerspectiveCamera(64,16/9);
+    const follow=createFlightCamera(camera,true);
+    const state={q:new Quaternion().setFromAxisAngle(new Vector3(0,1,0),heading*Math.PI/180),pos:new Vector3()};
+    const frame=mode=>camera.lookAt(follow(state,mode,12,26,8,1/60,false,1));
+    frame('chase');
+    for(const mode of ['overhead','chase','cockpit','overhead','cockpit','chase']){
+      for(let tick=0;tick<38;tick++){
+        const prev=camera.quaternion.clone(),p=camera.position.clone();
+        frame(mode);
+        assert.ok(prev.angleTo(camera.quaternion)<.19,mode+' orientation at '+tick);
+        assert.ok(p.distanceTo(camera.position)<16,mode+' position at '+tick);
+        if(mode==='overhead'&&tick===15)assert.ok(camera.position.y>15&&camera.position.y<103);
+      }
+      if(mode==='overhead'){
+        assert.ok(camera.position.distanceTo(new Vector3(0,108,0))<1e-7);
+        assert.ok(camera.up.distanceTo(new Vector3(0,0,-1))<1e-7);
+      }
+    }
+  }
+});
+test('sustained yaw keeps cockpit sight aligned with the weapon direction',()=>{
+  const state=createGame('spectre','free'),camera=new PerspectiveCamera(64,16/9);
+  const follow=createFlightCamera(camera,true);
+  for(let tick=0;tick<60;tick++){
+    stepGame(state,['arrowleft']);
+    camera.lookAt(follow(state,'cockpit',12,24,5,1/60,false,1));
+    const nose=new Vector3(0,0,-1).applyQuaternion(state.q);
+    assert.ok(camera.getWorldDirection(new Vector3()).distanceTo(nose)<1e-8);
+  }
+});

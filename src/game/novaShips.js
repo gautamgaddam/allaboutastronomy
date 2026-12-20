@@ -39,13 +39,13 @@ const deg = a => a * Math.PI / 180;
 let surfaceMaps;
 function getSurfaceMaps() {
   if(surfaceMaps)return surfaceMaps;
-  const n=256, color=new Uint8Array(n*n*4), rough=new Uint8Array(n*n*4), height=new Uint8Array(n*n*4);
+  const n=512, color=new Uint8Array(n*n*4), rough=new Uint8Array(n*n*4), height=new Uint8Array(n*n*4);
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     const i=(y*n+x)*4, row=Math.floor(y/64), offset=row%2*32, xx=(x+offset)%128;
     const seam=xx<2||y%64<2, rivet=(xx===8||xx===119)&&(y%64===8||y%64===55);
     const noise=((x*73+y*131+x*y*17)%31)/31;
     const panel=(Math.floor((x+offset)/128)*13+row*7)%19;
-    const v=seam?158:rivet?187:229+panel+noise*6;
+    const v=seam?117:rivet?177:229+panel+noise*6;
     color[i]=color[i+1]=color[i+2]=v;color[i+3]=255;
     rough[i]=rough[i+1]=rough[i+2]=seam?210:150+noise*35;rough[i+3]=255;
     height[i]=height[i+1]=height[i+2]=seam?80:rivet?155:128+noise*3;height[i+3]=255;
@@ -55,7 +55,7 @@ function getSurfaceMaps() {
   surfaceMaps.map.colorSpace=THREE.SRGBColorSpace;
   return surfaceMaps;
 }
-function plated(color, metalness=.32, roughness=.48){return mat(color,metalness,roughness,{...getSurfaceMaps(),bumpScale:.018,envMapIntensity:1.25})}
+function plated(color, metalness=.32, roughness=.48){return mat(color,metalness,roughness,{...getSurfaceMaps(),bumpScale:.036,envMapIntensity:1.65})}
 
 function palette(s,paint) {
   const enemy = s.faction === 'Obsidian Dominion';
@@ -592,6 +592,20 @@ export function createShip(id = 'spectre',paint) {
   group.userData.glows=builder.glows;
   group.userData.engineSockets=builder.sockets;
   group.userData.engines=builder.sockets;
+  // Locate the real port and starboard extremities of every hull, including carriers.
+  const tips=[new THREE.Vector3(Infinity,0,0),new THREE.Vector3(-Infinity,0,0)];
+  visual.updateMatrixWorld(true);
+  const v=new THREE.Vector3();
+  visual.traverse(node=>{
+    if(!node.isMesh)return;
+    const vertices=node.geometry.attributes.position;
+    for(let i=0;i<vertices.count;i++){
+      v.fromBufferAttribute(vertices,i).applyMatrix4(node.matrixWorld);
+      if(v.x<tips[0].x)tips[0].copy(v);
+      if(v.x>tips[1].x)tips[1].copy(v);
+    }
+  });
+  group.userData.tips=tips;
   group.updateMatrixWorld(true);
   return group;
 }

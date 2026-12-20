@@ -251,6 +251,32 @@
 
 }
 
+/* Keep the horizon clear during low flight. */
+.nf-north{position:absolute;top:24px;left:50%;transform:translateX(-50%);font:bold 12px monospace;color:#fff4cf;text-shadow:1px 2px 4px #000;pointer-events:none}
+.nf-clean .nf-head-actions button[aria-pressed=true]{color:#ffdd96;border-color:#ffbc60}
+.nf-clean .nf-flight-shade{background:linear-gradient(#07142685,transparent 17%,transparent 79%,#07142680)}
+@media(min-width:761px) and (min-height:520px){
+ .nf-clean .nf-mission-stack{width:min(405px,36vw);gap:5px;top:64px}
+ .nf-clean .nf-mission-stack .nf-objective{padding:7px 11px;background:#111624bd;align-self:start;min-width:220px}
+ .nf-clean .nf-mission-stack .nf-objective p{font-size:13px;margin:3px 0}
+ .nf-clean .nf-mission-stack .nf-comms{font-size:12px;background:#101723c2;padding:5px 9px}
+ .nf-clean .nf-flight-location{padding:5px 10px;background:#111624bd}
+ .nf-clean .nf-head-actions button{min-height:36px;padding:6px 12px;font-size:13px}
+}
+@media(max-width:520px){
+ .nf-clean .nf-flight-head{gap:4px;left:8px;right:8px}
+ .nf-clean .nf-head-actions{gap:3px}
+ .nf-clean .nf-flight-head .nf-head-actions button{padding:4px;font-size:11px!important}
+ .nf-clean .nf-flight-head .nf-flight-location small:not(.nf-weapon-boost){display:none}
+ .nf-clean .nf-flight-head .nf-flight-location{min-width:0}
+ .nf-clean .nf-flight-head .nf-flight-location strong{font-size:12px;white-space:normal;line-height:1.1}
+ .nf-north{top:30%;left:94%}
+}
+@media(prefers-reduced-motion:no-preference){
+ .nf-dashboard{animation:nf-enter-seat .48s ease-out}
+ @keyframes nf-enter-seat{0%,35%{opacity:0;transform:translateY(5%)}100%{opacity:1;transform:none}}
+}
+
 /* Brackets stay centred while labels and directional cues move independently. */
 .nf-radar{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
 .nf-radar .nf-target{left:0;top:0;width:0;height:0;color:#76d8ff;filter:drop-shadow(0 1px 2px #020c20)}
@@ -267,6 +293,10 @@
 .nf-radar .nf-target small{top:19px}
 .nf-radar .hostile small{top:auto;bottom:20px;padding:2px 5px;border-radius:2px;background:#180e15c9;color:#ffa292}
 .nf-radar .nf-target small:empty,.nf-radar .edge.locked:after{display:none}
+.nf-radar .nf-nav-mark.mission-mark{color:#ffcf58}
+.nf-radar .nf-nav-mark.mission-mark:not(.edge) i{background:#533b0726;box-shadow:0 0 0 1px #372009,inset 0 0 0 1px #372009}
+.nf-radar .nf-nav-mark.mission-mark small{top:25px;padding:3px 5px;color:#ffdf87;background:#0e1622d6;border-radius:3px}
+.nf-radar .nf-nav-mark.mission-mark.edge i{width:21px;height:18px;filter:drop-shadow(0 0 3px #f7a20b)}
 .nf-radar .edge i{width:13px;height:13px;clip-path:polygon(0 0,100% 50%,0 100%,28% 50%);transform:translate(-50%,-50%) rotate(var(--direction));background:currentColor;border:0;border-radius:0}
 .nf-radar .edge.locked i,.nf-radar .edge.mission-mark i{width:21px;height:21px}
 .nf-lock-panel{position:absolute;right:20px;top:74px;background:#110f17cf;border-right:2px solid #ff806b;padding:9px 12px;color:#ffe7de;text-align:right;pointer-events:none;font-size:12px}
@@ -314,7 +344,7 @@
 
 /* Helion shipyard */
 .nf-menu h1 svg{display:block;width:100%;max-height:17dvh}
-.nf-preview canvas,.nf-world{image-rendering:pixelated}
+.nf-preview canvas{image-rendering:pixelated}
 .nf-preview canvas{position:absolute;inset:0;cursor:grab}
 .nf-preview canvas:active{cursor:grabbing}
 .nf-preview .nf-port{visibility:visible;pointer-events:none}
@@ -364,7 +394,7 @@
  .nf-preview:after{content:"";position:absolute;inset:auto 0 0;height:25%;background:linear-gradient(transparent,#100f1d);pointer-events:none}
 }
 @media(max-width:370px){.nf-clean .nf-flight-bottom{gap:8px}.nf-clean .nf-meters{width:78px}}
-.nf-dashboard{position:absolute;inset:0;pointer-events:none;image-rendering:pixelated;width:100%;height:100%}
+.nf-dashboard{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
 .nf-clean.nf-cockpit .nf-flight-bottom{bottom:max(7px,env(safe-area-inset-bottom))}
 @media(max-height:700px) and (max-width:760px){
  .nf-menu .nf-description{display:none}

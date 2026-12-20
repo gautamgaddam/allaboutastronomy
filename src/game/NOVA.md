@@ -21,7 +21,7 @@ Choose any of the eight ships in the hangar. The Allied and Hostile filters grou
 - Drag the flight view to steer. Hold F or the left Fire button to fire. Steering does not fire weapons.
 - T cycles targets, X scans a nearby landmark, C docks at the outpost at low speed.
 - Fly through a cyan overcharge cell to increase blaster damage for 30 seconds. The flight HUD shows the remaining duration. The pickup and timer reset on retry.
-- Z or the view button switches between third person chase (TPP) and first person cockpit (FPP) with a visible pilot. P or Escape pauses. Additional actions and audio settings are in Pause. Details expands the compact HUD.
+- Press 1 for north-up overhead, 2 for chase or 3 for the cockpit. Top or O toggles overhead. Z switches between chase and cockpit. P or Escape pauses. Additional actions and audio settings are in Pause. Details expands the compact HUD.
 - Touch flight uses a right steering stick and left Fire button. Cruise toggles forward thrust. Holding Boost includes thrust, and Brake cancels cruise.
 - Original procedural exploration music changes to a combat layer during nearby combat and returns after the encounter. Music has its own volume control and pauses with the game.
 
