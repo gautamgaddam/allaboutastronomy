@@ -2,9 +2,9 @@
 
 ## Goal and current stage
 
-Build an original, choice driven space flight RPG from the existing playable campaign. Keep the eight chapter flight game working while adding decisions that change missions, relationships, and endings. The current game is a playable prototype: eight chapters, three sectors, eight playable ships from both fleets, FPP/TPP views, combat, scans, docking, and a separate cooperative patrol. One chapter-five decision changes the relay fight and brings Kade into the siege. A full branching RPG, on-foot play, and open world are not present.
+Build an original, choice driven space flight RPG from the existing playable campaign. Keep the eight chapter flight game working while adding decisions that change missions, relationships, and endings. The current game is a playable prototype: eight chapters, three sectors, eight playable ships from both fleets, FPP/TPP views, combat, scans, docking, and a separate cooperative patrol. Chapter 4 changes the siege and gateway epilogue. Chapter 5 changes the relay fight and can bring Kade into the siege. A full branching RPG, on-foot play, and open world are not present.
 
-The latest playable milestone is a more varied flight campaign. Missions ask the player to escort, extract information, break through a blockade, defend a capital ship, or disable a boss. Combat supports these goals instead of defining every goal. Easy, Medium, and Hard alter enemy pressure, and collectible overcharge cells add temporary weapon progression. The hangar lighting, Elysium HUD, and structure labels have been revised. This pass passed 34 automated tests, a production build, and desktop/mobile browser inspection.
+Milestone 2 is in progress. Lost Signals introduces an earlier persistent decision, a retry checkpoint and two flight paths. The current campaign supports difficulty levels and temporary overcharge pickups. See the Lost Signals rules below for mission acceptance.
 
 Milestone 1 is implemented: Kade's route is saved and restored, co-op hits use ship size and armor, and Elysium island terrain has a shared visual and collision height sample. The combined gate passed with 32 tests and a production build. Co-op weapon resource parity and timer catch-up remain open for the next rules pass.
 
@@ -12,18 +12,18 @@ Milestone 1 is implemented: Kade's route is saved and restored, co-op hits use s
 
 | Chapter | Primary goal | Pressure and decision |
 | --- | --- | --- |
-| 1. First Flight | Stop the two scouts threatening Aurora Outpost. | Teaches targeting, movement, and shields. |
-| 2. The Invasion | Keep Tal's civilian transport alive until it docks. | Interceptors pressure the transport; shooting them buys time. |
-| 3. Into the Shadows | Disable the Ravager blocking the corridor, then reach the Vesper rally beacon. | Other patrols can be fought or evaded. |
-| 4. Lost Signals | Scan Sera's distress beacon. | A patrol tries to interrupt the survey; escape remains valid. |
-| 5. Behind Enemy Lines | Scan the Dominion relay. | Jam or trust Kade changes the allied and hostile presence. |
-| 6. The Great Siege | Keep the Leviathan carrier operational through the defense window. | Destroying attackers reduces incoming pressure; survival is the goal. |
-| 7. Eclipse Rising | Disable Veyr's shield, command armor, and reactor. | Escorts protect the boss but do not define victory. |
-| 8. A New Frontier | Reach the liberated Helion Gateway. | Navigation closes the campaign. |
+| 1. First Flight | Destroy the scouts, restore four warning masts and return to Aurora. | Intercept the dock raider within 90 seconds and transmit the evacuation order. |
+| 2. The Invasion | Escort Tal to Haven, pick up the second transport and cover both crews to Aurora. | Stay within 420 units of Tal to keep moving. Losing either transport fails the chapter. |
+| 3. Into the Shadows | Loop three receivers, neutralize the blockade lead and deliver codes to the beacon. | Each receiver can dispatch interceptors above 100 units per second within 500 units. |
+| 4. Lost Signals | Scan the wreck, then rescue Nia or recover the courier’s flight recorder. | The successful route changes the siege and gateway epilogue. |
+| 5. Behind Enemy Lines | Scan the Dominion relay and transmit three packets in 175 seconds. | Jamming limits resistance. Trusting Kade adds a fighter to each side and brings Kade to the siege. |
+| 6. The Great Siege | Protect the carrier through three attack waves. | Intercept bombers and torpedoes. Hold near the coupling to power each of the carrier’s shots. |
+| 7. Eclipse Rising | Destroy two defended generators before attacking Veyr’s flagship. | Local fighters threaten heavy ships. Strip shields, breach armor and hit the exposed reactor. |
+| 8. A New Frontier | Escort Tal through the gateway, choose who gets access, then escape. | Activate the public transmitter or quarantine switch. Cross in 90 seconds to save the choice and complete the campaign. |
 
 Easy, Medium, and Hard alter hostile pressure and damage through the fixed-step simulation. Temporary overcharge pickups increase player shot damage for a visible duration, then expire automatically. Pickup placement, collection, damage, and expiry are deterministic. The flight Details panel states each structure's role: Aurora Outpost docks and repairs, the distress beacon and Dominion relay can be scanned, and the gateway is a navigation destination. Visual markers agree with the sim's interaction radius.
 
-The next campaign step is to add a second durable choice in an earlier chapter, then give it a concrete consequence in a later encounter and ending. After that, add pilot roles and persistent earned upgrades, distinct enemy attack tells, and authored points of interest. The current overcharge is temporary and resets on retry; a permanent upgrade inventory and branching ending are still design and implementation work. Encounter variety follows the objective taxonomy used in [Ubisoft's GDC 2023 battle design discussion](https://news.ubisoft.com/en-us/article/3NxX4lLLU7pkebcFDaoOen/gdc-2023-how-mario-rabbids-sparks-of-hope-improved-procedural-generation-with-layered-battles); difficulty selection follows the player control guidance in the [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/allow-gameplay-to-be-fine-tuned-by-exposing-as-many-variables-as-possible/).
+Time first-time pilots through the full campaign. Record unsuccessful approaches, time spent finding the next objective, and when pilots understand the consequences of failure. The 70–107 minute campaign target needs human playtesting. Scripted pilots can aim instantly and fly ideal paths. Tune encounters after observing players. Future work includes persistent upgrades, pilot roles and more points of interest. Overcharge resets on retry. Encounter variety follows the objective taxonomy used in [Ubisoft's GDC 2023 battle design discussion](https://news.ubisoft.com/en-us/article/3NxX4lLLU7pkebcFDaoOen/gdc-2023-how-mario-rabbids-sparks-of-hope-improved-procedural-generation-with-layered-battles); difficulty selection follows the player control guidance in the [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/allow-gameplay-to-be-fine-tuned-by-exposing-as-many-variables-as-possible/).
 
 ## Known rule gaps found in the first audit
 
@@ -62,3 +62,21 @@ These are gameplay laws for a fictional, compressed universe. They are not a cla
 ## Milestone workflow
 
 For each feature: write the observable player rule, identify its state owner, define save and retry behavior, implement the smallest playable encounter, test its invariant, and inspect it in a browser. Revisit balance after playtesting. Keep other games as structural inspiration and all Nova Frontier characters, art, and faction names original.
+
+### Lost Signals playtest rules
+
+The beacon pauses flight for a decision. Choosing creates a fresh flight checkpoint at the beacon with full resources, preserving ship and difficulty on retries. Relaunching Chapter 4 offers that route or a fresh scan. The chapter pays 450 once per campaign run. Commit the route to the story only on success so an abandoned replay leaves the previous ending intact.
+
+- Rescue means repairing a civilian shuttle in proximity, keeping it in formation through successive ambushes and bringing it back to the relay. Losing the shuttle fails the mission. Its pilot flies cover in the siege.
+- Pursuit means shadowing a masked courier to collect transmissions, disabling it before it jumps, then recovering the data. Losing contact or missing the intercept fails the mission. The intel flags bombers and gives the fleet time to delay their first strike.
+- Both outcomes coexist with Kade's choice and change the gateway epilogue. Measure Chapter 4 against an 8–12 minute first-time target. Speeds and link distances use the game's compressed units.
+
+### Flight overhaul acceptance
+
+Flight remains a 60 Hz compressed simulation. Newton's first and second laws motivate drift and finite acceleration in game units per second squared. Turn rates are radians per second. Assisted pilots get small idle damping and lateral correction under thrust. Simulation pilots can coast and rotate independently. Braking, bounded boost, automatic rotational stabilization and simplified atmosphere are intentional flight aids. Camera zoom must never change a trajectory.
+
+Every chapter must require pilot input. Restore the current encounter on retry, retaining earned choices, difficulty and flight mode. Lose a required civilian or carrier and the mission fails. The gateway choice is made after the convoy clears, persists only on finishing the crossing and determines who controls passage. Earlier saves have no default gateway outcome. Keep rewards unique per chapter in a run. Scripted playtime measures regressions, and first-time pacing needs a separate human playtest.
+
+### Scrapjaw arcade rules
+
+The hangar links to a self-contained arcade simulation in public/Scrapjaw.html. Keep the catalogue, controls, save and simulation separate from Nova. Flight advances 120 fixed substeps per second with bounded acceleration in metres per second squared. Auto-leveling, assisted trench centering, speed caps, automatic recovery, forgiving aim and harmless hull contacts are deliberate concessions for younger pilots. Cannon segments use the same periodic grid and terrain heights as the ship. Only the beams and suspended loads block fire in open crane bays. Decorative background traffic and distant sky rocks are scenery. Local mines and breakable rocks give scrap, with one star for each three destroyed. Progress lasts for the session. Reduced motion limits cockpit roll, camera kick and speed effects.

@@ -1,0 +1,5 @@
+name = "nova_ui"
+description = "Playtest Nova Frontier controls and interface."
+developer_instructions = """
+Read AGENTS.md and follow .agents/skills/nova-game-testing/SKILL.md. Inspect desktop, portrait and short landscape screenshots. Check focus, controller feedback, marker overlap, task clarity, pause and return to hangar. Review without changing project files or personal saves. Use temporary fixtures. Report severity, reproduction steps, evidence and untested cases.
+"""

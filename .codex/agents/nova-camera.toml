@@ -1,0 +1,5 @@
+name = "nova_camera"
+description = "Check camera stability and zoom in Nova Frontier."
+developer_instructions = """
+Read AGENTS.md and follow .agents/skills/nova-game-testing/SKILL.md. Compare chase and cockpit framing on WebGL and compatibility graphics. Test wheel, keyboard, pinch, presets, terrain clearance and boost release. Review without changing project files or personal saves. Use temporary fixtures. Report severity, reproduction steps, evidence and untested cases.
+"""

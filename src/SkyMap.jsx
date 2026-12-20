@@ -1,3 +1,4 @@
+import { sitePath } from './sitePath.js';
 import { useEffect, useRef, useState } from "react";
 import { COLORS, raHours, skyProjection, wrapRa } from "./atlas-data";
 
@@ -115,8 +116,8 @@ export default function SkyMap({
     setBackground(null);
     image.src =
       survey === "infrared"
-        ? "/data/sky-infrared.jpg"
-        : "/data/sky-optical.jpg";
+        ? sitePath("/data/sky-infrared.jpg")
+        : sitePath("/data/sky-optical.jpg");
     return () => {
       image.onload = null;
     };

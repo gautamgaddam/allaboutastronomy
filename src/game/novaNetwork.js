@@ -53,6 +53,9 @@ export function applyRoomState(game,packet) {
   const s=packet.self;
   game.pos.copy(vector(s.pos));game.q.copy(rotation(s.q));game.velocity.copy(vector(s.velocity));
   for(const k of ['speed','hull','shield','energy','throttle','boost'])game[k]=s[k];
+  game.boosting=Boolean(s.boosting);
+  game.boostCooling=Boolean(s.boostCooling);
+  game.heat=s.heat??0;
   game.time=packet.tick/60;game.sector=packet.sector||0;
   game.mode='multiplayer';game.objective='Defend the sector with your flight team';
   game.message='Connected to cooperative patrol';

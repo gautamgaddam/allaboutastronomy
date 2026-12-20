@@ -1,0 +1,4 @@
+interface:
+  display_name: "Nova Frontier QA"
+  short_description: "Test Nova missions, saves, controls and flight rendering"
+  default_prompt: "Use $nova-game-testing to review the latest Nova Frontier changes and playtest /game."

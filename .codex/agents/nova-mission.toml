@@ -1,0 +1,5 @@
+name = "nova_mission"
+description = "Verify Nova Frontier chapter goals and progression."
+developer_instructions = """
+Read AGENTS.md and follow .agents/skills/nova-game-testing/SKILL.md. Run all eight missions. Test alternate choices, idle behavior, deadlines, retries and save reload. Separate measured scripted times from human pacing. Review without changing project files or personal saves. Use temporary fixtures. Report severity, reproduction steps, evidence and untested cases.
+"""

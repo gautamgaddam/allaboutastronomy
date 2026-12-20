@@ -1,0 +1,5 @@
+name = "nova_review"
+description = "Review Nova Frontier code quality and regression risks."
+developer_instructions = """
+Read AGENTS.md and follow .agents/skills/nova-game-testing/SKILL.md. Trace simulation, UI and network ownership. Check fixed steps, resource cleanup, compatibility rendering, tests, saved state and the production bundle. Review without changing project files or personal saves. Use temporary fixtures. Report severity, reproduction steps, evidence and untested cases.
+"""

@@ -1,8 +1,9 @@
+import {createFlightCamera} from './novaCamera.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Matrix4, Vector3 } from 'three';
 import {
-  createGame, stepGame, selectMission, setMissionApproach, advanceMission, retryMission,
+  chooseGateway, chooseSignalRoute, resumeSignalRoute, createGame, stepGame, selectMission, setMissionApproach, advanceMission, retryMission,
   selectSector, cycleTarget, selectTarget, scanTarget, dock, aimMouse, getSnapshot,
   MISSIONS, SECTORS,
 } from './novaSim.js';
@@ -194,6 +195,8 @@ test('mission cannot be advanced while active; training completion awards once t
   // Resolve the objective via a controlled fixture; combat damage is independently tested above.
   for (const target of enemies(state)) target.hull = 0;
   ticks(state, 0.5);
+  assert.equal(state.missionStatus, 'active', 'the alarm network is still offline');
+  flyChapter(state);
   assert.equal(state.missionStatus, 'success');
   assert.ok(state.credits > credits, 'mission earns credits');
   const rewarded = state.credits;
@@ -247,88 +250,81 @@ test('mixed control sequences keep transforms and resources sane over a sustaine
 });
 
 
-test('First Flight can be won through normal keyboard propulsion and firing', () => {
+test('First Flight keyboard propulsion and firing clear the scouts, then the network needs the pilot', () => {
   const state = createGame('spectre', 'story');
   const events = ticks(state, 12, new Set(['w', 'fire']), s => s.missionStatus !== 'active');
-  assert.equal(state.missionStatus, 'success', 'opening encounter should be playable');
+  assert.equal(state.missionStatus, 'active');
+  assert.equal(state.leg, 1);
   assert.equal(state.kills, 2);
   assert.ok(events.some(e => e.type === 'fire' && e.ownerId === 'player'));
   assert.ok(events.some(e => e.type === 'hit'));
-  assert.ok(events.some(e => e.type === 'mission-success'));
+  assert.ok(!events.some(e => e.type === 'mission-success'));
+  assertFinite(state);
 });
 
 test('all eight authored chapter objectives resolve in order and final gate completes once', () => {
-  const state = createGame('spectre', 'story');
-  const clear = () => { for (const target of enemies(state)) target.hull = 0; };
-  for (let i = 0; i < MISSIONS.length; i++) {
-    assert.equal(state.missionIndex, i);
-    assert.equal(state.missionStatus, 'active');
-    const m = MISSIONS[i];
-    if (m.kind === 'escort') {
-      assert.ok(enemies(state).length > 0);
-      ticks(state, 0.1);
-      assert.equal(state.missionStatus, 'active', 'the transport has not docked');
-      const transport = state.entities.find(e => e.role === 'escort');
-      transport.pos.copy(transport.destination);
-      ticks(state, 0.2);
-      assert.ok(state.escortArrived);
-      assert.ok(enemies(state).length > 0, 'escort can finish without destroying every attacker');
-    } else if (m.kind === 'breakthrough') {
-      const blocker = state.entities.find(e => e.id === 'corridor-blocker');
-      assert.ok(blocker);
-      blocker.hull = 0;
-      ticks(state, 0.1);
-      assert.equal(state.missionStatus, 'active', 'opening the corridor alone is insufficient');
-      const rally = state.landmarks.find(l => l.id === m.landmark);
-      state.pos.copy(rally.pos);
-      ticks(state, 0.1);
-      assert.ok(enemies(state).length > 0, 'remaining patrols are optional');
-    } else if (m.kind === 'scan') {
-      assert.ok(enemies(state).length > 0);
-      ticks(state, 0.1);
-      assert.equal(state.missionStatus, 'active', 'a survey needs data');
-      const landmark = state.landmarks.find(l => l.id === m.landmark);
-      assert.ok(selectTarget(state, landmark.id));
-      assert.equal(scanTarget(state), false, 'cannot scan from outside the survey range');
-      state.pos.copy(landmark.pos);
-      ticks(state, 2, new Set(['x']));
-      assert.ok(state.scanned.has(landmark.id));
-      assert.ok(enemies(state).length > 0, 'a scan can succeed while the patrol remains');
-    } else if (m.kind === 'defend') {
-      assert.ok(state.entities.find(e => e.id === 'aurora-carrier'));
-      clear();
-      ticks(state, m.holdSeconds - 1);
-      assert.equal(state.missionStatus, 'active', 'clearing enemies cannot bypass the hold timer');
-      ticks(state, 1.2);
-    } else if (m.kind === 'boss') {
-      const boss = state.entities.find(e => e.id === 'eclipse-boss');
-      boss.shield = 0; ticks(state, 0.1);
-      assert.equal(state.bossPhase, 2);
-      assert.equal(state.missionStatus, 'active');
-      boss.hull = 90; ticks(state, 0.1);
-      assert.equal(state.bossPhase, 3);
-      assert.equal(state.missionStatus, 'active');
-      boss.hull = 0; ticks(state, 0.1);
-      assert.ok(enemies(state).length > 0, 'escorts remain when the boss is disabled');
-    } else if (m.kind === 'arrival') {
-      ticks(state, 0.1);
-      assert.equal(state.missionStatus, 'active', 'gateway arrival is not automatic');
-      const gateway = state.landmarks.find(l => l.id === m.landmark);
-      state.pos.copy(gateway.pos);
-      ticks(state, 0.1);
-    } else {
-      clear(); ticks(state, 0.1);
-    }
-    assert.equal(state.missionStatus, 'success', m.title);
-    assert.ok(state.completedMissions.includes(m.id));
+  const state = createGame('eclipse','story',0,{'enemy-lines':'trust'},'easy');
+  for(let i=0;i<MISSIONS.length;i++){
+    assert.equal(state.missionIndex,i);
+    assert.equal(state.missionStatus,'active');
+    flyChapter(state,'seal');
+    if(state.missionStatus==='decision')flySignals(state,'pursuit');
+    assert.equal(state.missionStatus,'success',state.objective);
     assert.ok(advanceMission(state));
   }
   assert.equal(state.missionStatus, 'complete');
   assert.equal(state.completedMissions.length, MISSIONS.length);
-  const reward = MISSIONS.reduce((sum, m) => sum + m.reward, 0);
-  assert.equal(state.credits, reward, 'every chapter pays exactly once');
-  assert.equal(advanceMission(state), false);
-  assert.equal(state.credits, reward);
+  assert.equal(state.storyChoices.gateway,'seal');
+  assert.equal(state.credits,MISSIONS.reduce((sum,m)=>sum+m.reward,0));
+  assert.equal(advanceMission(state),false);
+});
+
+test('idle pilots cannot win an escort or carrier defense on any difficulty',()=>{
+  for(const difficulty of ['easy','medium','hard'])for(const chapter of [1,5,7]){
+    const s=createGame('spectre','story',chapter,{},difficulty);
+    ticks(s,245,NONE,g=>g.missionStatus!=='active');
+    assert.ok(['failed','active'].includes(s.missionStatus));
+    assert.equal(s.credits,0);
+  }
+});
+
+test('a linked Eclipse ignores shots until its generators fall',()=>{
+  const s=createGame('spectre','story',6);
+  const boss=s.entities.find(e=>e.role==='boss');
+  const generators=s.entities.filter(e=>e.role==='generator');
+  assert.equal(generators.length,2);
+  boss.pos.set(0,0,-240);
+  selectTarget(s,boss.id);
+  ticks(s,1.8,new Set(['fire']));
+  assert.equal(boss.shield,boss.maxShield);
+  for(const e of generators)e.hull=0;
+  boss.shield=0;
+  stepGame(s,[]);
+  assert.equal(s.bossPhase,2);
+  boss.hull=90;
+  stepGame(s,[]);
+  assert.equal(s.bossPhase,3);
+  boss.hull=0;
+  stepGame(s,[]);
+  assert.equal(s.missionStatus,'success');
+});
+
+test('gateway waits for the convoy and only a completed crossing commits its ending',()=>{
+  const s=createGame('spectre','story',7,{gateway:'seal'});
+  assert.equal(chooseGateway(s,'open'),false);
+  s.pos.copy(s.landmarks[0].pos);
+  stepGame(s,[]);
+  assert.equal(s.missionStatus,'active');
+  s.leg=3;
+  stepGame(s,[]);
+  assert.equal(s.missionStatus,'gateway');
+  assert.equal(chooseGateway(s,'invalid'),false);
+  assert.ok(chooseGateway(s,'open'));
+  assert.equal(s.storyChoices.gateway,'seal');
+  retryMission(s);
+  assert.equal(s.gatePolicy,null);
+  assert.equal(s.storyChoices.gateway,'seal');
+  assert.deepEqual(normalizeProgress({choices:{gateway:'other'}}).choices,{});
 });
 
 test('protected ally destruction independently fails escort and carrier defense', () => {
@@ -411,54 +407,62 @@ test('extreme elapsed time is capped and non-finite mouse deltas cannot corrupt 
 });
 
 
-test('a deterministic pilot completes the whole campaign via real weapons, travel and surveys', () => {
-  const state = createGame('spectre', 'story');
-  const look = new Matrix4(), up = new Vector3(0, 1, 0);
-  let shotCount = 0, hitCount = 0;
-  for (let chapter = 0; chapter < MISSIONS.length; chapter++) {
-    for (let i = 0; i < 60 * 120 && state.missionStatus === 'active'; i++) {
-      const mission = MISSIONS[state.missionIndex];
-      const live = enemies(state).sort((a, b) => a.pos.distanceTo(state.pos) - b.pos.distanceTo(state.pos));
-      const target = mission.kind === 'breakthrough'
-        ? live.find(e => e.id === 'corridor-blocker')
-        : mission.kind === 'boss'
-          ? live.find(e => e.id === 'eclipse-boss')
-          : mission.kind === 'scan' || mission.kind === 'arrival' ? null : live[0];
-      const keys = [];
-      // Idealized auto-aim removes dependence on human steering skill. This does not
-      // modify health, rewards, mission flags, positions, velocities or objectives.
-      if (target) {
-        const range = target.pos.distanceTo(state.pos);
-        const intercept = target.pos.clone().addScaledVector(target.velocity, range / 440);
-        state.q.setFromRotationMatrix(look.lookAt(state.pos, intercept, up));
-        selectTarget(state, target.id);
-        keys.push('fire', range > 220 ? 'w' : range < 75 ? 's' : ' ');
-      } else if (mission.landmark &&
-        (mission.kind === 'breakthrough' || !state.scanned.has(mission.landmark))) {
-        const landmark = state.landmarks.find(l => l.id === mission.landmark);
-        selectTarget(state, landmark.id);
-        state.q.setFromRotationMatrix(look.lookAt(state.pos, landmark.pos, up));
-        if (state.pos.distanceTo(landmark.pos) > landmark.radius * 0.65) keys.push('w');
-        else {
-          keys.push(' ');
-          if (mission.kind === 'scan' && !state.scanning) scanTarget(state);
-        }
-      } else {
+function flyChapter(state, policy='open') {
+  const look=new Matrix4(), up=new Vector3(0,1,0);
+  let shots=0, hits=0;
+  for(let i=0; i<60*720; i++){
+    if(state.missionStatus==='gateway')assert.ok(chooseGateway(state,policy));
+    if(state.missionStatus!=='active')break;
+    const guide=state.guide;
+    const hostiles=enemies(state).filter(e=>e.role!=='boss'||!enemies(state).some(t=>t.role==='generator'));
+    hostiles.sort((a,b)=>a.pos.distanceTo(state.pos)-b.pos.distanceTo(state.pos));
+    let target=hostiles.find(e=>e.role==='torpedo')||hostiles.find(e=>e.pos.distanceTo(state.pos)<410);
+    if(!target&&guide?.team==='enemy'&&guide.hull>0)target=guide;
+    const keys=[];
+    // Only orientation is idealized. Travel, braking, shots, scans and data
+    // transfers still need to succeed under the regular flight rules.
+    if(target){
+      const range=target.pos.distanceTo(state.pos);
+      const intercept=target.pos.clone().addScaledVector(target.velocity,range/440);
+      state.q.setFromRotationMatrix(look.lookAt(state.pos,intercept,up));
+      selectTarget(state,target.id);
+      keys.push('fire',range>240?'w':' ');
+    }else if(guide){
+      const distance=guide.pos.distanceTo(state.pos);
+      state.q.setFromRotationMatrix(look.lookAt(state.pos,guide.pos,up));
+      const radius=guide.role==='escort'?150:guide.radius*.62;
+      if(distance>radius)keys.push('w');
+      else{
         keys.push(' ');
-      }
-      for (const event of stepGame(state, new Set(keys), STEP)) {
-        if (event.type === 'fire' && event.ownerId === 'player') shotCount++;
-        if (event.type === 'hit') hitCount++;
+        if(getSnapshot(state).survey?.inRange&&!state.scanning)scanTarget(state);
       }
     }
-    assert.equal(state.missionStatus, 'success', MISSIONS[chapter].title + ': ' + state.message);
+    for(const event of stepGame(state,keys)){
+      if(event.type==='fire'&&event.ownerId==='player')shots++;
+      if(event.type==='hit')hits++;
+    }
+  }
+  return {shots,hits};
+}
+
+test('a deterministic pilot completes the whole campaign via real weapons, travel and surveys', t => {
+  const state = createGame('spectre', 'story');
+  let shots=0, hits=0;
+  for(const mission of MISSIONS){
+    const flight=flyChapter(state);
+    shots+=flight.shots;
+    hits+=flight.hits;
+    if(state.missionStatus==='decision')flySignals(state,'rescue');
+    assert.equal(state.missionStatus,'success',mission.title+' · '+state.objective);
+    t.diagnostic(mission.title+' · '+state.missionElapsed.toFixed(1)+'s');
     assertFinite(state);
     assert.ok(advanceMission(state));
   }
   assert.equal(state.missionStatus, 'complete');
-  assert.equal(state.credits, MISSIONS.reduce((total, m) => total + m.reward, 0));
-  assert.ok(shotCount > 0 && hitCount > 0);
-  assert.equal(state.completedMissions.length, MISSIONS.length);
+  assert.equal(state.storyChoices.gateway,'open');
+  assert.equal(state.credits,MISSIONS.reduce((total,m)=>total+m.reward,0));
+  assert.ok(shots>0&&hits>0);
+  assert.equal(state.completedMissions.length,MISSIONS.length);
 });
 
 test('a descending ship cannot tunnel through the approximate ocean collision boundary', () => {
@@ -511,8 +515,14 @@ test('Lost Signals guides the pilot to the beacon even with the relay selected',
   state.pos.copy(beacon.pos);
   assert.equal(scanTarget(state), true);
   ticks(state, 2);
-  assert.equal(state.missionStatus, 'success');
+  assert.equal(state.missionStatus, 'decision');
+  assert.equal(state.credits, 0);
   assert.ok(!state.scanned.has(relay.id));
+  const tick = state.tick;
+  ticks(state, 3, new Set(['w']));
+  assert.equal(state.tick, tick, 'the world waits for the pilot’s decision');
+  assert.equal(chooseSignalRoute(state, 'invalid'), false);
+  assert.equal(advanceMission(state), false);
 });
 
 test('fleet ships survive save restoration and can thrust and fire in solo modes', () => {
@@ -543,4 +553,239 @@ test('a low flight camera clears the ridge and ocean while preserving altitude a
   camera.set(cx,ground+100,cz);
   clearElysiumSurface(camera);
   assert.equal(camera.y,ground+100);
+});
+
+test('holding boost through depletion gives a stable recharge interval', () => {
+  const state = createGame('spectre', 'free');
+  const switches = [];
+  for (let frame = 0; frame < 600; frame++) {
+    const previous = state.boosting;
+    stepGame(state, ['w', 'shift']);
+    if (previous !== state.boosting) switches.push(frame);
+    assertFinite(state);
+  }
+  assert.equal(switches.length, 3);
+  assert.ok(switches[2] - switches[1] >= 180);
+  stepGame(state, ['w','shift',' ']);
+  assert.equal(state.boosting, false);
+});
+
+test('camera framing stays fixed relative to a boosting ship between sim ticks', () => {
+  const state = createGame('spectre', 'free');
+  const camera = {position: new Vector3(), aspect: 16/9};
+  const follow = createFlightCamera(camera);
+  camera.aspect = 390/844;
+  follow(state, 'chase', 12, 24, 5, STEP);
+  assert.ok(camera.position.z - state.pos.z > 30, 'portrait leaves room for the wings');
+  camera.aspect = 16/9;
+  follow(state, 'chase', 12, 24, 5, STEP, true);
+  for (const dt of [1/30, 1/60, 1/144]) {
+    for (let i = 0; i < 85; i++) {
+      stepGame(state, ['w','shift'], dt);
+      const aim = follow(state, 'chase', 12, 24, 5, dt);
+      assert.ok(camera.position.clone().sub(state.pos).distanceTo(new Vector3(0,5,24)) < 1e-8);
+      assert.ok(aim.clone().sub(state.pos).distanceTo(new Vector3(0,.5,-25)) < 1e-8);
+    }
+  }
+});
+
+// Same ideal steering as the campaign pilot. Travel, repair, combat, carrier
+// survival and data recovery still require the normal simulation inputs.
+function flySignals(state, route) {
+  assert.ok(chooseSignalRoute(state, route));
+  const look = new Matrix4(), up = new Vector3(0, 1, 0);
+  const {ship} = state.signals;
+  for (let tick = 0; tick < 60 * 480 && state.missionStatus === 'active'; tick++) {
+    const range = ship.pos.distanceTo(state.pos);
+    const hostile = state.signals.phase === 'intercept' ? ship :
+      enemies(state).find(e => e.pos.distanceTo(state.pos) < 420);
+    const attack = hostile && (range < 300 || hostile === ship);
+    const goal = attack ? hostile.pos.clone().addScaledVector(hostile.velocity, hostile.pos.distanceTo(state.pos)/440) : ship.pos;
+    state.q.setFromRotationMatrix(look.lookAt(state.pos, goal, up));
+    const keys = [];
+    if (attack) {
+      selectTarget(state, hostile.id);
+      keys.push('fire', hostile.pos.distanceTo(state.pos) > 240 ? 'w' : ' ');
+    } else {
+      const close = ['repair', 'recover'].includes(state.signals.phase);
+      keys.push(range > (close ? 60 : 140) ? 'w' : ' ');
+    }
+    stepGame(state, keys);
+  }
+  assert.equal(state.missionStatus, 'success', state.message + ' · ' + state.objective);
+  assert.equal(state.storyChoices['lost-signals'], route);
+  assertFinite(state);
+}
+
+for (const route of ['rescue','pursuit']) {
+  test('Lost Signals ' + route + ' survives reload alongside Kade and changes the siege', t => {
+    const state = createGame('spectre','story',3,{'enemy-lines':'trust'});
+    state.pos.copy(state.landmarks[0].pos);
+    ticks(state, 2, new Set(['x']));
+    flySignals(state, route);
+    t.diagnostic('Scripted ' + route + ' flight after scan: ' + state.missionElapsed.toFixed(1) + 's');
+    assert.equal(state.credits, 450);
+    const saved = normalizeProgress(JSON.parse(JSON.stringify({unlocked:5,choices:state.storyChoices})));
+    const siege = createGame('spectre', 'story', 5, saved.choices);
+    assert.ok(siege.entities.some(e=>e.id==='kade-wing'));
+    assert.equal(siege.entities.some(e=>e.id==='nia-wing'), route==='rescue');
+    assert.equal(siege.entities.filter(e=>e.revealed && e.cooldown>8).length, route==='pursuit'?2:0);
+    retryMission(state);
+    assert.equal(state.signals.route, route);
+    assert.equal(state.signals.leg, 0);
+    assert.equal(state.credits, 450);
+  });
+}
+
+test('Lost Signals checkpoints preserve earned choices until the new route succeeds', () => {
+  const old = {unlocked:5,choices:{'lost-signals':'rescue','enemy-lines':'jam'}};
+  const progress = mergeProgress(old, {checkpoint:'pursuit'});
+  assert.equal(mergeProgress(old,{checkpoint:'other'}).checkpoint, null);
+  assert.equal(normalizeProgress({unlocked:1,checkpoint:'rescue'}).checkpoint, null);
+  const state = createGame('titan', 'story', 3, progress.choices, 'hard');
+  assert.equal(chooseSignalRoute(state,'pursuit'), false);
+  assert.ok(resumeSignalRoute(state,progress.checkpoint));
+  assert.equal(getSnapshot(state).survey,null);
+  assert.equal(scanTarget(state),false);
+  ticks(state, 35);
+  assert.equal(state.missionStatus, 'failed');
+  assert.match(state.message,/sensor range/);
+  assert.equal(state.credits,0);
+  assert.deepEqual(state.storyChoices,old.choices);
+  retryMission(state);
+  assert.equal(state.difficulty,'hard');
+  assert.equal(state.signals.phase,'trace');
+  assert.equal(state.hull,100);
+  assert.equal(state.missionElapsed,0);
+  selectMission(state,3);
+  assert.ok(resumeSignalRoute(state,'rescue'));
+  ticks(state,15);
+  assert.equal(state.signals.phase,'repair','repair needs proximity');
+  state.signals.ship.hull=0;
+  stepGame(state,[]);
+  assert.equal(state.missionStatus,'failed');
+  assert.equal(state.credits,0);
+  assert.equal(advanceMission(state),false);
+});
+
+test('retrying a signal checkpoint replays the same ambush after any prior flight time', () => {
+  const state = createGame('spectre','story',3);
+  assert.ok(resumeSignalRoute(state,'pursuit'));
+  const fly = () => {
+    ticks(state, 18);
+    const [patrol] = enemies(state);
+    assert.ok(patrol);
+    return [patrol.pos.toArray(), patrol.q.toArray(), state.signals.ship.pos.toArray()];
+  };
+  const initial = fly();
+  ticks(state, 2);
+  retryMission(state);
+  assert.deepEqual(fly(), initial);
+});
+
+test('a disabled courier still needs recovery, a repeat flight pays only once, and a jump fails', () => {
+  const state = createGame('horizon', 'story', 3);
+  assert.ok(resumeSignalRoute(state, 'pursuit'));
+  const intercept = () => {
+    const {ship} = state.signals;
+    state.signals.phase = 'intercept';
+    ship.team = 'enemy';
+    ship.pos.set(-240, 150, 1277);
+    return ship;
+  };
+  intercept();
+  ticks(state, 1);
+  assert.equal(state.missionStatus, 'failed');
+  assert.equal(state.credits, 0);
+  for (let replay = 0; replay < 2; replay++) {
+    retryMission(state);
+    const ship = intercept();
+    ship.hull = 0;
+    stepGame(state, []);
+    assert.equal(state.signals.phase, 'recover');
+    assert.equal(state.missionStatus, 'active');
+    state.pos.copy(ship.pos);
+    stepGame(state, []);
+    assert.equal(state.missionStatus,'success');
+    assert.equal(state.credits, 450);
+    assert.equal(state.missionRewarded, replay === 0);
+  }
+});
+
+test('each receiver can trigger a fresh ambush and an early kill changes the final order',()=>{
+  const s=createGame('spectre','story',2);
+  for(const e of enemies(s))e.hull=0;
+  for(let i=0;i<3;i++){
+    stepGame(s,[]);
+    s.pos.copy(s.guide.pos);
+    s.velocity.set(0,0,-119);
+    stepGame(s,[]);
+    assert.equal(enemies(s).length,2);
+    assert.equal(s.alarm,true);
+    for(const e of enemies(s))e.hull=0;
+    ticks(s,6,new Set([' ']),state=>state.leg===i+1);
+    assert.equal(s.leg,i+1);
+    assert.equal(s.alarm,false);
+  }
+  stepGame(s,[]);
+  assert.match(s.message,/Ravager is gone/);
+  assert.equal(s.guide.id,'beacon');
+});
+
+test('siege torpedoes can hit the carrier or be intercepted and the next task starts immediately',()=>{
+  const s=createGame('spectre','story',5);
+  const carrier=s.entities.find(e=>e.role==='carrier');
+  for(const e of enemies(s))e.hull=0;
+  ticks(s,10.1);
+  const torpedoes=enemies(s);
+  assert.equal(torpedoes.length,2);
+  assert.equal(s.guide.role,'torpedo');
+  torpedoes[0].hull=0;
+  ticks(s,20,NONE,state=>state.recharging);
+  assert.equal(carrier.shield,carrier.maxShield-115);
+  assert.equal(s.recharging,true);
+  assert.equal(s.guide.name,'Power coupling');
+  assert.ok(s.missionElapsed<30);
+});
+
+test('the convoy clears the actual gate before the final choice and a late crossing fails',()=>{
+  const s=createGame('spectre','story',7);
+  const tal=s.guide;
+  for(let leg=1;leg<=3;leg++){
+    for(const e of enemies(s))e.hull=0;
+    tal.pos.copy(tal.destination);
+    s.pos.copy(tal.pos);
+    stepGame(s,[]);
+    assert.equal(s.missionStatus,'active');
+    assert.equal(s.leg,leg);
+    if(s.leg<3)assert.equal(tal.arrived,false);
+  }
+  stepGame(s,[]);
+  assert.equal(s.missionStatus,'gateway');
+  assert.ok(tal.pos.distanceTo(s.landmarks[0].pos)<s.landmarks[0].radius);
+  assert.ok(!s.entities.includes(tal));
+  chooseGateway(s,'seal');
+  stepGame(s,[]);
+  s.pos.copy(s.guide.pos);
+  ticks(s,5.1);
+  assert.equal(s.guide.id,'gateway');
+  ticks(s,91);
+  assert.equal(s.missionStatus,'failed');
+  assert.equal(s.storyChoices.gateway,undefined);
+});
+
+test('Aurora is lost if the pilot ignores the bomber after powering all four masts',()=>{
+  const s=createGame('spectre','story',0);
+  for(const e of enemies(s))e.hull=0;
+  for(let tower=1;tower<=4;tower++){
+    stepGame(s,[]);
+    assert.equal(s.leg,tower);
+    s.pos.copy(s.guide.pos);
+    ticks(s,4.1,NONE,state=>state.leg>tower);
+  }
+  s.legTime=90;
+  stepGame(s,[]);
+  assert.equal(s.missionStatus,'failed');
+  assert.match(s.message,/docking arm/);
+  assert.equal(s.credits,0);
 });

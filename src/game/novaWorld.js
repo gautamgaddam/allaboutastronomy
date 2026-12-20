@@ -1,3 +1,4 @@
+import {createFlightCamera} from './novaCamera.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -365,6 +366,67 @@ function attachJets(ship,color){
  }return jets;
 }
 function setJetPower(jets,pulse,time){for(let i=0;i<jets.length;i++){const j=jets[i];j.visible=pulse>.015;j.scale.set(.6+pulse*.2,.6+pulse*.2,.3+pulse*.7);}}
+function missionObject(e){
+ const model=new THREE.Group(),dark=metal(0x243749),rim=metal(0xbecad5),red=emit(0xff5738,1.8);
+ if(e.role==='torpedo'){
+  mesh(model,new THREE.CylinderGeometry(.55,1.05,7,8),rim,[0,0,0],[-PI/2,0,0]);
+  for(const side of [-1,1])box(model,[1.8,.28,2.7],dark,[side*1.2,0,2]);
+  mesh(model,new THREE.ConeGeometry(.93,5,10),red,[0,0,5.9],[PI/2,0,0]);
+ }else{
+  mesh(model,new THREE.IcosahedronGeometry(5,1),red);
+  for(const side of [-1,1]){
+   tube(model,9,.9,rim,[0,0,side*3]);
+   tube(model,8,.35,red,[0,0,side*3]);
+   box(model,[5,17,4],dark,[side*10,0,0]);
+   box(model,[1,15,1],red,[side*10,0,-2.2]);
+  }
+ }
+ return {model,shipId:e.shipId,team:e.team,jets:[]};
+}
+
+function flightScenery(scene){
+ const beacon=landmark('relay',[0,0,0]);
+ const wreck=new THREE.Group(),rng=seeded(892),hull=metal(0x526679),rail=metal(0x202832),ember=emit(0xff7832,.95);
+ // Twisted spars around the edge of the survey zone, clear of the scan path.
+ for(let i=0;i<24;i++){
+  const piece=new THREE.Group();
+  const a=i*2.4;
+  piece.position.set(130+Math.cos(a)*154,35+Math.sin(a)*150,-545-rng()*95);
+  piece.rotation.set(rng()*PI,rng()*PI,rng()*PI);
+  box(piece,[2+rng()*7,1.5,3+rng()*19],hull,[0,0,0]);
+  box(piece,[2,1,18],rail,[1,1,1]);
+  if(i%4===0)box(piece,[1,1,3],ember,[1,1,-7]);
+  wreck.add(piece);
+ }
+ const jets=new THREE.Group();
+ const exhaust=emit(0x7feeff,.9);
+ for(const side of [-1,1]){
+  for(const axis of [0,1]){
+   const jet=mesh(jets,new THREE.ConeGeometry(.011,.23,8),exhaust);
+   jet.position.set(axis?0:side*.34,axis?side*.16:0,.22);
+   jet.rotation.z=axis?(side>0?0:PI):-side*PI/2;
+   jet.userData={side,axis};
+  }
+ }
+ scene.add(beacon,wreck,jets);
+ return (state,mode,size)=>{
+  beacon.visible=!!state.guide?.waypoint;
+  if(beacon.visible){
+   beacon.position.copy(state.guide.pos);
+   beacon.rotation.y=state.time*.21;
+  }
+  wreck.visible=state.mode==='story'&&state.missionIndex===3;
+  jets.visible=mode!=='cockpit' && !!state.thrustAxes;
+  if(jets.visible){
+   jets.position.copy(state.pos);jets.quaternion.copy(state.q);jets.scale.setScalar(size);
+   for(const jet of jets.children){
+    const {side,axis}=jet.userData;
+    jet.visible=side*(axis?state.thrustAxes.y:state.thrustAxes.x)<0;
+   }
+  }
+ };
+}
+
 function newShipVisual(id,team='ally'){
  const model=createShip(id);
  return {model,shipId:id,jets:attachJets(model,factionColor(team)),team};
@@ -378,13 +440,16 @@ function flightTrails(scene){
  const material=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.14,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
  const ribbon=new THREE.Mesh(geo,material);ribbon.frustumCulled=false;scene.add(ribbon);let lastId='',lastSector=-1,clock=0,nextSample=0,previous=null;
  const a=V(),b=V(),side=V(),eye=V();
- return (player,state,camera,dt,mode)=>{
-  clock+=dt;const sockets=player.model.userData.engineSockets||[];
+ return (player,state,camera,mode)=>{
+  // A fast display can render the same tick twice. Never add duplicate trail samples.
+  const dt=clamp(state.time-clock,0,.2);
+  clock=state.time;const sockets=player.model.userData.engineSockets||[];
   if(lastId!==state.shipId||lastSector!==state.sector){history.length=0;previous=null;lastId=state.shipId;lastSector=state.sector;nextSample=clock;}
   player.model.updateMatrixWorld(true);const next=sockets.slice(0,lanes).map(socket=>socket.getWorldPosition(V()));
   if(previous?.[0]&&next[0]&&previous[0].distanceTo(next[0])>200){history.length=0;previous=null;nextSample=clock;}
   if(!state.boosting||mode==='cockpit'){history.length=0;nextSample=clock;previous=next;ribbon.visible=false;return;}
-  while(nextSample<=clock){const t=dt>0?clamp((nextSample-(clock-dt))/dt):1;history.unshift({t:nextSample,p:next.map((p,i)=>previous?.[i]?previous[i].clone().lerp(p,t):p.clone())});nextSample+=interval;}
+  if(nextSample<clock-.21)nextSample=clock-dt;
+  while(nextSample<=clock+1e-9){const t=dt>0?clamp((nextSample-(clock-dt))/dt):1;history.unshift({t:nextSample,p:next.map((p,i)=>previous?.[i]?previous[i].clone().lerp(p,t):p.clone())});nextSample+=interval;}
   // Limit the trail's length so the chase camera stays behind it at full boost.
   const lifetime = Math.min(.22, 7 / Math.max(1, state.speed));
   previous=next;while(history.length&&(clock-history.at(-1).t>lifetime||history.length>count))history.pop();
@@ -433,8 +498,8 @@ export function createWorld(canvas){
  const ambient=new THREE.HemisphereLight(0x9bc9ed,0x243348,.78),key=new THREE.DirectionalLight(0xffe1bf,1.85),fill=new THREE.DirectionalLight(0x81bfff,.50);
  fill.position.set(70,45,90);scene.add(ambient,key,fill);
  const imageLighting=installEnvironment(renderer,scene),pipeline=cinematicPipeline(renderer,scene,camera);
- const trails=flightTrails(scene),shots=shotsBatch(scene),effects=effectsBatch(scene),models=new Map(),pickupModels=new Map();let player=null,sector=-1,sky=null,worldBodies=[],worldLandmarks=[],water=null,camReady=false,prevMode='',disposed=false,viewport={w:1,h:1,dpr:1},lastTime=0;
- const desired=V(),target=V(),camUp=V(),cameraTarget=V(),pvec=V(),direction=V(),tmp=V();
+ const scenery=flightScenery(scene),trails=flightTrails(scene),shots=shotsBatch(scene),effects=effectsBatch(scene),models=new Map(),pickupModels=new Map();let player=null,sector=-1,sky=null,worldBodies=[],worldLandmarks=[],water=null,camReady=false,disposed=false,viewport={w:1,h:1,dpr:1},lastTime=0;
+ const followShip=createFlightCamera(camera),camUp=V(),pvec=V(),direction=V(),tmp=V();
  function changeSector(next){
   next=clamp(Math.floor(Number(next)||0),0,2);if(next===sector)return;
   cleanObject(env);env.clear();sector=next;const spec=SECTORS[sector],sun=V(...spec.sun).normalize();key.position.set(...spec.sun);key.color.set(spec.sunColor);ambient.color.set(sector===2?0xffc9b4:0x95c9ef);
@@ -455,16 +520,16 @@ export function createWorld(canvas){
   const x=front?pvec.x:-pvec.x,y=front?pvec.y:-pvec.y;
   return {x,y,front,visible:front&&Math.abs(x)<=1&&Math.abs(y)<=1&&pvec.z>=-1&&pvec.z<=1,screenX:(x*.5+.5)*viewport.w,screenY:(.5-y*.5)*viewport.h,angle:Math.atan2(-y,x)*180/PI};
  }
- function render(state,dt=1/60,view='chase'){
+ function render(state,dt=1/60,view='chase',zoom=1){
   if(disposed||!state?.pos||!state?.q)return null;
   const mode=typeof view==='string'?view:view?.mode||'chase',quality=typeof view==='string'?(globalThis.matchMedia?.('(pointer: coarse)').matches?'medium':'high'):view?.quality||'high',time=Number(state.time)||lastTime+dt;
   lastTime=time;dt=clamp(dt,0,.09);viewport=dimensions(canvas,renderer,camera,quality);changeSector(state.sector);
   if(!player||player.shipId!==state.shipId){if(player){entityRoot.remove(player.model);cleanObject(player.model);}player=newShipVisual(state.shipId,'player');entityRoot.add(player.model);camReady=false;}
-  player.model.position.copy(state.pos);player.model.quaternion.copy(state.q);player.model.visible=mode!=='cockpit';const speed=Number(state.speed)||state.velocity?.length?.()||0,enginePower=clamp((Number(state.throttle)||0)*(state.boosting?1.3:.6),0,1.3);setJetPower(player.jets,enginePower,time);
+  player.model.position.copy(state.pos);player.model.quaternion.copy(state.q);player.model.visible=mode!=='cockpit';const enginePower=clamp((Number(state.throttle)||0)*(state.boosting?1.3:.6),0,1.3);setJetPower(player.jets,enginePower,time);
   const activeIds=new Set();for(const e of state.entities||[]){
    if(!e||e.id===undefined||e.id==='player'||e.hull<=0)continue;activeIds.add(e.id);
-   let item=models.get(e.id);if(!item||item.shipId!==e.shipId){if(item){entityRoot.remove(item.model);cleanObject(item.model);}item=newShipVisual(e.shipId,e.team);models.set(e.id,item);entityRoot.add(item.model);}
-   item.model.position.copy(e.pos);item.model.quaternion.copy(e.q);setJetPower(item.jets,.62+(e.team==='enemy'?.12:0),time);
+   let item=models.get(e.id);if(!item||item.shipId!==e.shipId||item.team!==e.team){if(item){entityRoot.remove(item.model);cleanObject(item.model);}item=['torpedo','generator'].includes(e.role)?missionObject(e):newShipVisual(e.shipId,e.team);models.set(e.id,item);entityRoot.add(item.model);}
+   item.model.position.copy(e.pos);item.model.quaternion.copy(e.q);setJetPower(item.jets,clamp(e.velocity.length()/52,.04,1),time);
   }
   for(const [id,item] of models)if(!activeIds.has(id)){entityRoot.remove(item.model);cleanObject(item.model);models.delete(id);}
   const activePickups=new Set();for(const pickup of state.powerups||[]){
@@ -474,14 +539,12 @@ export function createWorld(canvas){
   }
   for(const [id,visual] of pickupModels)if(!activePickups.has(id)){entityRoot.remove(visual);cleanObject(visual);pickupModels.delete(id);}
   shots(state.shots||[]);effects(state.effects||[]);
-  const size=clamp(player.model.userData.size||12,8,118),dist=Math.max(19,size*1.65)+enginePower*3,elev=Math.max(5,size*.31);
-  if(mode==='cockpit'){desired.set(0,Math.max(.8,size*.09),-size*.17).applyQuaternion(state.q).add(state.pos);target.set(0,.3,-110).applyQuaternion(state.q).add(state.pos);}
-  else{desired.set(0,elev,dist).applyQuaternion(state.q).add(state.pos);target.set(0,.5,-Math.max(25,size*.7)).applyQuaternion(state.q).add(state.pos);}
-  if(!camReady||prevMode!==mode||camera.position.distanceToSquared(desired)>38000){camera.position.copy(desired);cameraTarget.copy(target);camReady=true;}
-  else{camera.position.lerp(desired,1-Math.exp(-dt*(mode==='cockpit'?22:11)));cameraTarget.lerp(target,1-Math.exp(-dt*14));}
+  const size=clamp(player.model.userData.size||12,8,118),dist=Math.max(21,size*1.78),elev=Math.max(5,size*.31);
+  scenery(state,mode,size);
+  const cameraTarget=followShip(state,mode,size,dist,elev,dt,!camReady,zoom);camReady=true;
   if(sector===0)clearElysiumSurface(camera.position);
-  camUp.set(0,1,0).applyQuaternion(state.q);camera.up.lerp(camUp,1-Math.exp(-dt*(mode==='cockpit'?25:5))).normalize();camera.lookAt(cameraTarget);const desiredFov=mode==='cockpit'?77:64+clamp(speed/250)*8;if(Math.abs(camera.fov-desiredFov)>.01){camera.fov=mix(camera.fov,desiredFov,1-Math.exp(-7*dt));camera.updateProjectionMatrix();}prevMode=mode;
-  camera.updateMatrixWorld(true);trails(player,state,camera,dt,mode);sky.position.copy(camera.position);sky.userData.points.material.uniforms.pixelRatio.value=viewport.dpr;
+  camUp.set(0,1,0).applyQuaternion(state.q);camera.up.lerp(camUp,1-Math.exp(-dt*(mode==='cockpit'?25:5))).normalize();camera.lookAt(cameraTarget);
+  camera.updateMatrixWorld(true);trails(player,state,camera,mode);sky.position.copy(camera.position);sky.userData.points.material.uniforms.pixelRatio.value=viewport.dpr;
   cockpit.update(state,mode,time);
   const altitude=camera.position.distanceTo(V(0,-4350,0))-4100,haze=sector===0?.96*(1-smooth(450,1400,altitude)):0;
   sky.userData.sky.material.uniforms.haze.value=haze;sky.userData.sky.material.uniforms.time.value=time;sky.userData.points.material.uniforms.opacity.value=(1-haze)**2;

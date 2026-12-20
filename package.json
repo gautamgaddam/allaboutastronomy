@@ -9,8 +9,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:pages": "node scripts/build-pages.mjs",
     "preview": "vite preview",
-    "test": "node --test src/sky-observer.test.js src/game/sim.test.js src/game/novaSim.test.js src/game/novaAudio.test.js server/nova-server.test.js",
+    "test": "node --test src/sky-observer.test.js src/game/sim.test.js src/game/novaSim.test.js src/game/novaMotion.test.js src/game/novaCamera.test.js src/game/scrapjaw.test.js src/game/novaAudio.test.js server/nova-server.test.js",
     "server:nova": "node server/nova-server.js"
   },
   "dependencies": {

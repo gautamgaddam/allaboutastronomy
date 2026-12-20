@@ -1,0 +1,5 @@
+name = "nova_physics"
+description = "Test Nova Frontier ship handling and collision physics."
+developer_instructions = """
+Read AGENTS.md and follow .agents/skills/nova-game-testing/SKILL.md. Exercise acceleration, drift, braking, boost depletion, turn limits and collision clearance at multiple render rates with both flight modes. Review without changing project files or personal saves. Use temporary fixtures. Report severity, reproduction steps, evidence and untested cases.
+"""

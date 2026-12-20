@@ -54,9 +54,13 @@ test('two pilots join one room, receive server state, move and leave',async()=>{
     assert.equal(initial.peers[0].shipId,'leviathan');
     assert.equal(initial.peers[0].id,b.body.playerId);
     assert.ok(initial.entities.length>0);
-    assert.equal((await app.post('/api/nova/input',{seq:1,keys:['w']},a.body.token)).status,200);
-    let latest=initial;
-    for(let i=0;i<12;i++)latest=await nextSnapshot(reader,decoder);
+    assert.equal((await app.post('/api/nova/input',{seq:1,keys:['w','shift']},a.body.token)).status,200);
+    let latest=initial, observedBoost=false;
+    for(let i=0;i<12;i++){
+      latest=await nextSnapshot(reader,decoder);
+      if(latest.self.boosting && latest.self.heat>0 && latest.self.boost<100)observedBoost=true;
+    }
+    assert.ok(observedBoost,'the client can render server-authoritative boost');
     assert.notDeepEqual(latest.self.pos,initial.self.pos);
     assert.equal(latest.ack,1);
     assert.equal((await app.post('/api/nova/leave',{},b.body.token)).status,200);

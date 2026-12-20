@@ -1,3 +1,4 @@
+import { sitePath } from './sitePath.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SkyMap from "./SkyMap";
 import SolarMap from "./SolarMap";
@@ -62,7 +63,7 @@ function Photo({ object }) {
   ) : (
     <img
       className="object-photo"
-      src={object.image || cutoutUrl(object)}
+      src={object.image ? sitePath(object.image) : cutoutUrl(object)}
       alt={
         object.title || `Optical sky survey centred on ${objectTitle(object)}`
       }
@@ -259,7 +260,7 @@ export default function Explorer() {
   }
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/data/stars.json", { signal: controller.signal })
+    fetch(sitePath("/data/stars.json"), { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw Error();
         return r.json();
@@ -309,7 +310,7 @@ export default function Explorer() {
   }, []);
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/data/catalog.json", { signal: controller.signal })
+    fetch(sitePath("/data/catalog.json"), { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw Error("Catalogue could not be loaded");
         return r.json();
@@ -554,7 +555,7 @@ export default function Explorer() {
       <header className="observatory-header">
         <a
           className="atlas-logo"
-          href="/"
+          href={sitePath("/")}
           aria-label="All About Astronomy home"
         >
           <span aria-hidden="true">⊙</span> Cosmic Atlas
@@ -768,7 +769,7 @@ export default function Explorer() {
               converted for this atlas and are distributed under the same CC
               BY-SA 4.0 licence.
             </p>
-            <a href="/data/catalog.json" download>
+            <a href={sitePath("/data/catalog.json")} download>
               Download adapted catalogue
             </a>
             <p>
@@ -1399,8 +1400,8 @@ export default function Explorer() {
               D3 Celestial
             </a>
             . Star names and constellation line geometry from the same project.{" "}
-            <a href="/data/d3-celestial-LICENSE.txt">BSD licence</a>.{" "}
-            <a href="/data/stars.json" download>
+            <a href={sitePath("/data/d3-celestial-LICENSE.txt")}>BSD licence</a>.{" "}
+            <a href={sitePath("/data/stars.json")} download>
               Adapted star data
             </a>
             .
@@ -1414,7 +1415,7 @@ export default function Explorer() {
             >
               Astronomy Engine
             </a>{" "}
-            (<a href="/data/astronomy-engine-LICENSE.txt">MIT licence</a>)
+            (<a href={sitePath("/data/astronomy-engine-LICENSE.txt")}>MIT licence</a>)
             calculates topocentric positions and distances for the chosen
             location and time. Discs are illustrative, not telescope images. The
             separate orbit view uses schematic circular paths.
@@ -1436,7 +1437,7 @@ export default function Explorer() {
             <a href="https://archive.stsci.edu/dss/copyright.html">
               STScI credits
             </a>
-            . <a href="/data/DATA-CREDITS.txt">Full acknowledgements</a>.
+            . <a href={sitePath("/data/DATA-CREDITS.txt")}>Full acknowledgements</a>.
           </p>
           <h3>2MASS</h3>
           <p>

@@ -60,7 +60,7 @@
 .nf-target.hostile{color:#ff907e}
 .nf-target i{display:block;width:24px;height:24px;border:1px solid currentColor;transform:rotate(45deg);opacity:.85}
 .nf-target.locked i{width:36px;height:36px;border-width:2px}
-.nf-target small{font:600 9px ui-monospace,monospace;text-shadow:0 1px 4px #000}
+.nf-target small{position:absolute;top:calc(100% + 5px);left:calc(50% + clamp(78px - var(--mark-x), 0px, 100vw - 78px - var(--mark-x)));transform:translateX(-50%);width:max-content;max-width:148px;font:600 10px ui-monospace,monospace;text-shadow:0 1px 4px #000}
 .nf-flight-bottom{position:absolute;bottom:20px;left:3%;right:3%;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
 .nf-meters{display:grid;gap:8px;width:145px}
 .nf-meter>div{display:flex;justify-content:space-between;font-size:12px;color:#d2dfe8}
@@ -83,7 +83,7 @@
 @media(prefers-reduced-motion:reduce){.nf-menu *,.nf-flight *{scroll-behavior:auto!important;transition:none!important}}
 .nf-coop-link{border:0;background:transparent;color:#a7d9d2!important;font-size:13px!important;padding:8px 0;text-align:left;text-decoration:underline;text-underline-offset:3px}
 .nf-join-form,.nf-join-form label{display:grid;gap:8px}.nf-join-form{gap:12px}.nf-join-form label{font-size:13px;color:#b9cbd8}.nf-join-form input{border:1px solid #496371;background:#0a1722;color:#edf4fa;border-radius:4px;padding:10px;font:inherit}.nf-join-form p{color:#ffb0a0}
-.nf-target.nav{color:#ffd78e}
+.nf-target.nf-nav-mark{color:#ffd78e}
 .nf-preview-fallback{background:radial-gradient(ellipse at 70% 37%,#345261 0%,#182c39 25%,transparent 58%),linear-gradient(168deg,#152532 0%,#0d1925 58%,#243642 59%,#101e2a 65%,#08111b 100%)}
 .nf-preview-fallback canvas{visibility:hidden}
 .nf-ship-still{position:absolute;left:42%;top:9%;width:54%;height:65%;object-fit:contain;filter:drop-shadow(0 24px 18px #02070c88);pointer-events:none}
@@ -170,7 +170,7 @@
 .nf-cast-member b{font-size:12px}.nf-cast-member small{font-size:10px;color:#a8c1ce;margin-top:2px}
 .nf-approach{display:grid;gap:7px;margin:3px 0}.nf-approach>b{font-size:13px;color:#e9f5f4}
 .nf-approach button{text-align:left;padding:10px 12px;border:1px solid #496978;background:#172d3b;border-radius:5px;font-weight:650}
-.nf-approach button.selected{border-color:#91e4df;background:#1d454b}
+.nf-approach button[aria-pressed=true]{border-color:#91e4df;background:#1d454b}
 .nf-approach small{display:block;margin-top:3px;font-size:11px;color:#b2cbd3;font-weight:400;line-height:1.35}
 .nf-modal .nf-consequence{color:#aee4d9}
 @media(max-width:600px){.nf-comms{top:103px;font-size:11px;max-width:calc(100% - 24px);left:12px}.nf-cast{grid-template-columns:1fr}}
@@ -178,7 +178,7 @@
 .nf-menu-shade{background:linear-gradient(90deg,rgba(6,15,23,.93) 0%,rgba(8,20,29,.77) 27%,rgba(8,20,29,.12) 55%,transparent 76%),linear-gradient(0deg,#0a1a27 0%,rgba(10,26,39,.84) 15%,transparent 45%),linear-gradient(180deg,rgba(8,20,30,.52),transparent 20%)}
 .nf-menu-intro{padding:19px 22px 18px;background:linear-gradient(105deg,#0d2732d4,#10293466 68%,transparent);border-left:2px solid #8bd4d0;border-radius:0 9px 9px 0;backdrop-filter:blur(3px)}
 .nf-preview-hint{background:#0a2231bb;border:1px solid #8fb8b955;border-radius:4px;padding:8px 10px}
-.nf-difficulty{display:flex;align-items:center;gap:5px;margin:12px 0;border:0;padding:0;min-width:0}
+.nf-difficulty{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:12px 0;border:0;padding:0;min-width:0}
 .nf-difficulty legend{float:left;min-width:100%;margin-bottom:7px;color:#cadde6;font:600 11px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}
 .nf-difficulty button{flex:1;min-height:36px;border:1px solid #64808a;background:#102631c9;border-radius:4px;font-size:12px!important}
 .nf-difficulty button.selected{border-color:#a5ebe0;background:#25545a;color:#e9fffb;box-shadow:inset 0 -2px #8dded3}
@@ -190,19 +190,125 @@
 .nf-clean .nf-objective p{font-size:14px;white-space:normal}
 .nf-nav-guide{position:absolute;right:max(20px,env(safe-area-inset-right));top:84px;width:min(270px,31vw);padding:13px;background:#09212ad9;border:1px solid #6daca955;border-radius:6px;backdrop-filter:blur(7px);pointer-events:none}
 .nf-nav-guide>div{padding:7px 0;border-top:1px solid #8dc8c433}.nf-nav-guide b,.nf-nav-guide small{display:block}.nf-nav-guide b{font-size:12px;color:#ecfaf7}.nf-nav-guide small{font-size:11px;line-height:1.35;color:#b4d6d6;margin-top:3px}
-.nf-weapon-boost{position:absolute;top:72px;left:50%;transform:translateX(-50%);padding:8px 12px;border:1px solid #94f2dc;background:#0a393acc;border-radius:5px;color:#d4fff3;font:700 11px ui-monospace,monospace;letter-spacing:.1em;white-space:nowrap;box-shadow:0 0 24px #4de9c342;pointer-events:none}
+.nf-weapon-boost{position:absolute;top:74px;right:20px;padding:8px 12px;border:1px solid #94f2dc;background:#0a393acc;border-radius:5px;color:#d4fff3;font:700 11px ui-monospace,monospace;letter-spacing:.1em;white-space:nowrap;box-shadow:0 0 24px #4de9c342;pointer-events:none}
 .nf-weapon-boost b{color:#fff;margin-left:8px}
 .nf-target.powerup{color:#83ffe4}.nf-target.powerup i{border-radius:3px;box-shadow:0 0 15px #47e9d887}.nf-target.powerup small{display:block;margin-top:4px;white-space:nowrap}
-.nf-target.nav small{display:block;margin-top:4px;white-space:nowrap}
+.nf-target.nf-nav-mark small{display:block;margin-top:4px;white-space:nowrap}
 .nf-clean .nf-flight-bottom{border:1px solid #8ac6be55;background:#09212bd1;backdrop-filter:blur(7px)}
 .nf-mission-stack{position:absolute;top:68px;left:max(20px,env(safe-area-inset-left));z-index:2;display:flex;flex-direction:column;gap:6px;width:min(540px,calc(100% - 40px));pointer-events:none}
 .nf-clean .nf-mission-stack .nf-objective,.nf-clean .nf-mission-stack .nf-comms{position:static;max-width:100%;width:auto}
 .nf-clean .nf-mission-stack .nf-comms{margin:0;align-self:start}
-@media(max-width:760px){.nf-menu-intro{padding:12px 14px}.nf-nav-guide{top:auto;bottom:100px;right:12px;width:min(260px,60vw)}.nf-clean .nf-flight-location small{font-size:7px}.nf-weapon-boost{top:120px}.nf-target.nav small{display:none}}
+@media(max-width:760px){.nf-menu-intro{padding:12px 14px}.nf-nav-guide{top:auto;bottom:100px;right:12px;width:min(260px,60vw)}.nf-clean .nf-flight-location small{font-size:7px}.nf-weapon-boost{top:auto;bottom:86px;right:10px;font-size:10px;padding:4px}.nf-target.nf-nav-mark small{display:none}}
 @media(max-width:600px){.nf-nav-guide{bottom:300px;max-height:29dvh;overflow:hidden;width:min(220px,53vw)}.nf-difficulty button{min-height:44px}.nf-clean .nf-objective{top:72px;max-width:min(290px,72vw)}}
 @media(max-width:760px){.nf-mission-stack{top:68px;left:12px;width:min(420px,calc(100% - 24px))}}
 @media(max-width:600px){.nf-mission-stack{top:72px}.nf-clean .nf-mission-stack .nf-objective{max-width:min(290px,72vw)}.nf-clean .nf-mission-stack .nf-comms{max-width:calc(100vw - 24px)}}
 .nf-survey{display:grid;justify-items:start;gap:5px;margin-top:7px;color:#d1e9eb;font-size:13px}
 .nf-survey button{pointer-events:auto;min-height:44px;padding:6px 12px;background:#17494d;color:white;border:1px solid #85d5ca;border-radius:4px}
 .nf-survey progress{width:min(230px,100%);accent-color:#82dfd1}
-.nf-target.nav.mission-mark small{display:block}
+.nf-target.nf-nav-mark.mission-mark small{display:block}
+.nf-signal-options button{padding:14px 16px;border-left:3px solid #8ce5d6}
+.nf-signal-options button+button{border-left-color:#f4c581}
+.nf-signal-options button:hover,.nf-signal-options button:focus-visible{background:#214550}
+.nf-signal-options small{font-size:13px;line-height:1.5}
+.nf-link{display:flex;align-items:center;gap:8px;color:#a5efe0;font-size:13px;margin-top:4px}
+.nf-link span{font-size:20px;line-height:1}
+.nf-target i{margin-inline:auto}
+.nf-recharge{position:absolute;bottom:112px;left:50%;transform:translateX(-50%);color:#ace9e8;background:#09212bdd;padding:5px 9px;font-size:12px;white-space:nowrap;pointer-events:none}
+
+/* Keep the flight controls and ship selector in separate rows on laptops. */
+@media(min-width:761px){
+ .nf-menu{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;height:auto;min-height:100dvh}
+ .nf-menu-head,.nf-menu-intro,.nf-ship-selector{position:relative;inset:auto}
+ .nf-menu-intro{align-self:center;margin-left:4%;width:clamp(340px,37vw,390px)}
+ .nf-menu h1{font-size:clamp(44px,min(6.2vw,8dvh),105px)}
+}
+@media(min-width:761px) and (max-height:879px){
+ .nf-menu-head{padding-block:12px}
+ .nf-menu-intro{padding-block:10px}
+ .nf-menu h1{font-size:clamp(36px,6dvh,52px);margin:8px 0 0}
+ .nf-subtitle{margin:8px 0;font-size:13px}
+ .nf-description{margin:6px 0 12px;line-height:1.35;font-size:14px}
+ .nf-ship-selector{padding-block:10px}
+ .nf-mode-list button{padding-block:8px}
+}
+@media(min-width:761px) and (max-height:720px){
+ .nf-menu h1 br{display:none}
+ .nf-description,.nf-menu-intro>.nf-eyebrow{display:none}
+ .nf-menu-intro{padding-block:4px}
+}
+@media(max-width:760px){
+ .nf-target small{max-width:100px}
+ .nf-target.nf-nav-mark small{padding:2px 4px;background:#061522e6;border-radius:3px;max-width:84px;left:calc(50% + clamp(48px - var(--mark-x), 0px, 100vw - 48px - var(--mark-x)))}
+ .nf-target.nf-nav-mark.mission-mark small,.nf-target.powerup small{white-space:normal}
+}
+
+@media(max-height:500px) and (orientation:landscape){
+ .nf-mission-stack{top:58px;left:52px;width:min(290px,35vw);gap:4px}
+ .nf-clean .nf-mission-stack .nf-objective{padding:6px 8px}
+ .nf-clean .nf-mission-stack .nf-panel-kicker,.nf-clean .nf-mission-stack .nf-comms b{display:none}
+ .nf-clean .nf-mission-stack .nf-comms{font-size:11px;padding:5px 8px}
+ .nf-survey{margin-top:3px;gap:2px;font-size:12px}
+ .nf-clean .nf-mission-stack .nf-survey+strong{display:none}
+ .nf-weapon-boost{top:62px;bottom:auto;right:12px;font-size:10px}
+}
+
+/* Brackets stay centred while labels and directional cues move independently. */
+.nf-radar{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.nf-radar .nf-target{left:0;top:0;width:0;height:0;color:#76d8ff;filter:drop-shadow(0 1px 2px #020c20)}
+.nf-radar .nf-target i{position:absolute;inset:auto;top:0;left:0;width:18px;height:18px;transform:translate(-50%,-50%);border:2px solid currentColor;border-radius:50%;opacity:.95}
+.nf-radar .hostile{color:#ff7762}
+.nf-radar .hostile i{border-radius:2px;clip-path:polygon(0 0,35% 0,35% 35%,65% 35%,65% 0,100% 0,100% 35%,65% 35%,65% 65%,100% 65%,100% 100%,65% 100%,65% 65%,35% 65%,35% 100%,0 100%,0 65%,35% 65%,35% 35%,0 35%)}
+.nf-radar .locked i{width:33px;height:33px}
+.nf-radar .hostile.locked:after{content:"";position:absolute;inset:-12px;border:1px solid #ffb5a6aa;border-radius:50%;animation:nf-acquire .32s ease-out}
+@keyframes nf-acquire{from{transform:scale(1.8);opacity:0}}
+.nf-radar .nf-nav-mark{color:#ffcf7c}
+.nf-radar .nf-nav-mark i{transform:translate(-50%,-50%) rotate(45deg);border-radius:2px}
+.nf-radar .powerup i{color:#83ffe4;width:10px;height:10px;border-width:1px;box-shadow:none}
+.nf-radar .lead i{width:8px;height:8px;color:#fff0d6;border:1px solid}
+.nf-radar .nf-target small{top:19px}
+.nf-radar .hostile small{top:auto;bottom:20px;padding:2px 5px;border-radius:2px;background:#180e15c9;color:#ffa292}
+.nf-radar .nf-target small:empty,.nf-radar .edge.locked:after{display:none}
+.nf-radar .edge i{width:13px;height:13px;clip-path:polygon(0 0,100% 50%,0 100%,28% 50%);transform:translate(-50%,-50%) rotate(var(--direction));background:currentColor;border:0;border-radius:0}
+.nf-radar .edge.locked i,.nf-radar .edge.mission-mark i{width:21px;height:21px}
+.nf-lock-panel{position:absolute;right:20px;top:74px;background:#110f17cf;border-right:2px solid #ff806b;padding:9px 12px;color:#ffe7de;text-align:right;pointer-events:none;font-size:12px}
+.nf-lock-panel strong,.nf-lock-panel span{display:block;text-transform:uppercase}
+.nf-lock-panel strong{margin-block:3px}.nf-lock-panel span{color:#ffa591;letter-spacing:.09em;font:600 11px monospace}
+.nf-flight .nf-zoom-options{grid-template-columns:repeat(3,1fr)}
+.nf-settings-actions [aria-pressed=true]{background:#1b4849;border-color:var(--accent)}
+.nf-detailed .nf-lock-panel{display:none}
+.nf-weapon-boost{top:auto;bottom:22px}
+@media(max-width:760px){
+ .nf-lock-panel{top:auto;bottom:91px;right:12px;font-size:10px;padding:5px 8px;max-width:48vw}
+ .nf-has-touch .nf-lock-panel{bottom:231px}
+ .nf-weapon-boost{bottom:84px;right:50%;transform:translateX(50%);padding:3px 5px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .nf-lock-panel,.nf-has-touch .nf-lock-panel{top:59px;right:52px;bottom:auto;font-size:10px}
+ .nf-weapon-boost{top:10px;left:50%;right:auto;bottom:auto;transform:translateX(-50%);font-size:9px}
+}
+
+/* Use the live sector as the mission backdrop while flight is paused. */
+.nf-preview-flight > :not(canvas){visibility:hidden}
+.nf-clean .nf-briefing{background:linear-gradient(90deg,#030d17f7,#07131bbc 44%,#05102122 85%);backdrop-filter:none;justify-items:start;padding-inline:4vw}
+.nf-clean .nf-briefing section{background:linear-gradient(105deg,#081927f2,#0a1b28de);border:0;border-left:3px solid #f6c16a;border-radius:0 14px 2px 0;width:min(465px,100%);box-shadow:0 14px 64px #0004}
+.nf-briefing .nf-eyebrow{color:#ffd697}
+.nf-briefing h2{font-size:clamp(32px,3.6vw,52px);font-weight:800;line-height:1.01;text-wrap:balance}
+.nf-route{display:flex;list-style:none;margin:4px 0;padding:0;counter-reset:stage;gap:8px}
+.nf-route li{flex:1;counter-increment:stage;padding-top:6px;border-top:1px solid #f9ce8370;font-size:12px;color:#fff5dc;line-height:1.28}
+.nf-route li:before{content:counter(stage,decimal-leading-zero);display:block;color:#f4bf71;font:600 10px ui-monospace,monospace;margin-bottom:3px}
+@media(min-width:1000px){
+ .nf-preview-flight canvas{transform:translateX(16%);mask-image:linear-gradient(90deg,transparent,#000 18%)}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .nf-clean .nf-briefing section{padding:16px;gap:8px;width:min(440px,65vw)}
+ .nf-briefing p{font-size:14px;line-height:1.3}
+}
+
+.nf-hangar-links{display:flex;align-items:stretch;gap:10px}
+.nf-arcade{display:flex;align-items:center;gap:9px;color:#ffdb89;text-decoration:none;font-weight:750;background:#2b1d18e8;border:1px solid #e8aa59;border-radius:4px;padding:8px 14px;min-height:43px}
+.nf-arcade small{font:700 10px ui-monospace,monospace;letter-spacing:.09em}
+.nf-arcade:hover{background:#512b1b;color:#fff1ba}
+@media(max-width:600px){
+ .nf-hangar-links{gap:6px}.nf-arcade{font-size:13px;padding:6px 8px;gap:4px}
+ .nf-arcade small,.nf-menu .nf-brand span:nth-child(2){display:none}
+}

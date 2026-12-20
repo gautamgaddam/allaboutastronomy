@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { Vector3, Quaternion, Matrix4 } from 'three';
-import { createGame, stepGame, aimMouse, SHIP_STATS } from '../src/game/novaSim.js';
+import { createGame, stepGame, aimMouse, playerShotSpeed, SHIP_STATS } from '../src/game/novaSim.js';
 import { SHIP_CATALOG } from '../src/game/novaShips.js';
 
 const DT = 1 / 60;
@@ -84,7 +84,8 @@ export function createNovaServer({
       tick, ack:s.seq, self: {
         id:s.id, name:s.name, shipId:g.shipId, team:'ally', pos:encodeVector(g.pos),
         q:encodeVector(g.q), velocity:encodeVector(g.velocity), hull:g.hull, shield:g.shield,
-        speed:g.velocity.length(), throttle:g.throttle, energy:g.energy, boost:g.boost
+        speed:g.velocity.length(), throttle:g.throttle, energy:g.energy, boost:g.boost,
+        boosting:g.boosting, boostCooling:g.boostCooling, heat:g.heat
       },
       peers:[...room.players.values()].filter(p=>p.id!==s.id).map(p=>pose({
         ...p.game,id:p.id,name:p.name,shipId:p.game.shipId,team:'ally'
@@ -95,7 +96,7 @@ export function createNovaServer({
   }
   function fire(room, pos, q, team) {
     const dir=new Vector3(0,0,-1).applyQuaternion(q);
-    room.shots.push({pos:pos.clone().addScaledVector(dir,8),prev:pos.clone(),velocity:dir.multiplyScalar(260),team,life:2});
+    room.shots.push({pos:pos.clone().addScaledVector(dir,8),prev:pos.clone(),velocity:dir.multiplyScalar(playerShotSpeed('multiplayer')),team,life:2});
   }
   function simulate() {
     tick++;

@@ -1,15 +1,16 @@
+import {signalRoute} from './novaSignals.js';
 import {MISSIONS, normalizeStoryChoices} from './novaSim.js';
 import {SHIP_CATALOG} from './novaShips.js';
 
 export const SAVE_KEY='nova-frontier-progress-v1';
-export const DEFAULT_PROGRESS=Object.freeze({unlocked:0,ship:'spectre',completed:false,choices:{}});
+export const DEFAULT_PROGRESS=Object.freeze({unlocked:0,checkpoint:null,ship:'spectre',completed:false,choices:{}});
 
 export function normalizeProgress(value){
   const p=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
   const chapter=Number(p.unlocked);
   const unlocked=Number.isFinite(chapter)?Math.max(0,Math.min(MISSIONS.length-1,Math.floor(chapter))):0;
   const ship=SHIP_CATALOG.some(s=>s.id===p.ship&&s.playable)?p.ship:'spectre';
-  return {unlocked,ship,completed:p.completed===true,choices:normalizeStoryChoices(p.choices)};
+  return {unlocked,ship,checkpoint:unlocked>=3?signalRoute(p.checkpoint):null,completed:p.completed===true,choices:normalizeStoryChoices(p.choices)};
 }
 
 export function mergeProgress(current,patch){

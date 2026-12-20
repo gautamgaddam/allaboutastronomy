@@ -1,3 +1,4 @@
+import { sitePath } from './sitePath.js';
 import { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import GalaxyAtlas from './GalaxyAtlas.jsx';
 const SpaceGame = lazy(() => import('./game/SpaceGame.jsx'));
@@ -178,8 +179,8 @@ function Header() {
         </button>
         <nav className={`navlinks${menuOpen ? ' open' : ''}`} id="site-nav" aria-label="Main navigation">
           <a href="#explore" onClick={closeMenu}>Explore</a>
-          <a href="/universe" onClick={closeMenu}>Galaxy map</a>
-          <a href="/game" onClick={closeMenu}>Play game</a>
+          <a href={sitePath("/universe")} onClick={closeMenu}>Galaxy map</a>
+          <a href={sitePath("/game")} onClick={closeMenu}>Play game</a>
           <a href="#watch" onClick={closeMenu}>Watch</a>
           <a href="#about" onClick={closeMenu}>About</a>
           <ExternalLink className="nav-cta" href={`${CHANNEL}?sub_confirmation=1`}>Subscribe</ExternalLink>
@@ -200,7 +201,7 @@ function Hero() {
           <p className="hero-lead">Explore astronomy, space science and the technology opening new ways to see the cosmos.</p>
           <div className="hero-actions">
             <ExternalLink className="button button-primary" href={`${CHANNEL}/videos`}>Watch the channel</ExternalLink>
-            <a className="button button-secondary" href="/game">Play Universe Explorer</a>
+            <a className="button button-secondary" href={sitePath("/game")}>Play Universe Explorer</a>
           </div>
           <div className="hero-note">For curious minds, everywhere</div>
         </div>
@@ -285,7 +286,7 @@ function FinalCallToAction() {
       <div className="wrap"><div className="cta-box reveal"><div className="cta-content">
         <div className="eyebrow">Your next cosmic question awaits</div><h2 id="cta-title">The universe has<br /><em>more to show you.</em></h2>
         <p>Find your next story on All About Astronomy, then come back ready to ask an even bigger question.</p>
-        <div className="hero-actions"><a className="button button-primary" href="/universe">Explore the galaxy map</a><ExternalLink className="button button-secondary" href={`${CHANNEL}?sub_confirmation=1`}>Subscribe on YouTube</ExternalLink></div>
+        <div className="hero-actions"><a className="button button-primary" href={sitePath("/universe")}>Explore the galaxy map</a><ExternalLink className="button button-secondary" href={`${CHANNEL}?sub_confirmation=1`}>Subscribe on YouTube</ExternalLink></div>
       </div></div></div>
     </section>
   );
@@ -302,10 +303,10 @@ function Footer() {
 }
 
 export default function App() {
-  const isAtlas = window.location.pathname.startsWith('/universe');
+  const isAtlas = window.location.pathname.startsWith(sitePath('/universe'));
   usePageEffects();
 
-  if (window.location.pathname.startsWith('/game')) return <Suspense fallback={<div style={{padding:'2rem'}}>Launching Universe Explorer…</div>}><SpaceGame /></Suspense>;
+  if (window.location.pathname.startsWith(sitePath('/game'))) return <Suspense fallback={<div style={{padding:'2rem'}}>Launching Universe Explorer…</div>}><SpaceGame /></Suspense>;
   if (isAtlas) return <GalaxyAtlas />;
 
   return (

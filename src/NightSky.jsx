@@ -1,3 +1,4 @@
+import { sitePath } from './sitePath.js';
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   horizontalCoordinates,
@@ -76,13 +77,13 @@ export default function NightSky({
         pixels: context.getImageData(0, 0, image.width, image.height).data,
       });
     };
-    image.src = "/data/sky-optical.jpg";
+    image.src = sitePath("/data/sky-optical.jpg");
     return () => {
       image.onload = null;
     };
   }, []);
   useEffect(() => {
-    fetch("/data/constellations.json")
+    fetch(sitePath("/data/constellations.json"))
       .then((r) => r.json())
       .then((d) => setConstellationNames(d.features))
       .catch(() => {});
@@ -138,7 +139,7 @@ export default function NightSky({
     return surface;
   }, [texture, view, bounds, matrix, layers.surveyBackground]);
   useEffect(() => {
-    fetch("/data/constellations.lines.json")
+    fetch(sitePath("/data/constellations.lines.json"))
       .then((r) => r.json())
       .then((d) => setConstellations(d.features))
       .catch(() => setConstellations([]));
