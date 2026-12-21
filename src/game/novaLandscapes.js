@@ -3,13 +3,23 @@ import * as THREE from 'three';
 import {GRID,EXTENT,ridgeHeight,hash} from './novaTerrain.js';
 
 export const orderedLight = `
-float grain4(){
-  const float tiles[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
-  ivec2 p=ivec2(gl_FragCoord.xy)&ivec2(3);
-  return (tiles[p.x+4*p.y]+.5)/16.-.5;
+float rockHash(vec2 p){
+  vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float stone(vec2 p){
+  vec2 f=fract(p),i=floor(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(rockHash(i),rockHash(i+vec2(1,0)),f.x),
+             mix(rockHash(i+vec2(0,1)),rockHash(i+1.),f.x),f.y);
+}
+float terrainNoise(vec2 p){
+  mat2 m=mat2(1.63,1.18,-1.18,1.63);
+  return .52*stone(p)+.26*stone(m*p)+.14*stone(m*m*p)+.08*stone(m*m*m*p);
 }
 vec3 ramp(vec3 c,float steps){
-  return floor(max(c,vec3(0.))*steps+.5+grain4()*.88)/steps;
+  return max(c+vec3((rockHash(gl_FragCoord.xy)-.5)*.001),0.);
 }`;
 
 export function canyon(sector,sun) {
@@ -42,37 +52,33 @@ export function canyon(sector,sun) {
         float dist=length(cameraPosition-p);
         float lit=max(0.,dot(n,normalize(sun+vec3(0.,.57,0.))));
         float rim=pow(1.-clamp(dot(n,eye),0.,1.),3.);
-        float rock=sin(p.x*.044+p.z*.033)+sin(p.y*.069+p.x*.028)+.48*sin(p.x*.17+p.z*.13);
-        float strata=sin(.074*p.y+.013*p.z+sin(.022*p.x)*2.+rock);
-        float ripples=sin(.061*p.x+sin(.093*p.z)+.2*strata);
+        vec2 uv=(p.xz+p.y*vec2(.42,.78))*.012;
+        float weather=terrainNoise(uv);
+        float strata=terrainNoise(vec2(uv.x+uv.y,p.y*.08+weather*4.));
+        float grit=stone(uv*27.);
+        float seam=abs(terrainNoise(uv*.49+weather*.7)-.46);
+        float aa=max(fwidth(seam),.002);
         vec3 col,air;
         if(ice){
-          air=vec3(.105,.205,.415);
-          float cap=smoothstep(-152.,185.,p.y+24.*strata+35.*n.y);
-          vec3 glass=mix(vec3(.032,.045,.18),vec3(.045,.47,.73),.45+.32*strata+.22*ripples);
-          col=mix(glass,vec3(.74,.93,1.),cap*smoothstep(.07,.84,n.y));
-          col*=.36+.91*lit;
-          col+=vec3(.07,.53,.91)*rim*.68;
-          col+=vec3(.62,.99,1.)*pow(max(0.,dot(n,normalize(sun+eye))),42.);
-          float fracture=abs(sin(p.x*.057+p.y*.02+sin(p.z*.02)*1.3+rock*.75));
-          col+=vec3(.12,.72,1.)*exp(-fracture*27.)*(1.-cap)*.43;
+          air=vec3(.068,.148,.24);
+          float cap=smoothstep(-245.,100.,p.y+120.*strata+54.*n.y);
+          col=mix(vec3(.016,.042,.093),vec3(.063,.28,.36),strata);
+          col=mix(col,vec3(.68,.84,.95),cap*smoothstep(.3,.8,n.y+weather*.19));
+          col*=.32+.81*lit;
+          col+=vec3(.07,.47,.74)*rim*.38;
+          col+=vec3(.15,.54,.74)*exp(-seam*85.)*(1.-cap)*.27;
         }else{
-          air=vec3(.275,.056,.069);
-          float flow=sin(p.x*.033+sin(p.z*.019-clock*.45)*1.9+.012*p.z+rock*1.5);
-          float heat=1.-smoothstep(-314.,-252.,p.y+31.*flow+20.*ripples);
-          col=mix(vec3(.026,.018,.042),vec3(.23,.086,.057),lit)+.018*strata;
-          col+=vec3(.98,.126,.012)*heat*(1.+.27*strata+.15*ripples);
-          col+=vec3(.92,.75,.14)*smoothstep(.72,.98,flow)*heat;
-          // Foundry service galleries and hot seams embedded in the cliff face.
-          if(n.y<.73){
-            float u=abs(n.x)>.6?p.z:p.x;
-            float course=mod(p.y,42.);
-            col*=.67+.28*step(3.,course)+.15*step(3.,mod(u,30.));
-            if(course<3.&&mod(u,15.)<11.)col+=vec3(.99,.38,.066);
-            if(mod(u,88.)<2.5)col+=vec3(.63,.064,.01);
-          }
-          col+=vec3(.7,.075,.016)*exp(-abs(flow+.5*strata)*19.)*max(.08,1.-lit)*.72;
+          air=vec3(.082,.063,.081);
+          float pool=1.-smoothstep(-322.,-302.,p.y+weather*31.);
+          float fissure=(1.-smoothstep(.001,.009+aa,seam))*.008/(aa+.006);
+          float heat=max(pool,fissure)*smoothstep(.17,.62,strata+.12*sin(clock*.7+weather*13.));
+          col=mix(vec3(.009,.013,.021),vec3(.134,.105,.102),strata*strata);
+          col*=.54+lit*.8;
+          col+=vec3(.78,.062,.004)*heat+vec3(.32,.15,.013)*heat*heat;
+          col+=vec3(.15,.018,.002)*exp(-seam*29.)*strata;
+          col+=vec3(.052,.064,.09)*rim*lit;
         }
+        col*=.87+.23*weather+.12*grit;
         float haze=smoothstep(60.,4200.,dist);
         col=mix(col,air,haze*.91);
         gl_FragColor=vec4(ramp(col,52.),1.);
@@ -106,7 +112,9 @@ export function cloudBanks(){
         float opacity=smoothstep(150.,450.,dist)*(1.-smoothstep(1250.,2650.,dist));
         float sun=clamp(.45+local.y*.56-local.x*.28,0.,1.);
         vec3 shade=mix(vec3(.36,.29,.45),vec3(1.,.77,.55),sun);
-        gl_FragColor=vec4(ramp(shade,19.),opacity*.89);
+        float edge=1.-smoothstep(.6,.96,length(local.xy));
+        float wisps=terrainNoise(p.xz*.008+vec2(.003,.017)*p.y);
+        gl_FragColor=vec4(shade,opacity*edge*wisps*.47);
         #include <colorspace_fragment>
       }`
   });
@@ -133,20 +141,21 @@ export const polarSky=`
     c+=vec3(.066,.16,.31)*exp(-abs(d.y)*5.);
   }
   if(sector==2){
-    c+=vec3(.25,.039,.014)*exp(-abs(d.y)*5.);
-    vec3 axis=normalize(vec3(.415,.217,-1.));
-    if(dot(d,axis)>.68){
-      vec3 across=normalize(cross(axis,vec3(0.,1.,0.)));
-      vec2 p=vec2(dot(d,across),dot(d,cross(across,axis)))/.125;
-      p=mat2(.976,-.218,.218,.976)*p;
-      float r=length(p),a=atan(p.y,p.x);
-      float swirl=.72+.26*sin(97.*r+sin(6.*a+time*.25)+time*.44);
-      vec3 fire=vec3(1.,.246,.049);
-      c+=fire*exp(-abs(r-1.)*3.6)*swirl;
-      if(r<.96)c=vec3(.001,.0002,.003);
-      c+=vec3(1.,.79,.44)*exp(-abs(r-.97)*50.);
-      float disk=abs(p.y+.24*exp(-abs(p.x)*2.));
-      c+=mix(fire,vec3(1.,.88,.61),exp(-disk*44.))*exp(-disk*12.)*(.7+.3*swirl)*exp(-abs(p.x)*.39);
+    c*=.52;
+    float dust=terrainNoise(d.xy*4.+d.z*2.);
+    c+=mix(vec3(.028,.049,.085),vec3(.23,.059,.016),dust)*exp(-abs(d.y)*4.);
+    float r=length(d-sun)/.089;
+    if(r<5.){
+      vec3 side=normalize(cross(sun,vec3(0.,1.,0.)));
+      vec2 uv=vec2(dot(d,side),dot(d,cross(side,sun)));
+      vec2 ray=uv/max(length(uv),.0001);
+      float streamer=terrainNoise(ray*7.+r*.34);
+      float filament=stone(ray*80.+r*.72);
+      float h=max(0.,r-1.);
+      float corona=exp(-h*(6.5-5.*streamer))*(.1+.42*streamer*streamer+.08*filament);
+      c+=vec3(.72,.87,1.)*corona+vec3(1.,.77,.48)*exp(-h*39.);
+      c+=vec3(.95,.65,.29)*exp(-length(uv-vec2(.073,.051))*250.);
+      c=mix(vec3(.002,.004,.009),c,smoothstep(.986,1.,r));
     }
   }`;
 
@@ -179,6 +188,13 @@ export function buildSites(sector,sites){
       layer(cylinder(1,1,8),0xffbc63,y+.024,1.04,.015,true);
     }
     layer(cylinder(1,1,8),0x413948,.79,1.09,.023);
+    // Offset risers and banks of heat exchangers on each foundry.
+    for(let i=0;i<6;i++){
+      const pipe=cylinder(1,1,6),a=i*Math.PI/3;
+      pipe.scale(.055,1,.055);pipe.translate(.92*Math.cos(a),0,.92*Math.sin(a));
+      layer(pipe,0x9f6b50,.4,1,.72);
+    }
+    for(let i=0;i<5;i++)layer(cylinder(1,1,14),0x516179,.55+i*.035,1.015,.016);
   }
   return group;
 }

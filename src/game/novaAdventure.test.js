@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {GATE_RADIUS, PORTS, land, pilotProfile, specimens, travel, upgrade} from './novaAdventure.js';
+import {GATE_RADIUS, guideRace, PORTS, land, pilotProfile, specimens, travel, upgrade} from './novaAdventure.js';
 import {createGame, getSnapshot, retryMission, stepGame} from './novaSim.js';
 
 function launch(mode, pilot = {}, sector = 0) {
@@ -210,4 +210,26 @@ test('landing repairs the ship and rover discoveries pay once across takeoff, ju
   fly(restored, 245);
   visitSamples(restored);
   assert.equal(getSnapshot(restored).stars, 18);
+});
+
+test('Gate Run rivals need a forward crossing inside the disk and recover on a miss', () => {
+  const s = launch('race');
+  const [behind, skim, miss] = s.race.racers;
+  const gate = s.guide.pos;
+  behind.pos.copy(gate);
+  behind.pos.z -= 1;
+  // Same small time to cross, opposite lateral velocities. The final
+  // positions lie on the opposite side of the rim from the intersections.
+  for (const [ship, direction] of [[skim, 1], [miss, -1]]) {
+    ship.pos.copy(gate);
+    ship.pos.z += 0.1;
+    ship.pos.x += GATE_RADIUS - 0.5 * direction;
+    ship.velocity.set(90 * direction, 0, -90);
+  }
+  guideRace(s, new Set(), 1 / 60);
+  assert.equal(behind.gate, 0);
+  assert.equal(skim.gate, 1);
+  assert.equal(miss.gate, 0);
+  assert.ok(miss.pos.z > gate.z);
+  assert.equal(miss.velocity.length(), 0);
 });

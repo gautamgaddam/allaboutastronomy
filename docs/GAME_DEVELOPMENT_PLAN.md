@@ -8,17 +8,48 @@ Milestone 2 is in progress. Lost Signals introduces an earlier persistent decisi
 
 Milestone 1 is implemented: Kade's route is saved and restored, co-op hits use ship size and armor, and Elysium island terrain has a shared visual and collision height sample. The combined gate passed with 32 tests and a production build. Co-op weapon resource parity and timer catch-up remain open for the next rules pass.
 
+## Hangar
+
+Use three consistent choices. Story mode launches campaign chapters. Free roam groups solo exploration, cooperative patrol and Scrapjaw. Race mode groups the Helion Championship and Gate Run. Keep setup and return navigation specific to the chosen activity. See the [design review](NOVA_DESIGN_REVIEW.md).
+
+## Story flight and presentation
+
+The eight chapters now share skippable illustrated dialogue, a three-stage briefing, directional attack warnings, line-of-sight checks, and a 92 BPM score. Follow the [flight guide](../src/game/NOVA.md) with headphones. A new pilot should be able to explain the goal, the most dangerous target and the nearest escape route after each encounter.
+
+| Chapter | What to try |
+| --- | --- |
+| First Flight | Break a lock behind a sea stack. Restart the first three masts and make a flying pass at the fourth. |
+| The Invasion | Compare Lin flying escort with the extra 65 shield points per transport. |
+| Into the Shadows | Approach receivers below 100 or use a ridge to mask a faster approach. |
+| Lost Signals | Scan the distress beacon. Reload after choosing rescue or pursuit and verify the correct ship and instructions. |
+| Behind Enemy Lines | Compare Kade’s support with jamming the relay. Try the first upload with an intact code. |
+| The Great Siege | Intercept the torpedoes, then transfer power to the carrier between volleys. |
+| Eclipse Rising | Follow the two shield links. Destroy both generators and watch the flagship’s firing pattern. |
+| A New Frontier | Choose the transmitter or quarantine switch. Line up and cross the ring before the deadline. |
+
+The 60 Hz simulation owns the cover coordinates, collision shells and firing windows. Dash applies thrust for 21 ticks and recharges in 120. The 3D and compatibility renderers read the same site placements. The lower-detail renderer simplifies lighting, materials and particles.
+
+### Captures from the local game
+
+Compare the [illustrated introduction](story-review/chapter-8.jpg) with the [mission briefing](story-review/briefing.jpg), then check the flight controls over [Elysium](story-review/elysium.png) and at Helion on [desktop](story-review/helion.jpg) and [phone](story-review/phone.jpg).
+
+## Next playtest
+
+Use the [direction review](NOVA_DIRECTION.md) to recruit first-time pilots. Start with the controls in First Flight and the return journey in The Invasion. Record how often players notice the lock warning, use cover intentionally, and understand the consequence of Lin’s choice. Then test the approach and the timer at Helion with the largest ship. Automated completion with ideal aim checks reachability. Human pilots should set the final difficulty and timing.
+
+Measure frame times on the target Mac Studio and a lower-end phone, aiming for 60 and 30 fps respectively. Check the mix on speakers and headphones while firing Fan with Splitter. Keep attack cues audible over the bass.
+
 ## Solo adventures
 
 The galaxy map links the three fictional sectors in free roam. A jump or assisted landing temporarily controls the ship and suppresses weapons. Each sector has a marked landing pad and a top-down rover area with three one-time crystal rewards. Travel and exploration leave campaign checkpoints intact.
 
-Gate runs use the fixed flight clock, a countdown, three computer pilots and nine gates. Test crossings across the entire simulation step, recover missed gates and award stars once at the finish. Junior Pilot assists steering and protects the ship while leaving mission objectives active. Keep race times, stars, cosmetics and upgrades local to the pilot. Exclude solo modifiers from co-op.
+Gate Run under Race mode uses the fixed flight clock, a countdown, three computer pilots and nine gates. Test crossings across the entire simulation step, recover missed gates and award stars once at the finish. Junior Pilot assists steering and protects the ship while leaving mission objectives active. Keep race times, stars, cosmetics and upgrades local to the pilot. Exclude solo modifiers from co-op.
 
 ## Phase 2A · Helion Championship
 
 See the [Phase 2B racing proposal](HELION_RACING_PLAN.md) for the measured difficulty gaps, tactical power-ups and longer league. Use the [race balance skill](../.agents/skills/nova-race-balance/SKILL.md) to reproduce the comparisons.
 
-Race mode loads the independent `src/game/racing/` module from the hangar. Its own 60 Hz simulator drives the player and seven rivals. Three laps require 42 ordered gate crossings. Main and shortcut lanes share checkpoint progress. Crossing the finish line resolves placing by fractional tick. Podiums unlock the next circuit and free performance parts. First place on Helion earns the cup. Best results determine unlocks, so retries cannot duplicate rewards or erase earlier achievements. Only finished races update records. Local racing settings and equipment use a separate save.
+The Championship event loads the independent `src/game/racing/` module from the hangar. Its own 60 Hz simulator drives the player and seven rivals. Three laps require 42 ordered gate crossings. Main and shortcut lanes share checkpoint progress. Crossing the finish line resolves placing by fractional tick. Podiums unlock the next circuit and free performance parts. First place on Helion earns the cup. Best results determine unlocks, so retries cannot duplicate rewards or erase earlier achievements. Only finished races update records. Local racing settings and equipment use a separate save.
 
 Thrust follows Newton’s second law in fictional distance units per second squared with unit mass. A damped spring targets 1.7 units of clearance above the banked surface. Magnetic ramps use a downward acceleration of 42 units per second squared while airborne. Track-relative heading assistance, lateral damping, speed limits, corner drift, bounded heat and a two-second recovery are arcade rules. Rail contact slows and deflects vehicles. Both graphics paths use the same spline samples and obstacle bounds. Crowd, rock and building details outside the rails are scenery.
 
@@ -29,6 +60,16 @@ Verify identical fixed-step results at 30, 60 and 120 Hz, every AI finish, stock
 In solo flight the boost thrust ramps up over ten simulation steps at 60 Hz. Hull banking follows turns without rotating the firing axis. The chase camera follows part of that bank, the cockpit follows the aim direction and the overhead view stays north up. Reduced motion limits banking and camera effects.
 
 Elysium uses the same height sampler for island meshes and collisions. Vesper and Helion share their terrain triangles with the simulation. Crystal spires and foundry towers use overlapping spheres to approximate their silhouettes. Trees, clouds and distant sky features are decorative. Keep the existing server rules for cooperative patrol.
+
+## Story combat and consequences
+
+Keep the simulator at 60 fixed steps per simulated second. A closing speed of at least 24 units per second within 230 units in the forward cone can trigger combat focus. Only hostile interceptors and bombers qualify. One simulation second of eased focus slows the clock to a minimum 45% of normal speed. The next trigger is allowed after 12 simulation seconds from onset. Physics, mission timers and enemy fire share this clock. Overhead stays north up. The camera and hull roll are presentation effects and cannot change the aim quaternion.
+
+The three selectable patterns have distinct muzzle offsets, spread, per-bolt damage and cooldown. Test clusters and individual targets. A volley charges once and every bolt uses the normal speed and swept collision test. Pickups remain optional. Timers refresh by type and the combat state resets at every encounter. Flight assists and the pattern switch remain separate.
+
+In First Flight, the choice of where to deliver a single battery is settled on the first completed transfer. Changing course clears partial transfer progress. A rescue adds Lin as a vulnerable allied fighter to both convoy chapters. Sending the battery to Storm mast instead gives each transport an additional 65 shield points. Either path must restore all masts, stop the bomber and transmit the order. Losing the bomber encounter or retrying starts the chapter again. The shield or wingmate outcome saves only on success.
+
+Into the Shadows records whether any sensor raised an alarm. Completing all three undetected prevents reinforcements at the first upload in Behind Enemy Lines. The second upload still triggers a pursuit. A failed attempt or a reload during a replay leaves the previous successful result intact. Older saves without these outcomes keep the original escort defenses and patrols. No branch changes credits or first-clear stars.
 
 ## Current campaign pass
 
@@ -101,4 +142,4 @@ Every chapter must require pilot input. Restore the current encounter on retry, 
 
 ### Scrapjaw arcade rules
 
-The hangar links to a self-contained arcade simulation in public/Scrapjaw.html. Keep the catalogue, controls, save and simulation separate from Nova. Flight advances 120 fixed substeps per second with bounded acceleration in metres per second squared. Auto-leveling, assisted trench centering, speed caps, automatic recovery, forgiving aim and harmless hull contacts are deliberate concessions for younger pilots. Cannon segments use the same periodic grid and terrain heights as the ship. Only the beams and suspended loads block fire in open crane bays. Decorative background traffic and distant sky rocks are scenery. Local mines and breakable rocks give scrap, with one star for each three destroyed. Progress lasts for the session. Reduced motion limits cockpit roll, camera kick and speed effects.
+Free roam links to a self-contained arcade simulation in public/Scrapjaw.html. Keep the catalogue, controls, save and simulation separate from Nova. Flight advances 120 fixed substeps per second with bounded acceleration in metres per second squared. Auto-leveling, assisted trench centering, speed caps, automatic recovery, forgiving aim and harmless hull contacts are deliberate concessions for younger pilots. Cannon segments use the same periodic grid and terrain heights as the ship. Only the beams and suspended loads block fire in open crane bays. Decorative background traffic and distant sky rocks are scenery. Local mines and breakable rocks give scrap, with one star for each three destroyed. Progress lasts for the session. Reduced motion limits cockpit roll, camera kick and speed effects.

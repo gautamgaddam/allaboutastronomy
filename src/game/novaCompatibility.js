@@ -1,3 +1,5 @@
+import {tacticalSites} from './novaTactics.js';
+import {CELLS} from './novaCombat.js';
 import {GATE_RADIUS,LIVERIES} from './novaAdventure.js';
 /*
  * Explicit CPU compatibility renderer: world-space 3D geometry, perspective
@@ -11,7 +13,7 @@ import {getShipSpec} from './novaShips.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const PI=Math.PI,TAU=PI*2,UP=V(0,1,0),clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const seed=n=>()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};
-const sunDirs=[V(-6200,950,-7200),V(-6000,1000,-3900),V(-3700,2800,-7400)].map(v=>v.normalize());
+const sunDirs=[V(-6200,950,-7200),V(-6000,1000,-3900),V(3500,1900,-9000)].map(v=>v.normalize());
 const TEAM={ally:'#8cecff',player:'#8cecff',enemy:'#ff604c',neutral:'#ffd080'};
 const cssColor=(c,f)=>'rgb('+c.map(v=>Math.round(clamp(v*f,0,255))).join(',')+')';
 const rgb=(hex)=>{const c=new THREE.Color(hex);return[c.r,c.g,c.b].map(v=>Math.round((v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055)*255));};
@@ -198,21 +200,21 @@ function surfaceMesh(){
   }
  }return g;
 }
-function ridgeMesh(sector){
+function ridgeMesh(sector,story){
  const mesh=form(),step=160;
  const at=(x,z)=>[x,ridgeHeight(sector,x,z),z];
- for(let x=-3520;x<3520;x+=step)for(let z=-5440;z<2560;z+=step){
+ if(sector)for(let x=-3520;x<3520;x+=step)for(let z=-5440;z<2560;z+=step){
    const a=at(x,z),b=at(x+step,z),c=at(x,z+step),d=at(x+step,z+step);
    const color=sector===1?(a[1]>20?'#abebff':a[1]>-215?'#5798bb':'#294881'):
-     (a[1]<-265?'#ff5926':a[1]<-120?'#773431':'#472337');
+     (a[1]<-265?'#4a3034':a[1]<-120?'#302632':'#221e2d');
    face(mesh,[a,c,b],color);face(mesh,[b,c,d],color);
  }
- for(const {x,z,base,height,radius} of ridgeSites(sector)){
+ for(const {x,z,base,height,radius} of [...ridgeSites(sector),...(story?tacticalSites(sector):[])]){
    const ice=sector===1;
    const pt=(i,h,k)=>[x+radius*k*Math.cos(i*TAU/6),base+h*height,z+radius*k*Math.sin(i*TAU/6)];
    for(let j=0;j<6;j++){
-     face(mesh,[pt(j,0,1),pt(j+1,0,1),pt(j+1,.76,.78),pt(j,.76,.78)],ice?'#48d9ff':'#734454');
-     face(mesh,[pt(j,.76,.78),pt(j+1,.76,.78),pt(j+1,1,ice?0:.72),pt(j,1,ice?0:.72)],ice?'#c6ffff':'#ec7842');
+     face(mesh,[pt(j,0,1),pt(j+1,0,1),pt(j+1,.76,.78),pt(j,.76,.78)],ice?'#48d9ff':sector?'#734454':'#535748');
+     face(mesh,[pt(j,.76,.78),pt(j+1,.76,.78),pt(j+1,1,sector===2?.72:0),pt(j,1,sector===2?.72:0)],ice?'#c6ffff':sector?'#ec7842':'#537443');
    }
  }
  return mesh;
@@ -266,7 +268,12 @@ export function createCompatibilityWorld(canvas){
    ctx.fillStyle=star.hue>.85?'#f7d7b7':star.hue<.18?'#98c8ff':'#e5edff';const visibility=1-haze*(.98-.24*clamp(star.dir.dot(planetUp)));ctx.globalAlpha=star.alpha*visibility;ctx.fillRect(x,y,star.size,star.size);
    if(star.size>1.9){ctx.globalAlpha=star.alpha*visibility*.21;ctx.fillRect(x-2,y+.45,5,1);ctx.fillRect(x+.45,y-2,1,5);}
   }ctx.globalAlpha=1;
-  if(sun){const rr=focal*.012*12000/sun.z;glow(sun.x,sun.y,rr*8,'rgba(255,174,106,.44)',.9);ctx.fillStyle='#fff5d9';ctx.beginPath();ctx.arc(sun.x,sun.y,rr,0,TAU);ctx.fill();}
+  if(sun&&sector===2){
+   const r=focal*.089*12000/sun.z;
+   glow(sun.x,sun.y,r*1.75,'rgba(255,228,184,.6)',1);
+   ctx.fillStyle='#060d18';ctx.strokeStyle='#ffefd1';ctx.lineWidth=1.6;
+   ctx.beginPath();ctx.arc(sun.x,sun.y,r,0,TAU);ctx.fill();ctx.stroke();
+  }else if(sun){const rr=focal*.012*12000/sun.z;glow(sun.x,sun.y,rr*8,'rgba(255,174,106,.44)',.9);ctx.fillStyle='#fff5d9';ctx.beginPath();ctx.arc(sun.x,sun.y,rr,0,TAU);ctx.fill();}
  }
  function drawPlanet(p){
   const z=screen(p.pos);if(!z)return;const d=cam.position.distanceTo(p.pos),r=Math.min(Math.max(width,height)*2,p.r*focal/Math.sqrt(Math.max(1,d*d-p.r*p.r)));if(r<.5||z.x+r*2.4<-20||z.x-r*2.4>width+20||z.y+r*2.4<-20||z.y-r*2.4>height+20)return;
@@ -348,12 +355,12 @@ export function createCompatibilityWorld(canvas){
   if(horizontal){ctx.fillStyle='#413d59';ctx.fill();}
   ctx.strokeStyle=color;ctx.lineWidth=clamp(4*focal/Math.max(1,cam.position.distanceTo(center)),2,20);ctx.stroke();ctx.restore();
  }
- function drawShot(shot){const p=screen(shot.pos),b=screen(shot.prev||shot.pos);if(!p||!b)return;const col=TEAM[shot.team]||TEAM.player;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=col+'64';ctx.lineWidth=shot.kind==='plasma'?7:4;ctx.stroke();ctx.strokeStyle=col;ctx.lineWidth=shot.kind==='plasma'?3:1.5;ctx.stroke();}
+ function drawShot(shot){const p=screen(shot.pos),b=screen(shot.prev||shot.pos);if(!p||!b)return;const col=shot.color||TEAM[shot.team]||TEAM.player;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=col+'64';ctx.lineWidth=shot.kind==='plasma'?7:4;ctx.stroke();ctx.strokeStyle=col;ctx.lineWidth=shot.kind==='plasma'?3:1.5;ctx.stroke();}
  function drawEffect(e){const p=screen(e.pos);if(!p)return;const t=clamp(1-e.life/Math.max(.01,e.maxLife)),r=Math.min(width*.6,Math.max(2,(e.size||3)*(1+3*t)*focal/p.z));const color=e.kind==='explosion'?'#ffa25e':e.kind==='shield'||e.kind==='scan'||e.kind==='warp'?'#64e8ff':TEAM[e.team]||TEAM.enemy;ctx.globalAlpha=(1-t)*.82;glow(p.x,p.y,r,color+'99',.95);ctx.globalAlpha=1;}
  function render(state,dt=1/60,view='chase',zoom=1){
   if(disposed||!state?.pos||!state.q)return null;
   const mode=typeof view==='string'?view:view?.mode||'chase',s=clamp(Math.floor(Number(state.sector)||0),0,2);
-  dt=clamp(dt,0,.09);if(s!==sector){sector=s;valley=sector&&state.mode!=='multiplayer'?ridgeMesh(sector):null;asteroids=makeAsteroids(sector);ready=false;}
+  dt=clamp(dt,0,.09);if(s!==sector){sector=s;valley=(sector||state.mode==='story')&&state.mode!=='multiplayer'?ridgeMesh(sector,state.mode==='story'):null;asteroids=makeAsteroids(sector);ready=false;}
   const spec=getShipSpec(state.shipId),size=clamp(spec.size,8,118),dist=Math.max(26,size*2.08),elev=Math.max(8.2,size*.49);
   cam.aspect=(canvas.clientWidth||1)/(canvas.clientHeight||1);
   const camTarget=followShip(state,mode,size,dist,elev,dt,!ready,zoom);ready=true;
@@ -391,7 +398,7 @@ export function createCompatibilityWorld(canvas){
   objects.sort((a,b)=>b.p.z-a.p.z);
   for(const o of objects.slice(-170)){
    if(o.type==='rock')drawMesh(ROCK,o.rock.pos,o.rock.q,o.rock.scale,.85,true);
-   else if(o.type==='landmark'){const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(.12,.18,.1+(Number(state.time)||0)*.008));drawMesh(o.l.g,o.l.pos,q,null,1,true);}
+   else if(o.type==='landmark'){const q=o.l.kind==='gateway'?IDENT:new THREE.Quaternion().setFromEuler(new THREE.Euler(.12,.18,.1+(Number(state.time)||0)*.008));drawMesh(o.l.g,o.l.pos,q,null,1,true);}
    else if(o.e.role==='torpedo'||o.e.role==='generator'){
     const {p,r,e}=o;
     const radius=Math.max(2,Math.min(360,e.radius*focal/p.z));
@@ -401,7 +408,7 @@ export function createCompatibilityWorld(canvas){
    }
    else{const {e,p,r}=o,g=r<70?simplifiedShip(e.shipId):shipMesh(e.shipId);if(r<3){ctx.fillStyle=TEAM[e.team]||TEAM.ally;ctx.fillRect(p.x-1,p.y-1,2,2);}else{drawEngines(g,e.pos,e.q,.55,e.team);drawMesh(g,e.pos,e.q,null,1,true);}}
   }
-  for(const pickup of state.powerups||[]){const p=screen(pickup.pos?.isVector3?pickup.pos:tmp2.fromArray(pickup.pos));if(!p)continue;const r=clamp(5*focal/p.z,3,26);ctx.save();ctx.translate(p.x,p.y);ctx.rotate((Number(state.time)||0)*.8);ctx.strokeStyle='#70ffe0';ctx.lineWidth=2;ctx.shadowColor='#42e6d5';ctx.shadowBlur=15;ctx.strokeRect(-r,-r,r*2,r*2);ctx.rotate(Math.PI/4);ctx.fillStyle='#b8fff0';ctx.fillRect(-r*.42,-r*.42,r*.84,r*.84);ctx.restore();}
+  for(const pickup of state.powerups||[]){const p=screen(pickup.pos?.isVector3?pickup.pos:tmp2.fromArray(pickup.pos));if(!p)continue;const r=clamp(5*focal/p.z,3,26);ctx.save();ctx.translate(p.x,p.y);ctx.rotate((Number(state.time)||0)*.8);ctx.strokeStyle=CELLS[pickup.kind].color;ctx.lineWidth=2;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=6;ctx.strokeRect(-r,-r,r*2,r*2);ctx.rotate(Math.PI/4);ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(-r*.42,-r*.42,r*.84,r*.84);ctx.restore();}
   for(const shot of (state.shots||[]).slice(0,450))drawShot(shot);
   for(const effect of (state.effects||[]).slice(0,90))drawEffect(effect);
   if(mode!=='cockpit'&&cam.position.distanceTo(state.pos)>size*.67){const g=shipMesh(state.shipId,state.pilot?.paint);drawEngines(g,state.pos,hullQ,(state.throttle||0)*(.6+.7*(state.spool??Number(state.boosting))),'player');drawMesh(g,state.pos,hullQ,null,1.09,true);}

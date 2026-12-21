@@ -1,27 +1,22 @@
 /* Hangar controls */
-.nf-menu .nf-mode-list{grid-template-columns:1.18fr 1.1fr .8fr;gap:5px}
-.nf-menu .nf-mode-list button{padding:11px 3px;text-align:center;font-size:14px}
-.nv-pilot-tools,.nv-travel-actions,.nv-surface-footer,.nv-surface-head,.nv-module,.nv-score>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.nv-pilot-tools{margin:9px 0}
-.nv-pilot-tools button,.nv-travel-actions button,.nv-swatches button{display:flex;align-items:center;justify-content:center;gap:6px;background:#211a2c;color:#fff2da;border:1px solid #885e57;font-size:13px;min-height:39px;padding:5px 7px;font-weight:650}
-.nv-pilot-tools button{flex:1 0 auto}
-.nv-pilot-tools button[aria-pressed=true],.nv-swatches button[aria-pressed=true]{border-color:#beed58;background:#324025;color:#cbff78}
-.nv-pilot-tools strong,.nv-garage strong,.nv-surface-head b{color:#ffcb46}
+.nv-travel-actions,.nv-surface-footer,.nv-surface-head,.nv-module,.nv-score>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nv-travel-actions button,.nv-swatches button{display:flex;align-items:center;justify-content:center;gap:6px;background:#10253b;color:#fff2da;border:1px solid #885e57;font-size:13px;min-height:39px;padding:5px 7px;font-weight:650}
+.nv-swatches button[aria-pressed=true]{border-color:#88e8ff;background:#163c52;color:#a1eaff}
+.nv-garage strong,.nv-surface-head b{color:#ffcb46}
 .nv-bot{width:27px;flex:none}
-.nv-junior-info{font-size:13px;color:#ceff7c;margin:13px 0}
 .nv-swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .nv-swatches button{flex-direction:column;font-size:11px;padding:7px 1px}
 .nv-swatches i{height:20px;width:85%;transform:skewX(-12deg)}
-.nv-module{border-top:1px solid #614255;padding-top:10px}
-.nv-module small{display:block;font-size:12px;color:#dbc6be}
+.nv-module{border-top:1px solid #37516a;padding-top:10px}
+.nv-module small{display:block;font-size:12px;color:#b9cce0}
 .nv-garage.nf-modal{position:fixed;align-items:center;overflow:auto}
 .nv-garage .nf-eyebrow{justify-content:space-between}
 .nv-garage .nf-launch:after{display:none}
-.nv-tip{display:flex;gap:9px;align-items:center;align-self:start;background:#151427ed;border-left:3px solid #c5ff59;color:#f4ffd7;font-size:13px;padding:7px;max-width:340px}
+.nv-tip{display:flex;gap:9px;align-items:center;align-self:start;background:#071421ed;border-left:3px solid #88e8ff;color:#f4ffd7;font-size:13px;padding:7px;max-width:340px}
 .nv-roaming .nf-objective,.nv-racing .nf-objective{align-self:start}
 .nv-travel-actions{pointer-events:auto;align-self:start}
-.nv-travel-actions button{font-size:14px;min-height:44px;padding:8px 15px;border:1px solid #c8f666;border-radius:3px;background:#1c2032ed}
-.nv-travel-actions button:last-child{background:#c9ff70;color:#191423}
+.nv-travel-actions button{font-size:14px;min-height:44px;padding:8px 15px;border:1px solid #88e8ff;border-radius:3px;background:#071421e8}
+.nv-travel-actions button:last-child{background:#88e8ff;color:#191423}
 .nv-travel-actions button:hover{border-color:#fff;filter:brightness(1.2)}
 .nv-race-hud b{color:#e0ff7c}
 .nv-race-hud progress{accent-color:#c4ff55;height:10px;width:100%;display:block;margin-top:5px}
@@ -70,11 +65,6 @@
  .nv-tip{font-size:11px;max-width:235px}
  .nv-chart button{font-size:11px;max-width:85px}
  .nv-chart button i{height:36px;width:36px}
- .nv-pilot-tools button,.nf-menu .nf-mode-list button{font-size:12px;padding-inline:3px}
- .nf-menu .nf-difficulty legend{display:none}
- .nf-menu .nf-chapter{margin:7px 0}
- .nv-pilot-tools{margin:6px 0}
- .nf-menu .nf-difficulty{margin:7px 0}
 }
 @media(max-height:500px) and (orientation:landscape){
  .nv-tip{display:none}
@@ -89,8 +79,3 @@
 .nf-radar .nv-pad{color:#c5ff70}
 .nv-count{z-index:3}
 .nv-racing .nf-flight-bottom,.nv-roaming .nf-flight-bottom{z-index:2}
-@media(max-width:360px){
- .nf-menu .nf-mode-list button,.nv-pilot-tools button{font-size:11px}
- .nf-menu .nf-mode-list button{padding-block:6px}
- .nf-menu h1 svg{max-height:58px}
-}

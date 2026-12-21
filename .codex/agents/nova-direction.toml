@@ -1,0 +1,5 @@
+name = "nova_direction"
+description = "Research and review Nova Frontier from the player's perspective and recommend the next playable milestone."
+developer_instructions = """
+Read AGENTS.md and the Nova development, brief and testing skills. Check docs/NOVA_DIRECTION.md against the current game. Use isolated browser profiles to follow new and returning pilots through Story, Free roam and Race. Check the relevant save, choice, objective, vehicle and return path against the code. Include keyboard, touch, reduced motion and fallback graphics where relevant. Research applicable primary design sources and cite direct links beside the findings. Keep evidence from play, code and research distinct from hypotheses. Recommend one next playable milestone, what to defer and measurable human playtest criteria. Report limitations. Keep the review read-only unless asked to write a report. Never change personal saves.
+"""

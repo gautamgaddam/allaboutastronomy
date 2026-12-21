@@ -10,6 +10,7 @@ test('score transitions, audio controls, pause recovery and disposal remain boun
     resume(){this.state='running';return Promise.resolve();}
     node(kind){const c=this,n={kind,gain:param(),frequency:param(),connect(to){this.to=to},disconnect(){this.disconnected=true},start(t=0){this.started=t;this.active=true},stop(t=c.currentTime){this.ends=t;if(t<=c.currentTime){this.active=false;this.onended?.()}}};this.nodes.push(n);return n;}
     createGain(){return this.node('gain')}createOscillator(){return this.node('oscillator')}createBiquadFilter(){return this.node('filter')}createBufferSource(){return this.node('buffer')}
+    createStereoPanner(){const p=this.node('panner');p.pan=param();return p;}
     createBuffer(c,n){return {getChannelData(){return new Float32Array(n)}}}
     advance(dt){this.currentTime+=dt;for(const n of this.nodes)if(n.active&&n.ends<=this.currentTime){n.active=false;n.onended?.()}}
   }
@@ -22,12 +23,21 @@ test('score transitions, audio controls, pause recovery and disposal remain boun
   a.musicVolume(.2);a.volume(.3);assert.equal(gains[1].gain.value,.2);assert.equal(gains[0].gain.value,.3);
   a.mute(true);assert.equal(gains[0].gain.value,0);assert.equal(gains[1].gain.value,0);
   a.mute(false);assert.equal(gains[0].gain.value,.3);assert.equal(gains[1].gain.value,.2);
+  a.channel('Weapons',.25);a.channel('Engines',.15);
+  assert.equal(gains[2].gain.value,.25);assert.equal(gains[3].gain.value,.15);
+  a.update(game,true,true);assert.equal(a.mode(),'scene');assert.equal(gains[1].gain.value,.2);
+  a.update(game,true,false);assert.equal(gains[1].gain.value,0);
+  a.play('near-miss',{side:-1});
+  const pan=c.nodes.find(node=>node.kind==='panner');assert(pan.pan.value<0);
+  assert.equal(pan.to,gains[2]);
   a.play('fire');a.update(game,false);assert.equal(a.mode(),'combat');
   for(let i=0;i<180;i++){c.advance(.1);a.update(game,false)}assert.equal(a.mode(),'exploration');
   game.entities=[{team:'enemy',hull:30,pos:{distanceTo(){return 200}}}];a.update(game,false);assert.equal(a.mode(),'combat');
   a.update(game,true);assert.equal(gains[1].gain.value,0);const pausedCount=c.nodes.length;c.advance(60);a.update(game,true);assert.equal(c.nodes.length,pausedCount,'paused score must not schedule');
   a.update(game,false);assert(c.nodes.length-pausedCount<40,'resume must not replay missed beats');
   for(let i=0;i<500;i++){c.advance(.05);a.play('fire');a.update(game,false);assert(c.nodes.filter(n=>n.active).length<=66,'bounded voices plus two engine sources');}
+  assert.ok(pan.disconnected);
+  game.entities[0].role='boss';a.update(game,false);assert.equal(a.mode(),'boss');
   c.state='suspended';a.unlock();assert.equal(c.state,'running');
   a.dispose();a.dispose();assert.equal(a.status(),'closed');assert(c.nodes.filter(n=>n.active).length===0);assert(gains[0].disconnected&&gains[1].disconnected);
   delete globalThis.window;

@@ -80,7 +80,7 @@ function buildRidges(sector){
    const pass=sector===2?clamp((Math.abs(z+1700)-420)/490):1;
    const slope=edge*edge*(3-2*edge)*pass*pass*(3-2*pass);
    const basin=sector===1?-312+f*76:-330+f*85;
-   const crest=sector===1?ridge*760:Math.floor(ridge*15)*42;
+   const crest=sector===1?ridge*760:ridge*622+58*(fbm(u,v,57,36,3)-.5);
    data[i+j*(CELLS+1)]=basin+slope*crest-0.000027*(x*x+z*z);
  }
  return data;

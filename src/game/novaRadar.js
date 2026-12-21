@@ -1,3 +1,5 @@
+import {coverTime} from './novaTactics.js';
+import {CELLS} from './novaCombat.js';
 import {Vector3} from 'three';
 import {leadSeconds} from './novaSim.js';
 
@@ -20,6 +22,7 @@ export function lockInfo(game) {
   if(!ship)return null;
   return {
     name:ship.name || ship.shipId,
+    obstructed:game.mode==='story'&&coverTime(game,game.pos,ship.pos)<Infinity,
     role:ship.role || 'patrol',
     range:Math.round(ship.pos.distanceTo(game.pos)),
     hull:Math.ceil(100*ship.hull/(ship.maxHull||100)),
@@ -68,13 +71,14 @@ export function createRadar(layer, renderer) {
       if(mission)style+=' mission-mark';
       const name=e.role==='racer'?e.name:e.revealed?'Bomber':mission||details?e.name||e.shipId:'';
       mark(e.id,point,style,point.edge?'':name);
-      if(selected && enemy && !point.edge && near){
+      if(selected && enemy && !point.edge && near && (game.mode!=='story'||coverTime(game,game.pos,e.pos)===Infinity)){
         lead.copy(e.pos).addScaledVector(e.velocity,leadSeconds(game.mode,e.pos.distanceTo(game.pos)));
         const aim=pointAt(lead);
         if(aim && !aim.edge && Math.hypot(aim.left-point.left,aim.top-point.top)>6)mark('lead',aim,'lead');
       }
     }
     for(const l of game.landmarks){
+      if(game.mode==='story'&&game.missionIndex===3&&l.kind==='relay')continue;
       const mission=current===l;
       const selected=l.id===game.targetId;
       if(!mission&&!selected&&!details)continue;
@@ -91,7 +95,11 @@ export function createRadar(layer, renderer) {
     }
     for(const cell of game.powerups){
       const point=pointAt(cell.pos);
-      if(point&&!point.edge)mark(cell.id,point,'powerup',details?'Overcharge':'');
+      if(!point||point.edge)continue;
+      const type=CELLS[cell.kind];
+      const near=game.mode==='story'&&cell.pos.distanceToSquared(game.pos)<145**2;
+      mark(cell.id,point,'powerup',details||near?type.name:'');
+      nodes.get(cell.id).style.color=type.color;
     }
     for(const [id,node] of nodes){
       if(node.frame!==frame){node.remove();nodes.delete(id);}

@@ -802,3 +802,213 @@ test('canyon interceptors and player stay above the same terrain when flying awa
     }
   }
 });
+
+test('story volleys keep a centered aim, pay once and combine distinct timed cells', async () => {
+  const {cyclePattern} = await import('./novaCombat.js');
+  const s=createGame('spectre','story');
+  s.assist=false;
+  function fire(count) {
+    s.shots=[];s.cooldown=0;s.energy=100;s.heat=0;
+    const events=stepGame(s,['fire']);
+    assert.equal(events.filter(e=>e.type==='fire'&&e.ownerId==='player').length,1);
+    const volley=s.shots.filter(b=>b.ownerId==='player');
+    assert.equal(volley.length,count);
+    const direction=new Vector3();
+    for(const shot of volley){
+      assert.ok(Math.abs(shot.velocity.length()-440)<1e-8);
+      direction.add(shot.velocity);
+    }
+    assert.ok(direction.normalize().distanceTo(new Vector3(0,0,-1).applyQuaternion(s.q))<1e-8);
+    assertFinite(s);
+    return volley;
+  }
+  const single=fire(1)[0];
+  cyclePattern(s);
+  const twin=fire(2);
+  assert.ok(twin[0].pos.x<twin[1].pos.x);
+  assert.ok(twin[0].velocity.equals(twin[1].velocity));
+  cyclePattern(s);
+  const fan=fire(3);
+  assert.ok(fan[0].velocity.x<0&&fan[2].velocity.x>0);
+  assert.equal(s.energy,95.2);
+  const normalCooldown=s.cooldown;
+  for(const pickup of s.powerups)pickup.pos.copy(s.pos);
+  const collected=stepGame(s,[]);
+  assert.equal(collected.filter(e=>e.type==='powerup').length,4);
+  assert.equal(s.powerups.length,0);
+  const spread=fire(5);
+  assert.ok(spread[1].damage>fan[1].damage*1.5);
+  assert.ok(s.cooldown<normalCooldown);
+  assert.ok(s.energy>95.2);
+  assert.equal(getSnapshot(s).combat.bolts,5);
+  cyclePattern(s);
+  assert.ok(fire(3)[0].damage>single.damage);
+  s.splitterSeconds=s.weaponBoostSeconds=s.rapidSeconds=STEP;
+  assert.equal(fire(1)[0].damage,single.damage);
+  assert.equal(s.cooldown,s.ship.fireRate);
+  s.entities[0].hull=0;
+  stepGame(s,[]);
+  assert.equal(s.powerups.length,1);
+  s.pos.copy(s.powerups[0].pos);
+  stepGame(s,[]);
+  assert.equal(s.rapidSeconds,20);
+  stepGame(s,[]);
+  assert.equal(s.powerups.length,0);
+  cyclePattern(s);
+  retryMission(s);
+  assert.equal(s.rapidSeconds,0);
+  assert.equal(getSnapshot(s).combat.pattern,'Pulse');
+  assert.equal(s.powerups.length,4);
+});
+
+test('combat focus reacts only to closing hostiles and the camera never changes aim', async () => {
+  const {focusBank,combatRate,updateFocus}=await import('./novaCombat.js');
+  const {hullAttitude}=await import('./novaCamera.js');
+  const s=createGame('titan','story',0,{},'hard');
+  const e=s.entities[0];
+  s.entities=[e];
+  for(const side of [-1,1]){
+    s.focus={side:0,ticks:0,lockout:0};
+    e.pos.set(40*side,0,-90);
+    e.velocity.set(0,0,-70);
+    updateFocus(s);
+    assert.equal(s.focus.ticks,0);
+    e.velocity.z=70;
+    for(let i=0;i<=12;i++)updateFocus(s);
+    assert.equal(s.focus.side,side);
+    assert.equal(focusBank(s),-side);
+    assert.ok(Math.abs(combatRate(s)-.45)<1e-8);
+    const before=s.q.clone();
+    const bank=hullAttitude(s,s.q.clone());
+    assert.ok(Math.sign(bank.z)===-side);
+    assert.ok(hullAttitude(s,s.q.clone(),true).equals(before));
+    assert.ok(s.q.equals(before));
+    for(let i=0;i<90;i++)updateFocus(s);
+    assert.equal(combatRate(s),1);
+    assert.equal(s.focus.ticks,0);
+  }
+  retryMission(s);
+  s.focusEnabled=false;
+  ticks(s,3,['w']);
+  assert.equal(combatRate(s),1);
+  assert.equal(s.focus.lockout,0);
+});
+
+test('combat time is cadence independent and excludes free flight, racing and co-op', async () => {
+  const {runFlightClock,cyclePattern}=await import('./novaCombat.js');
+  const simulate=(fps,mode)=>{
+    const s=createGame('spectre',mode);
+    cyclePattern(s);
+    let lowest=1;
+    for(let i=0;i<fps*4;i++){
+      runFlightClock(s,1/fps,STEP,step=>{
+        stepGame(s,['w'],step);
+        lowest=Math.min(lowest,getSnapshot(s).combat?.rate??1);
+      });
+    }
+    return {ticks:s.tick,position:s.pos.toArray(),pattern:s.pattern,lowest};
+  };
+  const slow=simulate(30,'story');
+  assert.ok(slow.ticks<225&&slow.lowest<.5);
+  assert.deepEqual(slow,simulate(60,'story'));
+  assert.deepEqual(slow,simulate(120,'story'));
+  for(const mode of ['free','race','multiplayer']){
+    const other=simulate(60,mode);
+    assert.equal(other.lowest,1);
+    assert.equal(other.ticks,240);
+    assert.equal(other.pattern,0);
+  }
+});
+
+test('Lin’s battery transfer commits only on success and changes both convoy flights', async () => {
+  const {divertToLin}=await import('./novaCampaign.js');
+  assert.deepEqual(normalizeProgress({choices:{'first-flight':'unknown'}}).choices,{});
+  for(const route of ['wing','shield']){
+    const s=createGame('spectre','story',0,{},'medium',{junior:true});
+    assert.equal(divertToLin(s),false);
+    for(const e of enemies(s))e.hull=0;
+    function hold(){
+      stepGame(s,[]);
+      s.pos.copy(s.guide.pos);
+      s.velocity.set(0,0,0);
+      ticks(s,5.2,[' ']);
+    }
+    hold();hold();
+    assert.equal(getSnapshot(s).linChoice,'shield');
+    assert.ok(divertToLin(s));
+    assert.equal(getSnapshot(s).linChoice,'wing');
+    if(route==='shield')assert.ok(divertToLin(s));
+    hold();
+    assert.equal(s.linOutcome,route);
+    assert.equal(divertToLin(s),false);
+    assert.equal(s.storyChoices['first-flight'],undefined);
+    if(route==='wing')hold();
+    hold();
+    for(const e of enemies(s))e.hull=0;
+    hold();
+    assert.equal(s.missionStatus,'success');
+    const {choices}=normalizeProgress(JSON.parse(JSON.stringify({choices:s.storyChoices})));
+    assert.equal(choices['first-flight'],route);
+    for(const index of [1,7]){
+      const run=createGame('titan','story',index,choices,'hard');
+      assert.equal(run.entities.find(e=>e.role==='escort').maxShield,route==='shield'?220:155);
+      assert.equal(run.entities.some(e=>e.id==='lin-wing'),route==='wing');
+      ticks(run,2,['w']);
+      assertFinite(run);
+    }
+    retryMission(s);
+    assert.equal(s.linOutcome,null);
+    assert.equal(s.storyChoices['first-flight'],route);
+    assert.equal(s.pilot.stars,3);
+  }
+});
+
+test('quiet passage across all three receivers bypasses only the first relay patrol', () => {
+  for(const quiet of [false,true]){
+    const s=createGame('spectre','story',2,{},'medium',{junior:true});
+    for(const e of enemies(s))e.hull=0;
+    for(let i=0;i<3;i++){
+      stepGame(s,[]);
+      s.pos.copy(s.guide.pos);
+      if(!quiet&&i===1){
+        s.velocity.set(0,0,-119);
+        stepGame(s,[]);
+        for(const e of enemies(s))e.hull=0;
+      }
+      ticks(s,6,[' '],state=>state.leg===i+1);
+    }
+    stepGame(s,[]);
+    s.pos.copy(s.guide.pos);
+    stepGame(s,[]);
+    assert.equal(s.missionStatus,'success');
+    const {choices}=normalizeProgress({choices:s.storyChoices});
+    assert.equal(choices.shadows,quiet?'ghost':'traced');
+    const relay=createGame('spectre','story',4,choices,'medium',{junior:true});
+    for(const e of enemies(relay))e.hull=0;
+    relay.scanned.add('relay');
+    for(let i=1;i<=2;i++){
+      stepGame(relay,[]);
+      relay.pos.copy(relay.guide.pos);
+      ticks(relay,7,[' '],state=>state.leg===i+1);
+      assert.equal(enemies(relay).length,i===1&&quiet?0:2);
+      for(const e of enemies(relay))e.hull=0;
+    }
+    retryMission(s);
+    assert.equal(s.alarmsRaised,0);
+  }
+});
+
+for(const [difficulty,route,policy] of [['easy','rescue','open'],['hard','pursuit','seal']]){
+  test('all eight chapters on '+difficulty+' with '+route+' and '+policy,()=>{
+    const s=createGame('spectre','story',0,{},difficulty);
+    for(const mission of MISSIONS){
+      flyChapter(s,policy);
+      if(s.missionStatus==='decision')flySignals(s,route);
+      assert.equal(s.missionStatus,'success',mission.title+' · '+s.objective+' · '+s.message);
+      assertFinite(s);
+      assert.ok(advanceMission(s));
+    }
+    assert.equal(s.missionStatus,'complete');
+    assert.equal(s.storyChoices.gateway,policy);
+  });
+}

@@ -275,7 +275,7 @@ function spectre(b) {
     b.fin(m.hull,side,side*2.42,2.15,1.38,2.1,.36);
     b.fin(m.accent,side,side*2.44,2.27,1.20,.31,.36);
     b.box(m.dark,[.075,.075,1.34],[side*.72,1.12,-.25],[0,side*.12,side*.22]);
-    b.box(m.signal,[.18,.09,.06],[side*.9,.54,-3.1]);
+    b.box(m.signal,[.14,.06,.09],[side*.51,.27,-3.1]);
   }
   b.socket('camera_cockpit',[0,1.15,-1.2]);
   b.socket('camera_chase',[0,5.2,15]);

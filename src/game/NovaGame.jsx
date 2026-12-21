@@ -1,23 +1,23 @@
-import {Bot,Garage,GalaxyMap,Transit,Surface,RaceResult,JuniorGuide} from './NovaActivities.jsx';
-import {pilotProfile,PILOT_KEY,LIVERIES,PORTS,land,travel} from './novaAdventure.js';
+import {GalaxyMap,Transit,Surface,RaceResult,JuniorGuide} from './NovaActivities.jsx';
+import {pilotProfile,PILOT_KEY,PORTS,land,travel} from './novaAdventure.js';
 import { drawCockpit } from './novaCockpit.js';
-import NovaLogo from './NovaLogo.jsx';
-import { paintPort } from './novaPort.js';
 import { sitePath } from '../sitePath.js';
 import React, {useEffect, useRef, useState} from 'react';
-import {SHIP_CATALOG, createShip, getShipSpec} from './novaShips.js';
-import {createWorld, createShipPreview} from './novaWorld.js';
+import {createWorld} from './novaWorld.js';
 import {createCompatibilityWorld} from './novaCompatibility.js';
-import {createGame, stepGame, getSnapshot, MISSIONS, SECTORS, STORY_CAST, setMissionApproach, chooseGateway, chooseSignalRoute, resumeSignalRoute, advanceMission, retryMission, cycleTarget, scanTarget, dock, aimMouse} from './novaSim.js';
-import {joinRoom,leaveRoom,connectRoom,applyRoomState} from './novaNetwork.js';
+import {CELLS,cyclePattern,runFlightClock} from './novaCombat.js';
+import {divertToLin} from './novaCampaign.js';
+import {FIXED_STEP, createGame, stepGame, getSnapshot, MISSIONS, SECTORS, STORY_CAST, setMissionApproach, chooseGateway, chooseSignalRoute, resumeSignalRoute, advanceMission, retryMission, cycleTarget, scanTarget, dock, aimMouse} from './novaSim.js';
+import {leaveRoom,connectRoom,applyRoomState} from './novaNetwork.js';
 import {createFlightAudio, primeFlightAudio} from './novaAudio.js';
 import {SAVE_KEY, DEFAULT_PROGRESS, normalizeProgress, mergeProgress} from './novaProgress.js';
 import {boundZoom} from './novaCamera.js';
 import {createRadar,lockInfo} from './novaRadar.js';
 import './nova.css';
 import './novaActivities.css';
-
-const Championship=React.lazy(()=>import('./racing/Championship.jsx'));
+import {Menu} from './NovaHangar.jsx';
+import {StoryScene,Portrait,Threat,firstOverlay} from './NovaStory.jsx';
+import {queueDash} from './novaTactics.js';
 
 function readSave() {
   try {
@@ -34,98 +34,9 @@ const LANDMARK_GUIDE = [
   [{name:'Helion Gateway',role:'Fly through its center to complete the final route.',pos:[0,20,-900]}]
 ];
 
-function HangarView({shipId,paint}) {
-  const port=useRef(null), canvas=useRef(null), preview=useRef(null);
-  const [failed,setFailed]=useState(false);
-  useEffect(()=>{
-    const observer=new ResizeObserver(()=>{if(port.current)paintPort(port.current)});
-    observer.observe(port.current);
-    let raf=0,previous=0;
-    try {
-      if(!canvas.current.getContext('webgl2',{alpha:true,antialias:false,powerPreference:'high-performance'}))throw new Error('Use static preview');
-      const p=createShipPreview(canvas.current,shipId); preview.current=p;
-      const frame=t=>{const dt=previous?Math.min(.05,(t-previous)/1000):1/60;previous=t;p.render(dt);raf=requestAnimationFrame(frame)};
-      raf=requestAnimationFrame(frame);
-    } catch { setFailed(true); }
-    return ()=>{observer.disconnect();cancelAnimationFrame(raf);preview.current?.dispose();preview.current=null};
-  },[]);
-  useEffect(()=>{preview.current?.setShip(shipId,LIVERIES[paint])},[shipId,paint]);
-  return <div className={'nf-preview'+(failed?' nf-preview-fallback':'')}><canvas className="nf-port" ref={port} aria-hidden="true"/><canvas ref={canvas} aria-label="Interactive 3D spacecraft hangar preview"/>{failed&&<img className="nf-ship-still" style={paint?{filter:'sepia(1) saturate(3) hue-rotate('+[0,318,145,55,244][paint]+'deg)'}:undefined} src={sitePath('/nova-ships/'+shipId+'.webp')} alt="Selected spacecraft"/>}<div className="nf-preview-hint">{failed?'Spacecraft preview':'Drag to rotate'}</div></div>;
-}
 function Meter({label,value,max=100,tone=''}) {
   const pct=clamp((Number(value)||0)/max*100,0,100);
   return <div className={'nf-meter '+tone}><div><span>{label}</span><b>{display(pct)}%</b></div><i><em style={{width:pct+'%'}}/></i></div>;
-}
-function Menu({save,onLaunch,onExit,pilot,savePilot}) {
-  const [garage,setGarage]=useState(false),[course,setCourse]=useState(0);
-  useEffect(()=>{
-    if(!garage)return;
-    const key=e=>{if(e.key==='Escape')setGarage(false)};
-    window.addEventListener('keydown',key);
-    return ()=>window.removeEventListener('keydown',key);
-  },[garage]);
-  const [shipId,setShip]=useState(SHIP_CATALOG.some(s=>s.id===save.ship&&s.playable)?save.ship:'spectre');
-  const [mode,setMode]=useState('story'),[chapter,setChapter]=useState(save.unlocked),[difficulty,setDifficulty]=useState('medium');
-  const [filter,setFilter]=useState('all');
-  const [coop,setCoop]=useState(false),[server,setServer]=useState('http://localhost:8787'),[room,setRoom]=useState('frontier'),[pilotName,setPilotName]=useState('Pilot'),[joining,setJoining]=useState(false),[joinError,setJoinError]=useState('');
-  const ship=getShipSpec(shipId);
-  function shipsInFilter(group) {
-    if (group === 'all') return SHIP_CATALOG;
-    const faction = group === 'allied' ? 'Aurora Vanguard' : 'Obsidian Dominion';
-    return SHIP_CATALOG.filter(candidate => candidate.faction === faction);
-  }
-  const ships = shipsInFilter(filter);
-  function chooseFilter(group) {
-    setFilter(group);
-    const visible = shipsInFilter(group);
-    if (!visible.some(candidate => candidate.id === shipId)) setShip(visible[0].id);
-  }
-  const [championship,setChampionship]=useState(false);
-  if(championship)return <React.Suspense fallback={<main className="nf-menu">Loading Helion Championship…</main>}>
-    <Championship exit={()=>setChampionship(false)}/>
-  </React.Suspense>;
-  const canLaunch=!!ship.playable;
-  return <main className="nf-menu">
-    <HangarView shipId={shipId} paint={pilot.paint}/>
-    <div className="nf-menu-shade"/>
-    <header className="nf-menu-head"><a href={sitePath("/")} className="nf-brand" aria-label="All About Astronomy home"><svg className="nf-mark" aria-hidden="true" viewBox="0 0 40 32"><path fill="currentColor" d="M0 3h13l7 9 7-9h13l-4 5h-7l-9 12-9-12H4zm5 8h5l10 13 10-13h5L20 31z"/><path fill="#fff6d7" d="m20 0 3 4-3 4-3-4z"/></svg><span>ALL ABOUT ASTRONOMY<small>INTERACTIVE DIVISION</small></span></a><div className="nf-hangar-links"><a className="nf-arcade" href={sitePath("/Scrapjaw.html?hangar=1")}><span aria-hidden="true">▶</span> Scrapjaw <small>ARCADE</small></a><button className="nf-outline" onClick={onExit}>Exit game</button></div></header>
-    <section className="nf-menu-intro">
-      <NovaLogo/>
-      <p className="nf-subtitle">THE HELION WAR</p>
-      <p className="nf-description">{mode==='story'?'Protect the convoy. Defend the Helion Gate.':mode==='race'?'Beat three rivals through nine glowing gates.':'Jump between worlds and collect crystals.'}</p>
-      <div className="nf-mode-list" aria-label="Game mode">
-        <button className={mode==='story'?'selected':''} onClick={()=>setMode('story')}><b>Story mode</b></button>
-        <button className={mode==='free'?'selected':''} onClick={()=>setMode('free')}><b>Free roam</b></button>
-        <button className={mode==='race'?'selected':''} onClick={()=>setMode('race')}><b>Gate run</b></button>
-        <button className="nf-championship" onClick={()=>setChampionship(true)}><b>Race mode</b></button>
-      </div>
-      {mode==='story'&&<label className="nf-chapter">Chapter<select value={chapter} onChange={e=>setChapter(+e.target.value)}>{MISSIONS.map((m,i)=><option key={i} value={i} disabled={i>save.unlocked}>{i+1}. {m.title||m.name}{i>save.unlocked?' · Locked':''}</option>)}</select></label>}
-      {mode==='race'&&<label className="nf-chapter">Course<select value={course} onChange={e=>setCourse(+e.target.value)}>{PORTS.map((port,i)=><option value={i} key={port.name}>{port.course}{pilot.best[i]?' · '+pilot.best[i].toFixed(2)+' s':''}</option>)}</select></label>}
-      <div className="nv-pilot-tools">
-        <button aria-pressed={pilot.junior} onClick={()=>savePilot({...pilot,junior:!pilot.junior})}><Bot/>Junior Pilot {pilot.junior?'on':'off'}</button>
-        <button onClick={()=>setGarage(true)}>Garage <strong>★ {pilot.stars}</strong></button>
-      </div>
-      {pilot.junior?<p className="nv-junior-info">Auto fire · Safe bumps · Race steering help</p>:<fieldset className="nf-difficulty"><legend>Solo flight difficulty</legend>{[['easy','Easy'],['medium','Medium'],['hard','Hard']].map(([id,label])=><button type="button" key={id} aria-pressed={difficulty===id} className={difficulty===id?'selected':''} onClick={()=>setDifficulty(id)}>{label}</button>)}</fieldset>}
-      <button className="nf-launch" disabled={!canLaunch} onClick={()=>onLaunch(shipId,mode,mode==='race'?course:chapter,null,difficulty)}>{canLaunch?(mode==='story'?'Launch mission':mode==='race'?'Start race':'Enter free roam'):'Select a playable ship'}</button>
-      <button className="nf-coop-link" disabled={!canLaunch} onClick={()=>{setJoinError('');setCoop(true)}}>Join cooperative patrol</button>
-    </section>
-    <section className="nf-ship-selector">
-      <div className="nf-selector-head"><div><div className="nf-eyebrow">CHOOSE YOUR SHIP</div><h2>{ship.name} <small>{ship.role||ship.class}</small></h2></div>
-        <div className="nf-filter">{[['all','All ships'],['allied','Allied'],['enemy','Hostile']].map(([id,label])=><button key={id} className={filter===id?'active':''} aria-pressed={filter===id} onClick={()=>chooseFilter(id)}>{label}</button>)}</div></div>
-      <p className="nf-ship-desc">{ship.description}</p>
-      <div className="nf-ship-tabs">{ships.map(s=><button key={s.id} aria-pressed={shipId===s.id} className={shipId===s.id?'active':''} onClick={()=>setShip(s.id)}><img src={sitePath('/nova-ships/'+s.id+'.webp')} alt=""/><span>{s.name}</span></button>)}</div>
-    </section>
-    {garage&&<Garage pilot={pilot} save={savePilot} close={()=>setGarage(false)}/>}
-    {coop&&<div className="nf-modal"><section><div className="nf-eyebrow">COOPERATIVE PATROL</div><h2>Join a room</h2>
-      <p>Enter the address of a running Nova multiplayer server. All pilots use the same room name.</p>
-      <form className="nf-join-form" onSubmit={async e=>{e.preventDefault();setJoining(true);setJoinError('');try{const session=await joinRoom(server,room,pilotName,shipId);onLaunch(shipId,'multiplayer',0,session)}catch(err){setJoinError(err.message||'Could not connect to server.')}finally{setJoining(false)}}}>
-        <label>Server address<input required type="url" value={server} onChange={e=>setServer(e.target.value)}/></label>
-        <label>Room name<input required pattern="[a-z0-9-]{1,32}" maxLength={32} value={room} onChange={e=>setRoom(e.target.value.toLowerCase())}/></label>
-        <label>Pilot name<input required maxLength={24} value={pilotName} onChange={e=>setPilotName(e.target.value)}/></label>
-        {joinError&&<p role="alert">{joinError}</p>}<button className="nf-launch" disabled={joining}>{joining?'Connecting…':'Join patrol'}</button>
-        <button type="button" className="nf-outline" onClick={()=>setCoop(false)}>Cancel</button>
-      </form></section></div>}
-  </main>;
 }
 const signalNames = {rescue: 'Rescue the shuttle', pursuit: 'Pursue the courier'};
 
@@ -160,7 +71,7 @@ function SignalOutcome({mission, route}) {
   return text ? <p className="nf-consequence">{text}</p> : null;
 }
 
-function MissionBriefing({mission, choices, checkpoint, resume, approach, begin, onMenu, onSave}) {
+function MissionBriefing({replay,mission, choices, checkpoint, resume, approach, begin, onMenu, onSave}) {
   const savedRoute = mission.id==='lost-signals' && checkpoint;
   const insertion = choices['enemy-lines'] || 'jam';
   function launch() {
@@ -177,13 +88,18 @@ function MissionBriefing({mission, choices, checkpoint, resume, approach, begin,
     <p className="nf-dialogue">{mission.briefing}</p>
     <div className="nf-cast" aria-label="People in this chapter">
       {mission.voices.map(id=>{
-        const {name,color,role} = STORY_CAST[id];
+        const {name,role} = STORY_CAST[id];
         return <div className="nf-cast-member" key={id}>
-          <span style={{borderColor:color,color}}>{name.split(' ').map(w=>w[0]).slice(-2).join('')}</span>
+          <Portrait id={id}/>
           <div><b>{name}</b><small>{role}</small></div>
         </div>;
       })}
     </div>
+    {mission.id==='first-flight'&&<p className="nf-consequence">Double-tap A or D, or tap a dash arrow, to dodge into cover. Cycle weapons with B or tap Pulse.</p>}
+    {['invasion','new-frontier'].includes(mission.id)&&choices['first-flight']&&<p className="nf-consequence">
+      {choices['first-flight']==='wing'?'Lin Orra is flying cover beside Tal.':'Lin’s reserve battery adds 65 shield points to each transport.'}
+    </p>}
+    {mission.id==='enemy-lines'&&choices.shadows==='ghost'&&<p className="nf-consequence">Your quiet flight through Vesper kept the access code intact. The first upload will pass without reinforcements.</p>}
     {mission.id==='enemy-lines'&&<div className="nf-approach">
       <b>Choose your approach</b>
       <button aria-pressed={insertion==='jam'} onClick={()=>approach('jam')}>
@@ -201,7 +117,9 @@ function MissionBriefing({mission, choices, checkpoint, resume, approach, begin,
     <button className={savedRoute?'nf-outline':'nf-launch'} onClick={launch}>
       {savedRoute?'Restart from beacon scan':'Begin mission'}
     </button>
-    <button className="nf-outline" onClick={onMenu}>Hangar</button>
+    <div className="ns-options"><button className="nf-outline" onClick={replay}>Replay scene</button>
+    <button className="nf-outline" onClick={onMenu}>Hangar</button></div>
+
   </>;
 }
 
@@ -215,6 +133,12 @@ function MissionResult({game, mission, next, onMenu}) {
     {game.chapterStars>0&&!failed&&!complete&&<p className="nf-consequence">+3 ★ · Spend your stars in the garage.</p>}
     {!failed&&<>
       <p className="nf-dialogue">{mission.outcome}</p>
+      {mission.id==='shadows'&&<p className="nf-consequence">{game.alarmsRaised
+        ? 'The receivers logged your engine signature. Expect reinforcements when you upload the siege coordinates.'
+        : 'No alarms. Sera kept a working access code to bypass the first patrol in Behind Enemy Lines.'}</p>}
+      {mission.id==='first-flight'&&<p className="nf-consequence">{game.linOutcome==='wing'
+        ? 'Lin got her fighter off the ridge. She’ll fly cover for Tal and Haven.'
+        : 'Lin stayed at the shelter. Her battery gives Tal and Haven 65 more shield points each.'}</p>}
       {game.gatePolicy&&<p>{game.gatePolicy==='open'?'The navigation charts spread across the colonies. Pilots answer distress calls on both sides.':'The pursuit fleet vanishes from Tal’s radar. The colonies begin searching for a second crossing.'}</p>}
       {mission.id!=='great-siege'&&<SignalOutcome mission={mission} route={game.storyChoices['lost-signals']}/>}
     </>}
@@ -228,7 +152,7 @@ function TargetPanel({lock}) {
   return <aside className="nf-lock-panel" aria-label="Locked hostile">
     <span>{lock.role} · {lock.range} u</span>
     <strong>{lock.name}</strong>
-    <div>Shield {lock.shield}% · Hull {lock.hull}%</div>
+    {lock.obstructed?<div>Shot blocked · Flank target</div>:<div>Shield {lock.shield}% · Hull {lock.hull}%</div>}
   </aside>;
 }
 
@@ -247,7 +171,11 @@ function Flight({game,session,save,onSave,onMenu,savePilot}) {
   }
   const canvas=useRef(null), world=useRef(null), keys=useRef(new Set()), paused=useRef(game.mode==='story'), camera=useRef('chase'), lastStatus=useRef('');
   const network=useRef(null),audio=useRef(null),muted=useRef(false),held=useRef(new Map()),cruise=useRef(false);
-  const [hud,setHud]=useState(()=>getSnapshot(game)),[overlay,setOverlay]=useState(game.mode==='story'?'briefing':''),[view,setView]=useState('chase'),[error,setError]=useState(''),[touch,setTouch]=useState(()=>window.matchMedia?.('(pointer: coarse)').matches||false),[notice,setNotice]=useState(''),[compat,setCompat]=useState(false);
+  const [hud,setHud]=useState(()=>getSnapshot(game)),[overlay,setOverlay]=useState(()=>game.mode==='story'?firstOverlay(game.missionIndex,save.checkpoint):''),[view,setView]=useState('chase'),[error,setError]=useState(''),[touch,setTouch]=useState(()=>window.matchMedia?.('(pointer: coarse)').matches||false),[notice,setNotice]=useState(''),[compat,setCompat]=useState(false);
+  const currentOverlay=useRef(overlay),scenePaused=useRef(false);
+  currentOverlay.current=overlay;
+  const taps=useRef({});
+  const [weapons,setWeapons]=useState(.85),[engines,setEngines]=useState(.7);
   const dashboard=useRef(null), instruments=useRef(null);
   const radarLayer=useRef(null), showDetails=useRef(false), fingers=useRef(new Map());
   const zoom=useRef(1),[zoomUI,setZoom]=useState(1);
@@ -259,7 +187,7 @@ function Flight({game,session,save,onSave,onMenu,savePilot}) {
   const [mutedUI,setMutedUI]=useState(false),[volume,setVolume]=useState(.7);
   const stick=useRef(null),stickKnob=useRef(null),stickAim=useRef({x:0,y:0});
   const [details,setDetails]=useState(false),[cruising,setCruising]=useState(false),[musicLevel,setMusicLevel]=useState(.45),[audioState,setAudioState]=useState('suspended');
-  function clearInput(){keys.current.clear();held.current.clear();cruise.current=false;setCruising(false);fingers.current.clear();releaseStick();network.current?.input(new Set())}
+  function clearInput(){taps.current={};if(game.dash)game.dash.request=0;keys.current.clear();held.current.clear();cruise.current=false;setCruising(false);fingers.current.clear();releaseStick();network.current?.input(new Set())}
   function inputKeys(){const input=new Set(keys.current);for(const k of held.current.values())input.add(k);if(cruise.current||input.has('shift'))input.add('w');if(input.has(' ')){input.delete('w');input.delete('shift')}return input;}
   function stickStep(dt){const x=stickAim.current.x*360*dt,y=stickAim.current.y*360*dt;if(x||y){if(session)network.current?.aim(x,y);else aimMouse(game,x,y)}}
 
@@ -276,6 +204,8 @@ function Flight({game,session,save,onSave,onMenu,savePilot}) {
     if(a==='map'){if(!session&&game.mode==='free'&&!game.transit&&!game.surface)setPause(true,'map');return;}
     if(a==='land'){if(!session&&game.mode==='free'&&!game.transit)beginTrip();return;}
     if(game.transit||game.surface||(game.race&&a!=='camera'))return;
+    if(a==='pattern')cyclePattern(game);
+    if(a==='lin')divertToLin(game);
     if(a==='target'){cycleTarget(game);showNotice('Target changed')}
     if(a==='scan'){if(!game.signals)scanTarget(game);showNotice(game.signals?game.objective:game.message)}
     if(a==='dock'){dock(game);showNotice(game.message)}
@@ -313,13 +243,13 @@ function Flight({game,session,save,onSave,onMenu,savePilot}) {
         setHud(getSnapshot(game));
         return;
       }
-      lastStatus.current='';paused.current=true;clearInput();setOverlay('briefing');setHud(getSnapshot(game));return;
+      lastStatus.current='';paused.current=true;clearInput();setOverlay(firstOverlay(game.missionIndex,save.checkpoint));setHud(getSnapshot(game));return;
     }
     if(game.missionStatus==='failed'){retryMission(game);lastStatus.current='';setPause(false);setHud(getSnapshot(game));return;}
     onMenu();
   }
   useEffect(()=>{
-    let raf=0,last=0,acc=0,ui=0,renderer,lastRender=0;
+    let raf=0,last=0,ui=0,renderer,lastRender=0;
     const sound=createFlightAudio();audio.current=sound;sound.unlock();
     const unlock=()=>sound.unlock();window.addEventListener('pointerdown',unlock);window.addEventListener('keydown',unlock);
     if(session)network.current=connectRoom(session,p=>applyRoomState(game,p),msg=>{paused.current=true;setError('Cooperative connection lost. '+msg)});
@@ -340,10 +270,11 @@ function Flight({game,session,save,onSave,onMenu,savePilot}) {
     const frame=t=>{
       const dt=last?Math.min(.12,(t-last)/1000):1/60;last=t;
       if(!paused.current){
-        acc+=dt;let n=0;
-        if(session){stickStep(dt);network.current?.input(inputKeys());acc=0;}
-        else while(acc>=1/60&&n<8){stickStep(1/60);const events=stepGame(game,inputKeys(),1/60);for(const event of events)sound.play(event.type);acc-=1/60;n++}
-        if(n===8||game.missionStatus!=='active')acc=0;
+        if(session){stickStep(dt);network.current?.input(inputKeys());}
+        else runFlightClock(game,dt,FIXED_STEP,step=>{
+          stickStep(step);
+          for(const event of stepGame(game,inputKeys(),step))sound.play(event.type,event);
+        });
         if(!session&&game.pilot.stars!==savedStars.current){
           savedStars.current=game.pilot.stars;savePilot(game.pilot);
         }
@@ -363,7 +294,11 @@ function Flight({game,session,save,onSave,onMenu,savePilot}) {
           }
         }
       }
-      sound.update(game,paused.current);
+      const inScene=currentOverlay.current==='scene';
+      sound.update(game,paused.current,inScene&&!scenePaused.current&&!document.hidden);
+      // The introduction covers the entire viewport. Keep the score running,
+      // but skip GPU work and HUD updates until the briefing becomes visible.
+      if(inScene){lastRender=0;raf=requestAnimationFrame(frame);return;}
       if(!renderer.compatibility||!lastRender||t-lastRender>=32){
         const elapsed=lastRender?(t-lastRender)/1000:dt;
         if(!game.surface)renderer.render(game,elapsed,camera.current,zoom.current);
@@ -397,9 +332,17 @@ function Flight({game,session,save,onSave,onMenu,savePilot}) {
       if(['=','+','-','0'].includes(k)&&!e.ctrlKey&&!e.metaKey){
         e.preventDefault();changeZoom(k==='0'?1:zoom.current+(k==='-'?-.1:.1));
       }
+      if(!e.repeat&&(k==='a'||k==='d')&&game.mode==='story'){
+        const lastTap=taps.current[k];
+        if(lastTap!=null&&e.timeStamp-lastTap<=280){
+          queueDash(game,k==='a'?-1:1);
+          delete taps.current[k];
+        }else taps.current[k]=e.timeStamp;
+      }
       if(keyMap.has(k)){e.preventDefault();if(k===' '){cruise.current=false;setCruising(false)}keys.current.add(k)}
       const cameraKey={'1':'overhead','2':'chase','3':'cockpit',o:camera.current==='overhead'?'chase':'overhead'}[k];
       if(cameraKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();actions.current('camera',cameraKey);return}
+      if(!e.repeat&&game.mode==='story'&&!e.metaKey&&!e.ctrlKey&&k==='b')actions.current('pattern');
       if(!e.repeat){const map={t:'target',x:'scan',c:'dock',z:'camera',g:'map',l:'land'};if(map[k])actions.current(map[k])}
     };
     const up=e=>{if(e.key===' '&&!paused.current&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))e.preventDefault();keys.current.delete(e.key.toLowerCase())};
@@ -447,7 +390,7 @@ function Flight({game,session,save,onSave,onMenu,savePilot}) {
   const racing=!!hud.race;
   const exploring=game.mode==='free'&&!session;
   const soundLabel=audioState==='running'?(mutedUI?'Sound off':'Sound on'):'Enable sound';
-  return <main className={'nf-flight nf-clean'+(racing?' nv-racing':'')+(exploring?' nv-roaming':'')+(view==='cockpit'?' nf-cockpit':'')+(hud.boosting?' nf-boosting':'')+(touch?' nf-has-touch':'')+(details?' nf-detailed':'')}>
+  return <main className={'nf-flight nf-clean'+(hud.combat?' ns-story':'')+(racing?' nv-racing':'')+(exploring?' nv-roaming':'')+(view==='cockpit'?' nf-cockpit':'')+(hud.boosting?' nf-boosting':'')+(touch?' nf-has-touch':'')+(details?' nf-detailed':'')}>
     <div className={overlay==='briefing'?'nf-preview-flight':undefined} inert={Boolean(overlay||error)}>
     <canvas ref={canvas} className="nf-world" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onLostPointerCapture={pointerUp} onContextMenu={e=>e.preventDefault()}/>
     <div className="nf-flight-shade"/>
@@ -464,35 +407,64 @@ function Flight({game,session,save,onSave,onMenu,savePilot}) {
       <p>Gate {Math.min(hud.race.index+1,hud.race.count)} / {hud.race.count} · {hud.race.time.toFixed(1)} s</p>
       <progress value={hud.race.index} max={hud.race.count} aria-label="Gates cleared"/>
       {hud.race.missed&&<small>Missed! Try again.</small>}</aside>:<aside className="nf-objective"><span className="nf-panel-kicker">{game.mode==='story'?`CHAPTER ${game.missionIndex+1} / ${MISSIONS.length}`:'SECTOR OBJECTIVE'}</span><p>{exploring?PORTS[game.sector].name+' · '+hud.portDistance+' u · ★ '+hud.stars:hud.objective||game.objective}</p>
+    {hud.linChoice&&<div className="nf-survey nf-lin">
+      <span>{hud.linChoice==='wing'?'Lin will fly cover for Tal.':'Storm mast adds 65 shields per transport.'} Finish the transfer to commit.</span>
+      <button onClick={()=>action('lin')}>{hud.linChoice==='wing'?'Route power to Storm mast':'Divert to Lin’s fighter'}</button>
+    </div>}
     {hud.guide&&<div className="nf-link">{hud.guide.name} · {hud.guide.distance} u</div>}
     {hud.signal&&<div className="nf-link">
       <span style={{transform:'rotate('+hud.signal.bearing+'rad)'}} aria-hidden="true">↑</span>
       {hud.signal.behind?'Turn around':hud.signal.name} · {Math.ceil(hud.signal.distance)} units
     </div>}{hud.survey&&<div className="nf-survey">
-      {hud.scanning ? <><span>Scanning {hud.survey.name} · stay nearby</span><progress aria-label="Scan progress" value={hud.scanProgress} max={1}/></> :
+      {hud.scanning ? <><span>Scanning {hud.survey.name} · {hud.speed>25?(touch?'hold Brake':'hold Space to brake'):'stay nearby'}</span><progress aria-label="Scan progress" value={hud.scanProgress} max={1}/></> :
         <><span>{hud.survey.name} · {Math.ceil(hud.survey.distance)} units away</span>
         {hud.survey.inRange ? <button type="button" onClick={()=>action('scan')}>Scan {hud.survey.name} (X)</button> :
-          <span>Approach within {hud.survey.range} units, then tap Scan or press X.</span>}</>}
+          <span>Within {hud.survey.range} units, {touch?'hold Brake, then tap Scan':'brake with Space, then press X'}.</span>}</>}
     </div>}{details&&<><strong>{game.mode==='story'?mission.title:sector.name}</strong><small>{hud.message||game.message}</small></>}</aside>}
     {exploring&&<div className="nv-travel-actions"><button onClick={()=>action('map')}>Galaxy map</button>
       <button onClick={()=>action('land')}>Land</button></div>}
-    {game.junior&&!details?<JuniorGuide hud={hud} muted={mutedUI||!!overlay} mode={game.mode}/>:game.mode==='story'&&!details&&<div className="nf-comms" aria-live="polite"><b>COMMS</b><span>{hud.message||game.message}</span></div>}</div>
+    {game.junior&&!details?<JuniorGuide hud={hud} muted={mutedUI||!!overlay} mode={game.mode}/>:hud.combat&&!overlay&&!details&&hud.message&&<div key={hud.message} className="nf-comms" aria-live="polite"><span>{hud.message}</span></div>}</div>
     {racing&&hud.race.countdown>0&&<div className="nv-count"><b>{hud.race.countdown}</b><span>{game.junior?'I steer. Tap Boost!':touch?'Tap Cruise, then steer':'W to fly · Arrows to steer · Shift to boost'}</span></div>}
     {details&&racing&&<aside className="nf-nav-guide">Fly through green gates in order. Blue gates follow. Boost on straights.</aside>}
-    {details&&!racing&&<aside className="nf-nav-guide"><span className="nf-panel-kicker">NAVIGATION · {sector.name.toUpperCase()}</span>{(LANDMARK_GUIDE[game.sector]||[]).map(point=><div key={point.name}><b>{point.name}</b><small>{point.role}</small></div>)}{!session&&<div><b>Overcharge cell</b><small>Fly through the cyan pickup to boost weapon damage for 30 seconds.</small></div>}</aside>}
+    {details&&!racing&&<aside className="nf-nav-guide"><span className="nf-panel-kicker">NAVIGATION · {sector.name.toUpperCase()}</span>{(LANDMARK_GUIDE[game.sector]||[]).filter((_,i)=>game.mode!=='story'||game.missionIndex!==3||!i).map(point=><div key={point.name}><b>{point.name}</b><small>{point.role}</small></div>)}{!session&&Object.entries(CELLS).filter(([key])=>hud.combat||key==='overcharge').map(([key,cell])=>
+      <div key={key}><b style={{color:cell.color}}>{cell.name}</b><small>{cell.effect} · {cell.seconds}s</small></div>)}</aside>}
     {(hud.heat>90||hud.energy<8||(hud.boostCooling&&hud.boost>=35))&&<div className="nf-resource-warning" role="status">{hud.heat>75?'Cooling engines · release Fire':'Energy low · release Fire to recharge'}</div>}
+    {Boolean(hud.combat?.focus)&&<div className="nf-focus" data-side={hud.combat.focus<0?'left':'right'}>
+      <span>{hud.combat.focus<0?'◀ ':''}Combat focus · {Math.round(hud.combat.rate*100)}%{hud.combat.focus>0?' ▶':''}</span>
+    </div>}
     <div ref={radarLayer} className="nf-radar" aria-hidden="true"/>
     <TargetPanel lock={lock}/>
+    {hud.combat&&<>
+      <Threat combat={hud.combat}/>
+      <div className="ns-dash">
+        <button aria-label="Dash left" disabled={!hud.combat.ready} onClick={()=>queueDash(game,-1)}>«</button>
+        <span>{hud.combat.dash>0?hud.combat.dash.toFixed(1)+' s':'Dash'}</span>
+        <button aria-label="Dash right" disabled={!hud.combat.ready} onClick={()=>queueDash(game,1)}>»</button>
+      </div>
+    </>}
     {view!=='overhead'&&<div className="nf-reticle"><i/><b/></div>}
-    <div ref={instruments} className="nf-flight-bottom"><div className="nf-meters"><Meter label="Shield" value={hud.shield??game.shield}/><Meter label="Hull" value={hud.hull??game.hull} tone="hull"/></div><div className="nf-speed"><b>{display(hud.speed??game.speed)}</b><small>SPEED</small></div><div className="nf-meters nf-secondary-meters"><Meter label={details?'Energy':'Heat'} value={details?(hud.energy??game.energy):(hud.heat??game.heat)} tone={details?'energy':'heat'}/><Meter label={hud.boostCooling?<span className="nf-recharge" aria-label="Boost recharging">Boost ↻</span>:'Boost'} value={hud.boost??game.boost} tone="boost"/></div></div>
-    <div className="nf-left-controls">{racing?<button className="nf-fire nv-go" {...holdProps('shift')}>Boost<small>HOLD</small></button>:<button className="nf-fire" aria-label="Fire" {...holdProps('fire')} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();keys.current.add('fire')}}} onKeyUp={e=>{if(e.key==='Enter')keys.current.delete('fire')}} onBlur={()=>keys.current.delete('fire')}>Fire<small>HOLD · F</small></button>}{touch&&<div className="nf-engine-controls"><button aria-pressed={cruising} className={cruising?'active':''} onClick={toggleCruise}>{cruising?'Cruise on':'Cruise'}</button> {!racing&&<button {...holdProps('shift')}>Boost</button>}<button {...holdProps(' ')}>Brake</button></div>}</div>
+    <div ref={instruments} className="nf-flight-bottom"><div className="nf-meters"><Meter label="Shield" value={hud.shield??game.shield}/><Meter label="Hull" value={hud.hull??game.hull} tone="hull"/></div><div className="nf-speed"><b>{display(hud.speed??game.speed)}</b><small>SPEED</small></div><div className="nf-meters nf-secondary-meters"><Meter label={details||hud.combat?'Energy':'Heat'} value={details||hud.combat?(hud.energy??game.energy):(hud.heat??game.heat)} tone={details||hud.combat?'energy':'heat'}/><Meter label={hud.boostCooling?<span className="nf-recharge" aria-label="Boost recharging">Boost ↻</span>:'Boost'} value={hud.boost??game.boost} tone="boost"/></div></div>
+    <div className="nf-left-controls">
+    {hud.combat&&<div className="nf-armament">
+      <button onClick={()=>action('pattern')} aria-label={'Cycle firing pattern · '+hud.combat.pattern} title="Cycle firing pattern (B)">
+        <span aria-hidden="true">{Array.from({length:hud.combat.bolts},(_,i)=><i key={i} style={{transform:'rotate('+(hud.combat.pattern==='Fan'?(i-(hud.combat.bolts-1)/2)*13:0)+'deg)'}}/>)}</span>
+        {hud.combat.pattern} <kbd>B</kbd>
+      </button>
+      <Meter label="Heat" tone="heat" value={hud.heat}/>
+      <div className="nf-cell-times" role="group" aria-label="Active weapon boosts">
+      {hud.combat.splitter>0&&<small style={{color:CELLS.splitter.color}}>+2 bolts · {Math.ceil(hud.combat.splitter)}s</small>}
+      {hud.combat.rapid>0&&<small style={{color:CELLS.rapid.color}}>Rapid · {Math.ceil(hud.combat.rapid)}s</small>}
+      </div>
+    </div>}
+    {racing?<button className="nf-fire nv-go" {...holdProps('shift')}>Boost<small>HOLD</small></button>:<button className="nf-fire" aria-label="Fire" {...holdProps('fire')} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();keys.current.add('fire')}}} onKeyUp={e=>{if(e.key==='Enter')keys.current.delete('fire')}} onBlur={()=>keys.current.delete('fire')}>Fire<small>HOLD · F</small></button>}{touch&&<div className="nf-engine-controls"><button aria-pressed={cruising} className={cruising?'active':''} onClick={toggleCruise}>{cruising?'Cruise on':'Cruise'}</button> {!racing&&<button {...holdProps('shift')}>Boost</button>}<button {...holdProps(' ')}>Brake</button></div>}</div>
     {touch&&<div className="nf-right-steering"><div className="nf-stick" role="group" aria-label="Drag to steer" onPointerDown={e=>steerStick(e,true)} onPointerMove={e=>steerStick(e)} onPointerUp={releaseStick} onPointerCancel={releaseStick} onLostPointerCapture={releaseStick}><span ref={stickKnob}/><small>STEER</small></div></div>}
     {notice&&<div className="nf-notice" role="status">{notice}</div>}
     </div>
     {hud.transit&&<Transit trip={hud.transit}/>}
     {hud.surface&&<Surface game={game} hud={hud} takeoff={()=>beginTrip()} pause={()=>setPause(true)}/>}
     </div>
-    {(overlay||error)&&<div className={overlay==='briefing'?'nf-modal nf-briefing':'nf-modal'} role="dialog" aria-modal="true" aria-label="Flight command"><section key={overlay}>
+    {overlay==='scene'&&!error&&<StoryScene pauseRef={scenePaused} key={mission.id} index={game.missionIndex} choices={game.storyChoices} finish={()=>setOverlay('briefing')}/>}
+    {((overlay&&overlay!=='scene')||error)&&<div className={overlay==='briefing'?'nf-modal nf-briefing':'nf-modal'} role="dialog" aria-modal="true" aria-label="Flight command"><section key={overlay}>
       <div className="nf-eyebrow">{overlay==='briefing'?
         `CHAPTER ${String(mission.chapter).padStart(2,'0')} / 08 · ${sector.name.toUpperCase()}`:'FLIGHT COMMAND'}</div>
       {error?<><h2>{session?'Connection interrupted':'Graphics unavailable'}</h2><p>{error}</p><button className="nf-launch" onClick={onMenu}>Return to hangar</button></>:
@@ -507,12 +479,20 @@ function Flight({game,session,save,onSave,onMenu,savePilot}) {
         </div>
       </>:
       overlay==='decision'?<SignalDecision choose={enterRoute} onMenu={onMenu}/>:
-      overlay==='briefing'?<MissionBriefing mission={mission} choices={game.storyChoices}
+      overlay==='briefing'?<MissionBriefing replay={()=>setOverlay('scene')} mission={mission} choices={game.storyChoices}
         checkpoint={save.checkpoint} resume={enterRoute} approach={approach}
         begin={()=>setPause(false)} onMenu={onMenu} onSave={onSave}/>:
       overlay==='help'?<><h2>Flight controls</h2><p>1 Overhead · 2 Chase · 3 Cockpit. O toggles the north-up view. Z switches between cockpit and chase.</p><p>Drag across the flight view to steer. Hold F or the left Fire button to shoot. On a phone, steer with the right stick. Tap Cruise once to keep moving, then steer and fire with two thumbs. Boost includes forward thrust. Brake cancels Cruise. The amber diamond shows your route, blue circles mark allies and red brackets mark enemies. A white dot leads a moving target. Scroll or pinch to zoom.</p>{exploring&&<p>G opens the galaxy map. L lands within 650 units of the pad or takes off. Tap a crystal to drive to it.</p>}{racing&&<p>Cross green rings in order. Use Boost on straights. Missing a ring gives you another approach.</p>}<div className="nf-control-table">{[['W / S','Forward / reverse'],['A / D','Strafe'],['R / V','Rise / descend'],['Q / E','Roll'],['Arrow keys','Pitch / yaw'],['Shift / Space','Boost / brake'],['F','Fire'],['T / X / C','Target / scan / dock'],['Z / P','FPP / TPP view · pause'],['+ / − / 0','Zoom in / out / reset']].map(([k,v])=><div key={k}><b>{k}</b><span>{v}</span></div>)}</div><button className="nf-launch" onClick={()=>setPause(false)}>Resume flight</button></>:
       overlay==='result'?<MissionResult game={game} mission={mission} next={next} onMenu={onMenu}/>:
       <><h2>Flight paused</h2>
+      {hud.combat&&<>
+        <button className="nf-outline" aria-pressed={game.focusEnabled} onClick={()=>{
+          game.focusEnabled=!game.focusEnabled;
+          game.focus.ticks=0;
+          setHud(getSnapshot(game));
+        }}>Combat slow motion {game.focusEnabled?'on':'off'}</button>
+        <p className="nf-assist-status">Double-tap A or D or tap a dash arrow. A dash costs 25 boost. Get behind cover to shake a lock. B or tap your weapon to cycle Pulse for precision, Twin for large targets and Fan for groups.</p>
+      </>}
       {!session&&!game.junior&&<div className="nf-settings-actions">
         <button className="nf-outline" aria-pressed={game.assist} onClick={()=>{game.assist=true;setHud(getSnapshot(game))}}>Assisted flight</button>
         <button className="nf-outline" aria-pressed={!game.assist} onClick={()=>{game.assist=false;setHud(getSnapshot(game))}}>Simulation flight</button>
@@ -522,7 +502,10 @@ function Flight({game,session,save,onSave,onMenu,savePilot}) {
       </label>
       <div className="nf-settings-actions nf-zoom-options">{[['Close',1.22],['Standard',1],['Far',.68]].map(([name,value])=>
         <button className="nf-outline" key={name} aria-pressed={zoomUI===value} onClick={()=>changeZoom(value)}>{name}</button>)}</div>
-      <p className="nf-assist-status">{game.assist?'Thrusters correct drift while you steer.':'Coast freely. Brake to stop and lead your shots manually.'} Scroll, pinch or use + / − to zoom. 0 resets.</p><p className="nf-settings-status">{compat?'Compatibility graphics':'3D graphics'} · {audioState==='running'?(mutedUI?'Audio muted':'Audio ready'):'Tap Enable sound to start audio'}</p><div className="nf-settings-actions"><button className="nf-outline" onClick={()=>action('camera')}>{view==='chase'?'Switch to FPP':'Switch to TPP'}</button><button className="nf-outline" onClick={()=>{audio.current?.unlock();if(audioState==='running')muted.current=!muted.current;audio.current?.mute(muted.current);setMutedUI(muted.current)}}>{soundLabel}</button><button className="nf-outline" onClick={()=>setTouch(!touch)}>{touch?'Hide touch controls':'Touch controls'}</button><button className="nf-outline" onClick={()=>setOverlay('help')}>Controls</button></div>{!session&&!game.race&&!game.surface&&!game.transit&&<div className="nf-settings-actions">{[['target','Target'],['scan','Scan'],['dock','Dock']].filter(([id])=>!game.signals||id==='target').map(([id,label])=><button className="nf-outline" key={id} onClick={()=>{action(id);setPause(false)}}>{label}</button>)}</div>}<label className="nf-volume">Audio volume <output>{Math.round(volume*100)}%</output><input aria-label="Audio volume" type="range" min="0" max="1" step=".05" value={volume} onChange={e=>{const v=+e.target.value;setVolume(v);audio.current?.unlock();audio.current?.volume(v)}}/></label><label className="nf-volume">Music volume <output>{Math.round(musicLevel*100)}%</output><input aria-label="Music volume" type="range" min="0" max="1" step=".05" value={musicLevel} onChange={e=>{const v=+e.target.value;setMusicLevel(v);audio.current?.unlock();audio.current?.musicVolume?.(v)}}/></label><button className="nf-launch" onClick={()=>setPause(false)}>Resume flight</button>
+      <p className="nf-assist-status">{game.assist?'Thrusters correct drift while you steer.':'Coast freely. Brake to stop and lead your shots manually.'} Scroll, pinch or use + / − to zoom. 0 resets.</p><p className="nf-settings-status">{compat?'Compatibility graphics':'3D graphics'} · {audioState==='running'?(mutedUI?'Audio muted':'Audio ready'):'Tap Enable sound to start audio'}</p><div className="nf-settings-actions"><button className="nf-outline" onClick={()=>action('camera')}>{view==='chase'?'Switch to FPP':'Switch to TPP'}</button><button className="nf-outline" onClick={()=>{audio.current?.unlock();if(audioState==='running')muted.current=!muted.current;audio.current?.mute(muted.current);setMutedUI(muted.current)}}>{soundLabel}</button><button className="nf-outline" onClick={()=>setTouch(!touch)}>{touch?'Hide touch controls':'Touch controls'}</button><button className="nf-outline" onClick={()=>setOverlay('help')}>Controls</button></div>{!session&&!game.race&&!game.surface&&!game.transit&&<div className="nf-settings-actions">{[['target','Target'],['scan','Scan'],['dock','Dock']].filter(([id])=>!game.signals||id==='target').map(([id,label])=><button className="nf-outline" key={id} onClick={()=>{action(id);setPause(false)}}>{label}</button>)}</div>}<label className="nf-volume">Audio volume <output>{Math.round(volume*100)}%</output><input aria-label="Audio volume" type="range" min="0" max="1" step=".05" value={volume} onChange={e=>{const v=+e.target.value;setVolume(v);audio.current?.unlock();audio.current?.volume(v)}}/></label>{hud.combat&&[['Weapons',weapons,setWeapons],['Engines',engines,setEngines]].map(([label,value,set])=>
+        <label key={label} className="nf-volume">{label}<output>{Math.round(value*100)}%</output>
+        <input aria-label={label} type="range" min="0" max="1" step=".05" value={value} onChange={e=>{set(+e.target.value);audio.current?.channel(label,+e.target.value)}}/></label>)}
+      <label className="nf-volume">Music volume <output>{Math.round(musicLevel*100)}%</output><input aria-label="Music volume" type="range" min="0" max="1" step=".05" value={musicLevel} onChange={e=>{const v=+e.target.value;setMusicLevel(v);audio.current?.unlock();audio.current?.musicVolume?.(v)}}/></label><button className="nf-launch" onClick={()=>setPause(false)}>Resume flight</button>
       {exploring&&!game.surface&&!game.transit&&<button className="nf-outline" onClick={()=>setOverlay('map')}>Galaxy map</button>}
       <button className="nf-outline" onClick={restart}>Restart</button><button className="nf-outline" onClick={onMenu}>Return to hangar</button></>}
     </section></div>}
@@ -547,6 +530,18 @@ export default function NovaGame(){
     setSave(next);
   }
   const [session,setSession]=useState(null);
-  function launch(ship,mode,chapter,roomSession=null,difficulty='medium'){primeFlightAudio();const g=createGame(ship,mode,chapter,save.choices,difficulty,pilot);if(roomSession){g.powerups=[];g.port=null;}setSession(roomSession);saveProgress({ship});setGame(g)}
-  return game?<Flight savePilot={savePilot} key={game.sessionId||'flight'} game={game} session={session} save={save} onSave={saveProgress} onMenu={()=>{if(session)leaveRoom(session);setSession(null);setGame(null)}}/>:<Menu pilot={pilot} savePilot={savePilot} save={save} onLaunch={launch} onExit={()=>{window.location.href=sitePath('/')}}/>;
+  const last=useRef({mode:new URLSearchParams(location.search).get('mode')==='free'?'free':'story',course:0,difficulty:'medium'});
+  function launch(ship,mode,chapter,roomSession=null,difficulty='medium'){
+    last.current={...last.current,mode:roomSession?'free':mode,course:mode==='race'?chapter:last.current.course,difficulty};
+    primeFlightAudio();const g=createGame(ship,mode,chapter,save.choices,difficulty,pilot);
+    if(mode==='story')g.focusEnabled=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(roomSession){g.powerups=[];g.port=null;}setSession(roomSession);saveProgress({ship});setGame(g)}
+  return game?<Flight savePilot={savePilot} key={game.sessionId||'flight'} game={game} session={session} save={save} onSave={saveProgress} onMenu={()=>{
+    if(session)leaveRoom(session);
+    if(game.mode==='story'){
+      const next=game.missionIndex+Number(game.missionStatus==='success');
+      last.current.chapter=Math.min(progress.current.unlocked,next);
+    }
+    setSession(null);setGame(null);
+  }}/>:<Menu signalNames={signalNames} last={last.current} pilot={pilot} savePilot={savePilot} save={save} onLaunch={launch} onExit={()=>{window.location.href=sitePath('/')}}/>;
 }

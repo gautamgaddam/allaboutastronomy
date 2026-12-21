@@ -34,9 +34,10 @@ async function flight(browser, touch) {
     if (!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify({unlocked:3,ship:'spectre'}));
   });
   await page.goto(url.href);
-  await button('Launch mission').waitFor();
+  await button('Mission briefing').waitFor();
   await capture('hangar');
-  await press('Launch mission');
+  await press('Mission briefing');
+  await press('Skip scene');
   assert.equal(await page.locator('.nf-route li').count(),3);
   await press('Begin mission');
   await page.locator('.nf-nav-mark.mission-mark i').waitFor();
@@ -50,13 +51,19 @@ async function flight(browser, touch) {
   if (touch) await press('Cruise');
   else await page.keyboard.down('w');
   await button(/Scan Distress/).waitFor();
-  if (touch) await press('Cruise on');
-  else {
+  // Cruise off alone leaves enough momentum to coast out of scan range.
+  // Braking cancels cruise. Hold until the HUD confirms a stable approach.
+  if (touch) {
+    await button('Brake').hover();
+    await page.mouse.down();
+  } else {
     await page.keyboard.up('w');
     await page.keyboard.down('Space');
   }
+  await page.waitForFunction(()=>Number(document.querySelector('.nf-speed b')?.textContent)<10);
+  if (touch) await page.mouse.up();
+  else await page.keyboard.up('Space');
   await press(/Scan Distress/);
-  if (!touch) await page.keyboard.up('Space');
   await button('Rescue the shuttle').waitFor();
   await page.keyboard.press('Escape');
   await capture('decision');
@@ -81,7 +88,7 @@ async function flight(browser, touch) {
   console.log(route, graphics);
   if(process.env.NOVA_COMPAT==='1')assert.match(graphics,/Compatibility/);
   await page.reload();
-  await press('Launch mission');
+  await press('Mission briefing');
   await press(/Resume · /);
   await objective.filter({hasText:expected}).waitFor();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('nova-frontier-progress-v1')).checkpoint),route);
@@ -118,6 +125,11 @@ async function flight(browser, touch) {
   else await page.keyboard.up('Shift');
   await press('Switch to first person');
   await button('Switch to third person').waitFor();
+  // Wait for the seat transition and the first painted instrument frame.
+  await page.waitForFunction(()=> {
+    const dash = document.querySelector('.nf-dashboard');
+    return dash?.width > 300 && !dash.getAnimations().length;
+  });
   await capture('cockpit');
   assert.deepEqual(errors,[]);
   await page.close();

@@ -25,3 +25,7 @@ For a repeatable Chrome smoke test, start Vite and run `CHROME_CHANNEL=chrome no
 For the compatibility pass set NOVA_COMPAT=1. The script disables WebGL 2 in its own browser context and verifies the fallback status. Both passes check briefing stages, zoom presets and switching assistance. Verify keyboard zoom and real pinch gestures separately. Inspect the camera, lead dot and rear contact direction in both views.
 
 Campaign regression checks should include each sensor alarm, a blockade ship destroyed before the final receiver, both transports, torpedo impact and interception, both generator links, Tal clearing the gate, the final timer and the difference between an attempted and saved ending. Check Chapter 7 with a heavy ship that engages fighters before targeting the generators.
+
+For changes to hangar navigation, run `CHROME_CHANNEL=chrome node .agents/skills/nova-game-testing/scripts/hangar.mjs http://localhost:5173/game` with the same Playwright setup. It checks the three modes, separate race vehicles, Free roam activities and return paths in isolated profiles.
+
+For Story combat changes, run `CHROME_CHANNEL=chrome node .agents/skills/nova-game-testing/scripts/combat.mjs http://localhost:5173/game` with the same Playwright setup. Check the weapon switch beside Fire, first Splitter pickup, focus direction, reduced motion, both views, pause and landscape. Check Lin’s two battery uses, the silent approach, retries, stacked cells and frame cadence in novaSim.test.js. Keep fixed-step time distinct from wall time when measuring slow motion.

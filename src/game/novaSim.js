@@ -1,9 +1,11 @@
+import {stackWidth,tacticalSites,resetTactics,stepDash,tacticsHUD,gateRim,coverTime,attackWindow,steerAttack,sideOf,segmentSphereT,gateway} from './novaTactics.js';
 // NOVA FRONTIER — independent, deterministic fixed-step gameplay simulation.
 // Positions/speeds/combat values are fictional compressed gameplay units, not real astronomy.
 import {Vector3, Quaternion, Matrix4} from 'three';
 import {ridgeSites,ridgeHeight,islandHeight,islandSurfaceAt,ISLAND_RADIUS,ISLAND_LEVEL} from './novaTerrain.js';
 
 import {pilotProfile,equippedStats,surfacePort,advanceTransit,moveRover,prepareRace,guideRace,scoreRace} from './novaAdventure.js';
+import {collectCells,combatHUD,dropCell,fireVolley,resetCombat,updateFocus} from './novaCombat.js';
 import {startOperation,updateOperation} from './novaCampaign.js';
 import {rotateShip, thrustShip, steerTo} from './novaMotion.js';
 import {signalRoute, startSignals, moveSignalShip, updateSignals} from './novaSignals.js';
@@ -17,6 +19,7 @@ export const SECTORS = [
   {id:'helion',name:'Helion Gateway',description:'Deep-space fleet theater and the ancient transit gate.'},
 ];
 export const STORY_CAST = Object.freeze({
+  lin:{name:'Lin Orra',role:'Ridge rescue pilot',color:'#ffc976',bio:'Grounded at East saddle with the last charged flight battery.'},
   vale:{name:'Captain Mira Vale',role:'Aurora fleet commander',color:'#79dfe3',bio:'Keeps the scattered defense fleet together.'},
   tal:{name:'Tal Renn',role:'Evacuation pilot',color:'#f5bb83',bio:'Flies civilians through the blockade.'},
   iona:{name:'Iona Kest',role:'Engineer and wingmate',color:'#a7d5ff',bio:'Knows every weak seam in a starship.'},
@@ -25,9 +28,9 @@ export const STORY_CAST = Object.freeze({
   veyr:{name:'Commander Veyr',role:'Dominion fleet leader',color:'#ff8d78',bio:'Intends to control every passage through Helion.'},
 });
 export const MISSIONS = [
-  {id:'first-flight',title:'First Flight',kind:'combat',sector:0,reward:200,voices:['vale','iona'],
+  {id:'first-flight',title:'First Flight',kind:'combat',sector:0,reward:200,voices:['vale','iona','lin'],
     stages:['Stop scouts', 'Restore 4 masts', 'Save Aurora'],
-    description:'Two scouts are mapping the only civilian shelter on Elysium. Our warning network has gone silent.',
+    description:'Two scouts are mapping the shelter on Elysium. Lin Orra took off to warn the families. Only her distress signal came back.',
     briefing:'Vale: “Follow the red brackets and hold Fire. Then take the ridge route to wake the alarm masts. The colonies need time to run.”',
     objective:'Stop both scouts before they expose the shelter',outcome:'The warning reaches four settlements. Tal is waiting for you at the launch field.'},
   {id:'invasion',title:'The Invasion',kind:'escort',sector:0,reward:300,voices:['tal','vale'],
@@ -37,8 +40,8 @@ export const MISSIONS = [
     objective:'Protect Tal on the way to Haven',outcome:'Both crews reach Aurora. A survivor identifies a listening post behind the Vesper blockade.'},
   {id:'shadows',title:'Into the Shadows',kind:'breakthrough',sector:1,reward:400,landmark:'beacon',voices:['iona','vale'],
     stages:['Loop 3 sensors', 'Stop Ravager', 'Reach beacon'],
-    description:'The blockade is listening for engines. Three receivers cover the route to Sera’s last transmission.',
-    briefing:'Iona: “Keep your speed under 100 near each amber marker or they’ll scramble fighters. Loop the receivers and take out the blockade lead.”',
+    description:'The blockade is listening for engines. Slip past all three receivers undetected and Sera can reuse their access code during the siege upload.',
+    briefing:'Iona: “Slow to 100 or less before you come within 500 units of each receiver. One alarm burns the code. Take out the blockade lead.”',
     objective:'Approach the first sensor below 100',outcome:'The passage opens. A fragment of Sera’s distress call comes through on the civilian frequency.'},
   {id:'lost-signals',title:'Lost Signals',kind:'scan',sector:1,reward:450,landmark:'beacon',voices:['sera','iona'],
     stages:['Scan wreck', 'Choose a signal', 'Secure survivors or intel'],
@@ -88,13 +91,13 @@ export const DIFFICULTY = Object.freeze({
   medium:Object.freeze({enemyHull:1,enemyDamage:1,enemySpeed:1,enemyCooldown:1}),
   hard:Object.freeze({enemyHull:1.2,enemyDamage:1.3,enemySpeed:1.12,enemyCooldown:.8}),
 });
-const WEAPON_BOOST_DURATION=30;
 const WEAPON_BOOST_MULTIPLIER=1.6;
+const wingOffset=new Vector3(-72,24,-44);
 const LANDMARK_DATA = [
   [{id:'station',name:'Aurora Outpost',pos:[-160,50,-460],radius:90,kind:'station'}],
   [{id:'beacon',name:'Distress Beacon',pos:[130,35,-410],radius:105,kind:'beacon'},
    {id:'relay',name:'Dominion Relay',pos:[-180,75,-500],radius:105,kind:'relay'}],
-  [{id:'gateway',name:'Helion Gateway',pos:[0,20,-900],radius:125,kind:'gateway'}],
+  [{id:'gateway',name:'Helion Gateway',pos:gateway,radius:125,kind:'gateway'}],
 ];
 const V = (...a)=>new Vector3(...a);
 
@@ -118,18 +121,21 @@ const STATIC_COLLIDERS=PLANET_SHELLS.map((planets,sector)=>{
     for(let k=0;k<6;k++)random(); // three rotations and three color parameters
     if(size>3)bodies.push({pos:V(x,y,z),radius:Math.max(sx,sy,sz)*1.18,kind:'asteroid'});
   }
+  addSiteBodies(bodies,sector,ridgeSites(sector));
+  return bodies;
+});
+function addSiteBodies(bodies,sector,sites){
   // Overlapping horizontal slices approximate the taper of each tower.
-  for(const site of ridgeSites(sector)){
+  for(const site of sites){
     const {x,z,base,radius,height}=site;
     for(let h=0;h<height;){
-      const taper=sector===1?Math.min(1-h/height*.24,(1-h/height)*3):h/height>.83?.74:1;
+      const taper=sector===0?stackWidth(h/height):sector===1?Math.min(1-h/height*.24,(1-h/height)*3):h/height>.83?.74:1;
       const r=radius*taper;
       bodies.push({pos:V(x,base+h,z),radius:r,kind:'spire'});
       h+=Math.max(6,r*.74);
     }
   }
-  return bodies;
-});
+}
 const UP=V(0,1,0), FORWARD=V(0,0,-1);
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const finite=(n,d=0)=>Number.isFinite(n)?n:d;
@@ -157,6 +163,8 @@ export function normalizeStoryChoices(value){
   const route=value&&typeof value==='object'&&!Array.isArray(value)?value['enemy-lines']:null;
   const choices = route==='jam'||route==='trust'?{'enemy-lines':route}:{};
   const signal = signalRoute(value?.['lost-signals']);
+  if(['ghost','traced'].includes(value?.shadows))choices.shadows=value.shadows;
+  if(['wing','shield'].includes(value?.['first-flight']))choices['first-flight']=value['first-flight'];
   if(signal) choices['lost-signals'] = signal;
   if(['open','seal'].includes(value?.gateway))choices.gateway=value.gateway;
   return choices;
@@ -176,6 +184,15 @@ function effect(s,pos,kind,team,size=1,life=.65){
   s.effects.push({id:'fx'+(++s.objectId),pos:pos.clone(),kind,team,size,life,maxLife:life});
 }
 function clearRidges(s,e){
+  if(s.mode==='story')for(const c of s.bodies){
+    if(c.kind!=='rim'&&c.kind!=='spire')continue;
+    const margin=e.radius+c.radius;
+    if(e.pos.distanceToSquared(c.pos)>=margin*margin)continue;
+    const normal=center.subVectors(e.pos,c.pos).normalize();
+    if(!normal.lengthSq())normal.set(0,1,0);
+    e.pos.copy(c.pos).addScaledVector(normal,margin);
+    e.velocity.addScaledVector(normal,-Math.min(0,e.velocity.dot(normal)));
+  }
   if(!s.sector||s.mode==='multiplayer')return;
   const ground=ridgeHeight(s.sector,e.pos.x,e.pos.z)+e.radius+2;
   if(e.pos.y<ground){
@@ -247,12 +264,18 @@ function setEncounter(s, checkpoint = null) {
   s.objectiveProgress=0;s.objectiveTotal=0;s.status='active';s.missionStatus='active';
   s.missionElapsed=0;s.missionRewarded=false;s.docked=false;s.paused=false;
   s.hull=100;s.shield=100;s.maxHull=100;s.maxShield=100;s.energy=100;s.heat=0;
+  s.nextGroundHit=0;
   s.cooldown=0;s.lastHit=-100;s.boost=100;s.boosting=false;s.boostCooling=false;s.throttle=0;s.speed=0;
-  s.weaponBoostSeconds=0;
-  s.powerups=[
-    {id:'overcharge-a',kind:'overcharge',pos:V(22,8,-95)},
-    {id:'overcharge-b',kind:'overcharge',pos:V(-76,18,-255)},
-  ];
+  s.focusEnabled??=s.mode==='story';
+  s.flightBudget=0;
+  resetCombat(s);
+  resetTactics(s);
+  if(mission){
+    s.bodies=[...s.bodies];
+    if(mission.kind==='arrival')s.bodies.push(...gateRim());
+    addSiteBodies(s.bodies,s.sector,tacticalSites(s.sector));
+    s.previousPosition=s.pos.clone();
+  }
   s.velocity.set(0,0,0);s.pos.set(0,0,95);s.q.identity();
   s._acc=0;s.rng=(0xDEADBEEF^((s.sector+1)*10037)^((s.missionIndex+1)*11771))>>>0;
   if(s.mode==='race'){
@@ -391,7 +414,9 @@ export function changeShip(s,id){
 }
 export function cycleTarget(s){
   const list=s.entities.filter(e=>e.team==='enemy'&&!e.dead&&e.hull>0);
-  if(!list.length || s.mode!=='story')list.push(...s.landmarks);
+  if(s.mode==='story'&&s.missionIndex===3){
+    if(!s.signals)list.push(s.landmarks.find(l=>l.id==='beacon'));
+  }else if(!list.length || s.mode!=='story')list.push(...s.landmarks);
   if(s.signals&&s.signals.ship.team!=='enemy')list.push(s.signals.ship);
   if(!list.length){s.targetId=null;s.target=null;return null;}
   let i=list.findIndex(e=>e.id===s.targetId);
@@ -445,14 +470,17 @@ export function dock(s){
   s.hull=s.shield=s.energy=s.boost=100;s.heat=0;s.docked=true;s.speed=0;s.velocity.set(0,0,0);
   s.lastHit=s.time;s.message='Docked at Aurora Outpost. Hull and shields restored.';emit(s,'dock');return true;
 }
-function startShot(s,owner,targetDir,team){
+function startShot(s,owner,targetDir,team,damageScale=1,lateral=null,offset=0,color=null){
   const player=owner===s,spec=player?s.ship:ENEMY_STATS[owner.shipId]||ENEMY_STATS.wraith;
   const origin=owner.pos.clone().addScaledVector(targetDir,(player?stats(s.shipId).radius:owner.radius)+5);
-  const shot={id:'shot-'+(++s.objectId),team,ownerId:player?'player':owner.id,pos:origin,
+  if(lateral)origin.addScaledVector(lateral,offset);
+  if(s.mode==='story'&&coverTime(s,owner.pos,origin)<Infinity)return;
+  const shot={color,id:'shot-'+(++s.objectId),team,ownerId:player?'player':owner.id,pos:origin,
     prev:origin.clone(),velocity:targetDir.clone().multiplyScalar(player?playerShotSpeed(s.mode):320),
-    kind:team==='enemy'?'plasma':'bolt',damage:spec.damage*(player?(s.weaponBoostSeconds>0?WEAPON_BOOST_MULTIPLIER:1):team==='enemy'?s.difficultyRules.enemyDamage:1),life:2.9};
+    kind:team==='enemy'?'plasma':'bolt',damage:spec.damage*damageScale*(player?(s.weaponBoostSeconds>0?WEAPON_BOOST_MULTIPLIER:1):team==='enemy'?s.difficultyRules.enemyDamage:1),life:2.9};
   if(s.shots.length>=200)s.shots.shift();
-  s.shots.push(shot);emit(s,'fire',{team,ownerId:shot.ownerId});
+  if(s.mode==='story')effect(s,origin,'muzzle',team,2,.09);
+  s.shots.push(shot);if(!player)emit(s,'fire',{team,ownerId:shot.ownerId,side:sideOf(s,owner)});
 }
 function hurtPlayer(s,amount,pos){
   if(s.junior||s.race)return;
@@ -460,7 +488,7 @@ function hurtPlayer(s,amount,pos){
   const absorb=Math.min(s.shield,damage);s.shield-=absorb;damage-=absorb;
   s.hull=clamp(s.hull-damage,0,100);s.lastHit=s.time;
   effect(s,pos,absorb>0?'shield':'damage','player',1,.35);
-  emit(s,'player-hit',{damage:amount});
+  emit(s,'player-hit',{damage:amount,shield:absorb>0});
 }
 function hurtEntity(s,e,amount,hitPos,ownerId){
   if(e.role==='boss' && s.entities.some(t=>t.role==='generator'&&t.hull>0)){
@@ -471,19 +499,9 @@ function hurtEntity(s,e,amount,hitPos,ownerId){
   e.shield-=absorb;damage-=absorb;
   e.hull=Math.max(0,e.hull-damage);
   effect(s,hitPos,absorb>0?'shield':'impact',e.team,1,.42);
+  if(s.mode==='story'&&s.missionIndex>0&&e.role==='interceptor'&&e.shield===0&&!e.evadeUntil)e.evadeUntil=s.missionElapsed+.85;
   e.hitBy=ownerId;
-  emit(s,'hit',{targetId:e.id,damage:amount});
-}
-// Closest point along a shot's segment; first hit ordered by intersection parameter.
-function segmentSphereT(a,b,p,r){
-  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,px=a.x-p.x,py=a.y-p.y,pz=a.z-p.z;
-  const qa=dx*dx+dy*dy+dz*dz,qc=px*px+py*py+pz*pz-r*r;
-  if(qc<=0)return 0;
-  if(qa<1e-10)return Infinity;
-  const qb=2*(px*dx+py*dy+pz*dz),disc=qb*qb-4*qa*qc;
-  if(disc<0)return Infinity;
-  const t=(-qb-Math.sqrt(disc))/(2*qa);
-  return t>=0&&t<=1?t:Infinity;
+  emit(s,'hit',{targetId:e.id,damage:amount,shield:absorb>0});
 }
 // Retract the camera boom at intervening rocks and planet shells. Raise it
 // over nearby structures when a ship is within their navigation radius.
@@ -521,7 +539,7 @@ function collideWorld(s,previous){
   if(inward<0){
     s.velocity.addScaledVector(away,-inward*1.16);
     if(inward< -2){hurtPlayer(s,Math.min(first.kind==='planet'?26:17,2-inward*.22),contact);
-      emit(s,'collision',{kind:first.kind});s.message=first.kind==='spire'?'Ridge collision. Steer toward the valley.':first.kind==='planet'?'Surface proximity warning. Maneuver upward.':'Asteroid collision — hull and shields stressed.';}
+      emit(s,'collision',{kind:first.kind});s.message=first.kind==='rim'?'Gate impact. Line up with the center.':first.kind==='spire'?'Structure collision. Steer toward the valley.':first.kind==='planet'?'Surface proximity warning. Maneuver upward.':'Asteroid collision — hull and shields stressed.';}
   }
 }
 function collideTerrain(s){
@@ -536,7 +554,13 @@ function collideTerrain(s){
   const inward=s.velocity.dot(away);
   if(inward<0){
     s.velocity.addScaledVector(away,-inward*1.16);
-    if(inward< -2){hurtPlayer(s,Math.min(26,2-inward*.22),s.pos);emit(s,'collision',{kind:'terrain'});s.message='Terrain collision — gain altitude.';}
+    // Keep resolving the surface every tick. A continuous scrape should not
+    // charge the initial impact damage again on every solver correction.
+    if(inward< -2&&s.time>=s.nextGroundHit){
+      s.nextGroundHit=s.time+.6;
+      hurtPlayer(s,Math.min(26,2-inward*.22),s.pos);
+      emit(s,'collision',{kind:'terrain'});s.message='Terrain collision — gain altitude.';
+    }
   }
 }
 function updateShots(s,dt){
@@ -557,10 +581,22 @@ function updateShots(s,dt){
       if(t<best){best=t;hit=e;}
     }
     const end=bullet.pos;
-    if(s.sector>0&&(end.y<ridgeHeight(s.sector,end.x,end.z)||
+    if(s.mode==='story'){
+      const wall=coverTime(s,bullet.prev,end);
+      if(wall<Infinity&&wall<=best){
+        effect(s,bullet.prev.clone().lerp(end,wall),'impact',bullet.team,.55,.2);
+        s.shots.splice(i,1);continue;
+      }
+    }else if(s.sector>0&&(end.y<ridgeHeight(s.sector,end.x,end.z)||
        (Math.abs(end.x)>462&&s.bodies.some(o=>o.kind==='spire'&&segmentSphereT(bullet.prev,end,o.pos,o.radius)<best)))){
       s.shots.splice(i,1);
       continue;
+    }
+    if(!friendly&&!hit&&s.mode==='story'&&!bullet.passed){
+      const distance=end.distanceToSquared(s.pos);
+      if(distance<(s.ship.radius+16)**2&&distance>bullet.prev.distanceToSquared(s.pos)){
+        bullet.passed=true;emit(s,'near-miss',{side:sideOf(s,bullet)});
+      }
     }
     if(hit){
       const point=bullet.prev.clone().lerp(bullet.pos,best);
@@ -583,7 +619,7 @@ function playerControl(s,keys,dt){
     for(const e of s.entities){
       if(e.team!=='enemy'||e.dead||e.hull<=0||e.pos.distanceToSquared(s.pos)>550*550)continue;
       const alignment=dir.copy(e.pos).sub(s.pos).normalize().dot(forward);
-      if(alignment>best){best=alignment;autoTarget=e;}
+      if(alignment>best&&(s.mode!=='story'||coverTime(s,s.pos,e.pos)===Infinity)){best=alignment;autoTarget=e;}
     }
     if(autoTarget&&s.energy>18&&s.heat<80)firing=true;
   }
@@ -599,6 +635,7 @@ function playerControl(s,keys,dt){
   if(s.docked&&(f||strafe||lift||pitch||yaw||roll||firing)){s.docked=false;s.message='Departure cleared.';}
   if(!s.docked) {
     thrustShip(s,f,strafe,lift,brake,dt);
+    if(s.mode==='story')stepDash(s,brake,emit);
     if(s.sector===0){
       const ocean=STATIC_COLLIDERS[0][0],height=s.pos.distanceTo(ocean.pos)-ocean.radius;
       if(height<660){
@@ -637,22 +674,28 @@ function playerControl(s,keys,dt){
     if(target&&s.assist){
       const dist=target.pos.distanceTo(s.pos);
       dir.copy(target.pos).sub(s.pos).addScaledVector(target.velocity,leadSeconds(s.mode,dist)).normalize();
-      if(dist<620&&dir.dot(fireDirection)>(s.junior?.5:.945))fireDirection.lerp(dir,s.junior?1:.94).normalize();
+      if(dist<620&&(s.mode!=='story'||coverTime(s,s.pos,target.pos)===Infinity)&&dir.dot(fireDirection)>(s.junior?.5:.945))fireDirection.lerp(dir,s.junior?1:.94).normalize();
     }
-    startShot(s,s,fireDirection,'player');s.energy-=4.8;s.heat=clamp(s.heat+2.1,0,100);
-    s.cooldown=spec.fireRate;
+    fireVolley(s,fireDirection,startShot);
+    emit(s,'fire',{team:'player',ownerId:'player',pattern:s.pattern});
   }
   if(s.time-s.lastHit>4.5&&s.shield<100)s.shield=Math.min(100,s.shield+spec.shieldRegen*dt);
   if(key(keys,'x','scan')&&!s.scanning)scanTarget(s);
   if(key(keys,'c','dock')&&!s.docked)dock(s);
 }
 function updateEntities(s,dt){
+  s.attackSlots=0;s.covered=false;
   if(s.signals)moveSignalShip(s,dt);
   for(const e of s.entities) {
     if(e.dead||e.hull<=0)continue;
     if(e===s.signals?.ship)continue;
     if(e.role==='torpedo'){
+      const start=e.pos.clone();
       steerTo(e,e.tracking.pos,44,dt,90);
+      if(s.mode==='story'&&coverTime(s,start,e.pos)<Infinity){
+        e.hull=0;
+        continue;
+      }
       if(e.pos.distanceTo(e.tracking.pos)<32){
         hurtEntity(s,e.tracking,115,e.pos,e.id);
         e.dead=true;e.hull=0;
@@ -668,8 +711,8 @@ function updateEntities(s,dt){
       diff.copy(target.pos).sub(e.pos);const distance=diff.length();
       if(e.role==='generator'||(e.role==='boss'&&s.bossPhase===1)){
         targetV.set(0,0,0);
-      }else if(e.guard && distance>470){
-        targetV.copy(e.guard).sub(e.pos).clampLength(0,20);
+      }else if(e.guard && (distance>470||e.recallUntil>s.missionElapsed)){
+        targetV.copy(e.guard).sub(e.pos).clampLength(0,e.recallUntil>s.missionElapsed?spec.speed:20);
       }else if(s.mode!=='story'&&distance>420&&e.spawn.distanceTo(s.pos)>465){ // Optional patrols until approached.
         targetV.copy(e.spawn).sub(e.pos).clampLength(0,18);
       } else{
@@ -690,17 +733,22 @@ function updateEntities(s,dt){
         targetV.y+=bank*12;
         targetV.addScaledVector(away.crossVectors(diff,UP).normalize(),bank*14);
       }
+      if(s.mode==='story')steerAttack(s,e,distance,diff,targetV,spec.speed);
       e.velocity.add(targetV.sub(e.velocity).clampLength(0,spec.speed*1.35*dt));
       e.velocity.clampLength(0,spec.speed*s.difficultyRules.enemySpeed);e.pos.addScaledVector(e.velocity,dt);
       e.q.rotateTowards(aimQuaternion(e.pos,target.pos,wantedQ),dt*spec.turn).normalize();
       e.cooldown=Math.max(0,e.cooldown-dt);
-      if(e.cooldown<=0&&distance<385&&s.hull>0){
+      if(s.mode==='story'?attackWindow(s,e,target,dt,emit):e.cooldown<=0&&distance<385&&s.hull>0){
         dir.copy(target.pos).sub(e.pos).addScaledVector(target.velocity||V(),distance/370).normalize();
         const forward=local.copy(FORWARD).applyQuaternion(e.q);
         if(forward.dot(dir)>.86){
           // Telegraph cadence and slight spread: pilots can evade rather than be perfect targets.
           dir.add(V((rand(s)-.5)*.12,(rand(s)-.5)*.12,(rand(s)-.5)*.04)).normalize();
-          startShot(s,e,dir,'enemy');
+          if(s.mode==='story'&&['capital','boss'].includes(e.role)){
+            const across=away.crossVectors(dir,UP).normalize();
+            const phase=e.role==='boss'?Math.sin(s.missionElapsed*1.6)*.11:0;
+            for(const lane of [-1,0,1])startShot(s,e,center.copy(dir).addScaledVector(across,phase+.09*lane).normalize(),'enemy',.55);
+          }else startShot(s,e,dir,'enemy');
           e.cooldown=spec.cooldown*s.difficultyRules.enemyCooldown*(e.role==='boss'&&s.bossPhase===3?.66:1)*(0.85+rand(s)*.3);
         }
       }
@@ -711,6 +759,9 @@ function updateEntities(s,dt){
         e.velocity.set(0,0,0);
         emit(s,'escort-arrived');
       }
+    } else if(e.role==='wingmate'){
+      const leader=s.entities.find(a=>a.role==='escort');
+      if(leader)steerTo(e,center.copy(leader.pos).add(wingOffset),60,dt);
     } else if(e.role==='patrol'){
       diff.copy(e.spawn).sub(e.pos);
       e.velocity.lerp(diff.clampLength(0,18),Math.min(1,dt*1.2));e.pos.addScaledVector(e.velocity,dt);
@@ -744,7 +795,7 @@ function updateBoss(s){
   if(!boss||s.entities.some(e=>e.role==='generator'&&e.hull>0))return;
   if(s.bossPhase===1&&(boss.shield<=0||boss.hull<=0)){
     s.bossPhase=boss.phase=2;
-    s.message='Eclipse shields collapsed. Break through its armored command section.';
+    s.message='Veyr: You’ve killed life support on my command deck. How many of my crew will you sacrifice to save yours?';
     // Preserve actual player damage; if forced down to zero before phase progression, expose next phase with modest hull.
     if(boss.hull<=0)boss.hull=110;
     for(const side of [-1,1])spawnEnemy(s,'wraith',[boss.pos.x+side*125,boss.pos.y+side*35,boss.pos.z-30]);
@@ -752,7 +803,7 @@ function updateBoss(s){
   } else if(s.bossPhase===2&&boss.hull<=105){
     s.bossPhase=boss.phase=3;
     if(boss.hull<=0)boss.hull=45;
-    s.message='Command armor breached. Target its exposed reactor to end the siege.';
+    s.message='Vale: Escape pods are clear. Hit the exposed reactor before Veyr can jump.';
     emit(s,'boss-phase',{phase:3});effect(s,boss.pos,'damage','enemy',3,1.0);
   }
 }
@@ -761,9 +812,18 @@ function finishEntities(s){
     if(e.dead||e.hull>0)continue;
     e.hull=0;e.dead=true;e.disabled=true;e.velocity.set(0,0,0);
     effect(s,e.pos,'explosion',e.team,e.role==='boss'?5:e.radius/8+.5,1.3);
-    emit(s,'destroyed',{targetId:e.id,shipId:e.shipId,team:e.team});
+    emit(s,'destroyed',{side:sideOf(s,e),targetId:e.id,shipId:e.shipId,team:e.team});
+    if(e.role==='generator'){
+      const other=s.entities.find(unit=>unit.role==='generator'&&unit.hull>0);
+      if(other){
+        s.message='One shield link down. The remaining generator is calling its guard back.';
+        const guard=s.entities.find(unit=>unit.guard===other.pos&&unit.hull>0);
+        if(guard){guard.cooldown=0;guard.recallUntil=s.missionElapsed+4;}
+      }else s.message='Both links down. Fire on the Eclipse.';
+    }
     if(e.team==='enemy'){
       s.kills++;s.missionKills++;
+      dropCell(s,e);
       if(s.mode!=='story'){s.credits+=35;s.message='Hostile defeated. +35 credits.';}
     }
   }
@@ -790,6 +850,8 @@ function fail(s,message){
 function success(s){
   if(s.missionStatus!=='active')return;
   const mission=chooseMission(s);if(!mission)return;
+  if(mission.id==='shadows')s.storyChoices.shadows=s.alarmsRaised?'traced':'ghost';
+  if(mission.id==='first-flight'&&s.linOutcome)s.storyChoices['first-flight']=s.linOutcome;
   if(s.gatePolicy)s.storyChoices.gateway=s.gatePolicy;
   if(s.signals)s.storyChoices['lost-signals']=s.signals.route;
   s.status=s.missionStatus='success';s.objectiveProgress=s.objectiveTotal;
@@ -813,6 +875,11 @@ function missionUpdate(s,dt){
   }
   s.objectiveProgress=s.scanProgress;
 }
+function onCell(s,pickup,cell){
+  if(s.mode!=='story')s.message=cell.name+' collected. '+cell.effect+' for '+cell.seconds+' seconds.';
+  effect(s,pickup.pos,'scan','ally',2,.7);
+  emit(s,'powerup',{powerupId:pickup.id,kind:pickup.kind,duration:cell.seconds});
+}
 function tickGame(s,keys,dt){
   s.tick++;s.time+=dt;
   if(s.transit){advanceTransit(s,dt,selectSector);return;}
@@ -831,23 +898,15 @@ function tickGame(s,keys,dt){
     scoreRace(s,oldPos);
     return;
   }
-  s.weaponBoostSeconds=Math.max(0,s.weaponBoostSeconds-dt);
-  for(let i=s.powerups.length-1;i>=0;i--){
-    const pickup=s.powerups[i];
-    if(s.pos.distanceToSquared(pickup.pos)<28*28){
-      s.powerups.splice(i,1);
-      s.weaponBoostSeconds=WEAPON_BOOST_DURATION;
-      s.message='Weapon overcharge collected. Blaster damage increased for 30 seconds.';
-      effect(s,pickup.pos,'scan','ally',2,.7);
-      emit(s,'powerup',{powerupId:pickup.id,kind:pickup.kind,duration:WEAPON_BOOST_DURATION});
-    }
-  }
+  collectCells(s,dt,onCell);
   for(let i=s.effects.length-1;i>=0;i--){s.effects[i].life-=dt;if(s.effects[i].life<=0)s.effects.splice(i,1);}
   if(s.hull<=0&&s.missionStatus==='active')missionUpdate(s,dt);
   if(s.missionStatus!=='active')return;
   s.missionElapsed+=dt;
+  s.previousPosition?.copy(s.pos);
   if(s.hull>0){playerControl(s,keys,dt);updateEntities(s,dt);updateShots(s,dt);updateBoss(s);finishEntities(s);updateScan(s,dt);}
   missionUpdate(s,dt);refreshTarget(s);
+  updateFocus(s);
   s.speed=s.velocity.length();
 }
 /**
@@ -896,6 +955,8 @@ export function getSnapshot(s){
     stars:s.pilot.stars,samples:s.pilot.samples
   };
   return {...activity,guide,signal,shipId:s.shipId,shipName:stats(s.shipId).name,mode:s.mode,sector:s.sector,sectorName:SECTORS[s.sector].name,
+    combat:s.mode==='story'?{...combatHUD(s),...tacticsHUD(s)}:null,
+    linChoice:s.mode==='story'&&s.missionIndex===0&&s.leg===3&&!s.linOutcome?(s.divert?'wing':'shield'):null,
     difficulty:s.difficulty,powerups:s.powerups.map(p=>({id:p.id,kind:p.kind,pos:p.pos.toArray()})),weaponBoostSeconds:s.weaponBoostSeconds,
     time:s.time,speed:s.speed,hull:s.hull,shield:s.shield,energy:s.energy,heat:s.heat,boost:s.boost,boosting:s.boosting,boostCooling:s.boostCooling,throttle:s.throttle,assist:s.assist,
     missionIndex:s.missionIndex,missionStatus:s.missionStatus,status:s.missionStatus,mission:m,missionTitle:m?.title||'Free Roam',

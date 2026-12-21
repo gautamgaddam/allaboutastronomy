@@ -59,7 +59,7 @@ function CourseMap({id, race}) {
 function turntableLabel(id) {
   return 'R-0' + (id + 1) + ' ' + CRAFT[id].name;
 }
-function Turntable({id, reduced}) {
+export function Turntable({id, reduced}) {
   const canvas = useRef();
   useEffect(() => preview(canvas.current, id, reduced), [id, reduced]);
   return (

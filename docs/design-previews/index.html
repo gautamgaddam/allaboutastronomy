@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova Frontier • Design review</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;width:min(95%,1400px);background:#060d18;color:#f4faff;font:16px system-ui;padding-block:16px}header,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}h1{font-size:19px;letter-spacing:.03em}b{color:#8fe5fa}nav{justify-content:start}button{min-height:44px;padding:10px;border:1px solid #46647c;border-radius:5px;color:white;background:#0e2136;cursor:pointer;font:inherit}button[aria-pressed=true]{color:#08151e;background:#90e6ff}img{display:block;width:100%;border-radius:8px;margin:15px 0;border:1px solid #34536d}p{color:#abc6dd}
+</style>
+<header><h1>NOVA FRONTIER <b>/ Design review</b></h1>
+<nav aria-label="Screen"><button data-screen="story">Story mode</button><button data-screen="free">Free roam</button><button data-screen="race">Race mode</button></nav></header>
+<nav aria-label="Visual direction"><button data-style="cinematic">A · Cinematic orbit</button><button data-style="retro">B · Retro spaceport</button><button data-style="graphic">C · Graphic arcade</button></nav>
+<img alt="Nova Frontier preview">
+<p>Each screen shows the same launch options. Switch styles to compare the art, or switch modes to see what changes for players. These are still previews.</p>
+<script>
+let style='cinematic',screen='story'
+const buttons=document.querySelectorAll('button')
+function show(){
+  for(const b of buttons)b.setAttribute('aria-pressed',b.dataset.style===style||b.dataset.screen===screen)
+  const preview=document.querySelector('img')
+  preview.src=style+'-'+screen+'.png'
+  preview.alt=style+' design for '+screen+' mode'
+}
+for(const b of buttons)b.onclick=()=>{style=b.dataset.style||style;screen=b.dataset.screen||screen;show()}
+show()
+</script>
+</html>

@@ -1,3 +1,4 @@
+import {coverTime,crossedGateway} from './novaTactics.js';
 // Authored tasks own the reason for each flight leg, the object the HUD
 // points to, and the condition that resolves it. Movement remains in the sim.
 import {Vector3} from 'three';
@@ -12,6 +13,19 @@ const towers = [
   point('Tidewatch', -30,-96,-880), point('East saddle',350,-77,-1230),
   point('Storm mast',1020,24,-630), point('West saddle',-855,5,-720)
 ];
+const crashSite=point('Lin’s grounded fighter',440,114,-1740,85);
+
+// Switching navigation is reversible until one of the two transfers finishes.
+export function divertToLin(s){
+  if(s.mode!=='story'||s.missionIndex!==0||s.missionStatus!=='active'||s.leg!==3||s.linOutcome)return false;
+  s.divert=!s.divert;
+  s.linkTime=0;
+  s.manualTarget=false;
+  s.guide=s.divert?crashSite:towers[2];
+  s.objective=s.divert?'Restart Lin’s fighter':'Restore Storm mast · charge the convoy shields';
+  return true;
+}
+
 const corridor = [
   point('Shadow of the wreck',-485,65,-1080),
   point('Silent crossing',-220,-105,-2440),
@@ -59,11 +73,35 @@ function firstFlight(s,dt,{spawnEnemy,success,fail}) {
     }
     moveOn(s,'Iona: They jammed our alarm. Fly the ridge line and restart the four warning masts.');
   }
+  if(s.leg===3&&s.divert&&!s.linOutcome){
+    if(rendezvous(s,crashSite,dt,5,'Jump-start Lin’s fighter')){
+      s.linOutcome='wing';
+      s.linkTime=0;
+      s.message='Lin: Ignition! I owe you a flight. I’ll take Tal’s left wing tomorrow.';
+      s.powerups.push({id:'lin-cache',kind:'rapid',pos:crashSite.pos.clone()});
+      setGuide(s,towers[2],'Restore Storm mast · 3/4');
+    }
+    return;
+  }
   const tower=towers[s.leg-1];
   if(tower){
-    if(rendezvous(s,tower,dt,4,'Restore '+tower.name+' · '+s.leg+'/4')){
+    const flyby=s.leg===4;
+    if(flyby)setGuide(s,tower,'Fly through the West saddle uplink · 4/4');
+    if(flyby?nearby(s,tower,tower.radius):rendezvous(s,tower,dt,4,'Restore '+tower.name+' · '+s.leg+'/4')){
       if(s.leg===2)launchWave(s,spawnEnemy,tower.pos,[['wraith',155,60,-410]]);
-      moveOn(s,s.leg===4?'Vale: The colonies heard us. A bomber is closing on the docking arm. Get back here!':'Iona: Signal restored. Follow the amber marker to the next mast.');
+      const messages=[
+        '',
+        'Lin: East saddle calling. Is anyone still up there? My flight battery is gone.',
+        'Lin: One spare cell. Send it to Storm mast for the transports or bring it to my fighter. I can fly cover.',
+        'Iona: Storm mast is live. West saddle is the last one.',
+        'Vale: The colonies heard us. A bomber is closing on the docking arm. Get back here!'
+      ];
+      if(s.leg===3&&!s.linOutcome){
+        s.linOutcome='shield';
+        messages[3]='Lin: The cell is feeding the convoy shields. I’ll stay in the bunker and guide you to West saddle.';
+      }
+      moveOn(s,messages[s.leg]);
+      if(s.leg===3)setGuide(s,towers[2],'Restore Storm mast · charge the convoy shields');
       if(s.leg===5){
         const bomber=spawnEnemy(s,'ravager',[-110,55,-740],{id:'dock-raider',name:'Dock raider'});
         bomber.guard=landmark(s,'station').pos;
@@ -117,8 +155,10 @@ function convoy(s,dt,ops,finale) {
       if(rendezvous(s,beacon,dt,5,action))moveOn(s,'Sera: Convoy through. Cross the gateway before the aperture closes.');
     }else{
       const gate=landmark(s,'gateway');
-      setGuide(s,gate,'Escape through the Helion Gateway · '+Math.ceil(90-s.legTime)+'s');
-      if(nearby(s,gate,gate.radius))return ops.success(s);
+      if(crossedGateway(s.previousPosition,s.pos,gate.pos,s.ship.radius))return ops.success(s);
+      const aligned=s.pos.z>gate.pos.z&&Math.hypot(s.pos.x-gate.pos.x,s.pos.y-gate.pos.y)<Math.max(35,(s.pos.z-gate.pos.z)*.52);
+      const aim=aligned?{...gate,radius:1}:{...gate,name:'Gate approach',pos:new Vector3(0,20,-645),radius:55,waypoint:true};
+      setGuide(s,aim,(aligned?'Fly through the ring':'Line up with the gate')+' · '+Math.ceil(90-s.legTime)+'s');
       if(s.legTime>=90)return ops.fail(s,'The aperture closed before you crossed.');
     }
     return;
@@ -134,7 +174,7 @@ function convoy(s,dt,ops,finale) {
   if(!holding || !close || threat)return;
   if(!finale&&s.leg===1){
     const second=ops.createEntity(s,'horizon','ally',lead.pos.clone().add(new Vector3(80,5,-70)).toArray(),'escort',{
-      name:'Haven transport',maxHull:180,maxShield:130,arrived:true
+      name:'Haven transport',maxHull:180,maxShield:s.storyChoices['first-flight']==='shield'?195:130,arrived:true
     });
     formation.push(second);
   }
@@ -155,12 +195,13 @@ function convoy(s,dt,ops,finale) {
 function infiltration(s,dt,ops) {
   const wp=corridor[s.leg];
   if(wp){
-    if(s.speed>100 && !s.alarm && nearby(s,wp,500)){
-      s.alarm=true;
+    if(s.speed>100 && !s.alarm && nearby(s,wp,500) && coverTime(s,s.pos,wp.pos)===Infinity){
+      s.alarm=true;s.alarmsRaised++;
       launchWave(s,ops.spawnEnemy,wp.pos,[['wraith',110,90,-260],['wraith',-110,-15,-290]]);
-      s.message='Iona: They picked up our engine signature. Interceptors inbound!';
+      s.message='Iona: Our access code just went dead. They heard our engines. Interceptors inbound!';
     }
-    if(rendezvous(s,wp,dt,5,'Bypass sensor '+(s.leg+1)+'/3 · approach below 100')){
+    const status=s.alarmsRaised?'Code burned':'Code intact';
+    if(rendezvous(s,wp,dt,5,'Sensor '+(s.leg+1)+'/3 · '+status+' · speed ≤100')){
       s.alarm=false;
       const finalOrder=alive(find(s,'corridor-blocker'))
         ? 'Vale: Their receivers are down. Destroy the Ravager.'
@@ -192,6 +233,10 @@ function relay(s,dt,ops) {
   if(s.traceTime<=0)return ops.fail(s,'Dominion traced the upload. Follow the amber uplinks and brake inside each signal.');
   if(rendezvous(s,uplink,dt,6,'Upload '+s.leg+'/3 · trace in '+Math.ceil(s.traceTime)+'s')){
     if(s.leg===3)return ops.success(s);
+    if(s.leg===1&&s.storyChoices.shadows==='ghost'){
+      moveOn(s,'Sera: Your stolen code still works. Their first patrol just waved us through. Go!');
+      return;
+    }
     launchWave(s,ops.spawnEnemy,uplink.pos,[['wraith',-160,95,-280],['ravager',120,-70,-420]]);
     moveOn(s,s.leg===2?'Kest: One last burst and we can warn the Leviathan.':'Sera: Packet received. Move before they triangulate.');
   }
@@ -217,7 +262,9 @@ function siege(s,dt,ops) {
     const action=threat?'Shoot down torpedoes':attacker?'Intercept bombers':'Torpedoes in '+Math.max(0,Math.ceil(10-s.legTime))+'s';
     setGuide(s,threat||attacker||carrier,action+' · wave '+(s.leg+1)+'/3 · hull '+Math.ceil(100*carrier.hull/carrier.maxHull)+'%');
     if(s.salvo&&!threat&&!attacker){
-      moveOn(s,'Vale: Bring your ship alongside. We need power for the next shot.');
+      moveOn(s,['Vale: The first shot cracked their line. Bring your ship alongside to recharge us.',
+        'Iona: The coupling is melting. Stay inside the marker while I bridge it.',
+        'Vale: Last volley. Give me five seconds of power and I can open the corridor.'][s.leg]);
       s.recharging=true;
       s.objectiveProgress=s.leg*2-1;
     }
@@ -230,7 +277,8 @@ function siege(s,dt,ops) {
     carrier.shield=carrier.maxShield;
     s.shield=s.maxShield;
     launchWave(s,ops.spawnEnemy,carrier.pos,[['ravager',230,56,-440],['wraith',-230,-28,-400],['ravager',-180,140,-620]]);
-    s.message='Vale: Battery charged. Hold them off while we line up the next shot.';
+    s.powerups.push({id:'salvo-'+s.leg,kind:s.leg===1?'splitter':'rapid',pos:s.pos.clone()});
+    s.message=s.leg===1?'Iona: I split your beam. Sweep the next formation with Fan fire.':'Vale: Rapid fire online. Keep the last torpedoes off our deck.';
   }
 }
 function carrierService(s,carrier){
@@ -240,6 +288,7 @@ function carrierService(s,carrier){
 
 export function startOperation(s, mission, ops) {
   s.leg=0;s.legTime=0;s.linkTime=0;s.alarm=false;s.guide=null;
+  s.linOutcome=null;s.divert=false;s.alarmsRaised=0;
   s.gatePolicy=null;s.service=null;s.recharging=false;s.salvo=false;
   if(!mission||s.signals)return;
   // Each step ends at moveOn, except for the flagship's damage phases.
@@ -251,9 +300,16 @@ export function startOperation(s, mission, ops) {
   if(mission.kind==='arrival'||mission.kind==='escort'){
     const finale=mission.kind==='arrival';
     const leader=ops.createEntity(s,'horizon','ally',[5,-16,-90],'escort',{
-      id:'escort-transport',name:'Tal Renn',maxHull:185,maxShield:155,radius:10,
+      id:'escort-transport',name:'Tal Renn',maxHull:185,
+      maxShield:s.storyChoices['first-flight']==='shield'?220:155,radius:10,
       destination:(finale?finalPass:evacuation)[0].pos.clone(),arrived:false
     });
+    if(s.storyChoices['first-flight']==='wing'){
+      ops.createEntity(s,'spectre','ally',[-67,8,-134],'wingmate',{id:'lin-wing',name:'Lin Orra · rescue wing'});
+      s.message=finale?'Lin: I heard your voice over East saddle. Let me guide the last ship home.':'Lin: Tal, check your left. That spare cell got me airborne. I have your wing.';
+    }else if(s.storyChoices['first-flight']==='shield'){
+      s.message=finale?'Tal: That old Storm mast cell still has one crossing left in it.':'Tal: Lin is guiding us from the bunker. Her battery just added 65 shield points to each transport.';
+    }
     s.guide=leader;
     if(finale)launchWave(s,ops.spawnEnemy,leader.pos,[['ravager',135,85,-460],['wraith',-90,-50,-220]]);
   }

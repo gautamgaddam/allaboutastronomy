@@ -1,3 +1,4 @@
+import {focusBank,focusWeight} from './novaCombat.js';
 import {Matrix4,Quaternion, Vector3} from 'three';
 import {cameraClearance} from './novaSim.js';
 
@@ -7,7 +8,7 @@ const north = new Quaternion().setFromAxisAngle(new Vector3(1,0,0),-Math.PI/2);
 
 // Coordinated bank is a rotation about the nose. It never steers weapons or changes thrust.
 export function hullAttitude(state, result, reduced=false) {
-  return result.copy(state.q).multiply(bank.setFromAxisAngle(axisZ,(state.bank||0)*(reduced?.25:1)));
+  return result.copy(state.q).multiply(bank.setFromAxisAngle(axisZ,(state.bank||0)*(reduced?.25:1)+(reduced?0:focusBank(state)*.22)));
 }
 
 // Interpolate a ship-relative boom. A world-space lerp makes the hull pulse
@@ -35,8 +36,9 @@ export function createFlightCamera(camera, animate=false) {
     const t=transition*transition*(3-2*transition);
     zoom+=(boundZoom(requestedZoom)-zoom)*(snap?1:1-Math.exp(-dt*10));
     thrust+=((state.boosting?1:0)-thrust)*(1-Math.exp(-dt*5));
+    const cinematic=!instant&&!overhead;
     if(camera.updateProjectionMatrix){
-      let fov=(cockpit?77-42*(zoom-1):overhead?51:64)+(instant||overhead?0:thrust*5);
+      let fov=(cockpit?77-42*(zoom-1):overhead?51:64)+(instant||overhead?0:thrust*5-focusWeight(state)*4);
       if(t<1)fov=fromFov+(fov-fromFov)*t;
       if(Math.abs(camera.fov-fov)>.001){camera.fov=fov;camera.updateProjectionMatrix();}
     }
@@ -48,6 +50,11 @@ export function createFlightCamera(camera, animate=false) {
     else if(cockpit)focus.copy(offset).addScaledVector(forward.set(0,0,-1).applyQuaternion(state.q),110);
     else focus.set(0,.5,-Math.max(25,size*.7)).applyQuaternion(state.q);
     const targetUp=forward.set(0,1,0).applyQuaternion(overhead?north:cockpit?attitude:state.q);
+    // Roll around the viewing axis without moving the reticle off target.
+    if(cinematic&&state.mode==='story'){
+      const tilt=cockpit?-focusBank(state)*.15:(state.bank||0)*.18+focusBank(state)*.09;
+      targetUp.applyAxisAngle(axis.copy(offset).sub(focus).normalize(),tilt);
+    }
     if(previous<1){
       // Rotate the full camera frame, including roll. A plain up-vector lerp
       // becomes singular when entering the north-up view while flying south.

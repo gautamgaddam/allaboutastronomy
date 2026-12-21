@@ -139,6 +139,19 @@ export function prepareRace(s,spawn){
   s.guide=gates[0];s.target=s.guide.pos;s.targetId=s.guide.id;
   s.powerups=[];s.landmarks=[];s.objective='Follow the glowing gates';
 }
+// A gate is a disk. Test its plane at the instant of crossing, even if
+// the step ends outside the gate. Starting behind the plane earns no credit.
+const previousRival=new Vector3();
+function clearedGate(from,to,gate){
+  const t=(from.z-gate.z)/(from.z-to.z);
+  return delta.lerpVectors(from,to,t).distanceToSquared(gate)<=GATE_RADIUS**2;
+}
+function retryGate(body,gate){
+  body.pos.copy(gate);
+  body.pos.z+=103;
+  body.velocity.set(0,0,0);
+  body.q.identity();
+}
 function flyRival(r,gate,dt,time){
   const path=delta.copy(gate.pos).sub(r.pos);
   path.x+=r.lane;
@@ -161,9 +174,11 @@ export function guideRace(s,keys,dt){
   for(const rival of r.racers){
     if(rival.finished)continue;
     const gate=r.gates[rival.gate];
+    previousRival.copy(rival.pos);
     flyRival(rival,gate,dt,r.elapsed);
-    if(rival.pos.z<=gate.pos.z&&rival.pos.distanceTo(gate.pos)<GATE_RADIUS){
-      if(++rival.gate===r.gates.length)rival.finished=r.elapsed;
+    if(previousRival.z>gate.pos.z&&rival.pos.z<=gate.pos.z){
+      if(!clearedGate(previousRival,rival.pos,gate.pos))retryGate(rival,gate.pos);
+      else if(++rival.gate===r.gates.length)rival.finished=r.elapsed;
     }
   }
 }
@@ -171,8 +186,7 @@ export function scoreRace(s,previous){
   const r=s.race,gate=s.guide.pos;
   const passed=previous.z>gate.z&&s.pos.z<=gate.z;
   if(passed){
-    const cross=delta.lerpVectors(previous,s.pos,(previous.z-gate.z)/(previous.z-s.pos.z));
-    if(cross.distanceTo(gate)<=GATE_RADIUS){
+    if(clearedGate(previous,s.pos,gate)){
       r.index++;s._events.push({type:'scan'});
       if(r.index===r.gates.length){
         r.place=1+r.racers.filter(e=>e.finished).length;
@@ -186,7 +200,7 @@ export function scoreRace(s,previous){
       }
       s.guide=r.gates[r.index];s.target=s.guide.pos;s.targetId=s.guide.id;
     }else{
-      s.pos.copy(gate);s.pos.z+=103;s.velocity.set(0,0,0);s.q.identity();
+      retryGate(s,gate);
       s.angularVelocity.set(0,0,0);s.aimOffset.set(0,0,0);s.speed=0;
       r.missedUntil=r.elapsed+1.8;
     }
