@@ -15,8 +15,9 @@ import {SAVE_KEY, DEFAULT_PROGRESS, normalizeProgress, mergeProgress} from './no
 import {boundZoom} from './novaCamera.js';
 import {createRadar,lockInfo} from './novaRadar.js';
 import './nova.css';
-
 import './novaActivities.css';
+
+const Championship=React.lazy(()=>import('./racing/Championship.jsx'));
 
 function readSave() {
   try {
@@ -79,6 +80,10 @@ function Menu({save,onLaunch,onExit,pilot,savePilot}) {
     const visible = shipsInFilter(group);
     if (!visible.some(candidate => candidate.id === shipId)) setShip(visible[0].id);
   }
+  const [championship,setChampionship]=useState(false);
+  if(championship)return <React.Suspense fallback={<main className="nf-menu">Loading Helion Championship…</main>}>
+    <Championship exit={()=>setChampionship(false)}/>
+  </React.Suspense>;
   const canLaunch=!!ship.playable;
   return <main className="nf-menu">
     <HangarView shipId={shipId} paint={pilot.paint}/>
@@ -91,7 +96,8 @@ function Menu({save,onLaunch,onExit,pilot,savePilot}) {
       <div className="nf-mode-list" aria-label="Game mode">
         <button className={mode==='story'?'selected':''} onClick={()=>setMode('story')}><b>Story mode</b></button>
         <button className={mode==='free'?'selected':''} onClick={()=>setMode('free')}><b>Free roam</b></button>
-        <button className={mode==='race'?'selected':''} onClick={()=>setMode('race')}><b>Race</b></button>
+        <button className={mode==='race'?'selected':''} onClick={()=>setMode('race')}><b>Gate run</b></button>
+        <button className="nf-championship" onClick={()=>setChampionship(true)}><b>Race mode</b></button>
       </div>
       {mode==='story'&&<label className="nf-chapter">Chapter<select value={chapter} onChange={e=>setChapter(+e.target.value)}>{MISSIONS.map((m,i)=><option key={i} value={i} disabled={i>save.unlocked}>{i+1}. {m.title||m.name}{i>save.unlocked?' · Locked':''}</option>)}</select></label>}
       {mode==='race'&&<label className="nf-chapter">Course<select value={course} onChange={e=>setCourse(+e.target.value)}>{PORTS.map((port,i)=><option value={i} key={port.name}>{port.course}{pilot.best[i]?' · '+pilot.best[i].toFixed(2)+' s':''}</option>)}</select></label>}

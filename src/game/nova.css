@@ -422,3 +422,8 @@
  .nf-clean .nf-flight-bottom .nf-meters{width:68px}
  .nf-clean .nf-meter>div{font-size:10px}
 }
+
+.nf-menu .nf-mode-list:has(.nf-championship){grid-template-columns:1.13fr 1fr .86fr 1.06fr;gap:4px}
+.nf-menu .nf-mode-list:has(.nf-championship) button{font-size:clamp(11px,1vw,13px);padding-inline:1px}
+.nf-menu .nf-championship{color:#85ffec;border-color:#4aaaab;background:#112932}
+.nf-menu .nf-championship:hover{background:#1d4652}

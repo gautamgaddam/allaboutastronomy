@@ -1,0 +1,634 @@
+import React, {useEffect, useRef, useState} from 'react';
+import {
+  RACE_KEY,
+  available,
+  CRAFT,
+  PARTS,
+  SLOTS,
+  clock,
+  stats,
+  loadGarage,
+  normalizeGarage,
+  recordFinish,
+} from './garage.js';
+import {TRACKS, circuit, clamp, FORK, MERGE, GATES, sample} from './tracks.js';
+import {createRace, advanceRace, raceHUD, LAPS} from './sim.js';
+import {raceWorld, preview} from './renderer.js';
+import {raceAudio} from './audio.js';
+import './championship.css';
+
+const labels = ['Coast podium', 'Canyon podium', 'Circuit podium', 'Helion Cup'];
+const ordinal = (n) => n + (['', 'st', 'nd', 'rd'][n] || 'th');
+const mapPaths = new Map();
+function CourseMap({id, race}) {
+  const track = circuit(id);
+  if (!mapPaths.has(id)) {
+    let path = '';
+    for (let s = 0; s < track.length; s += 20) {
+      const {x, z} = sample(track, s);
+      path += (s ? 'L' : 'M') + Math.round(x) + ' ' + Math.round(z);
+    }
+    mapPaths.set(id, path + 'Z');
+  }
+  return (
+    <svg viewBox="-220 -1820 2120 2660" aria-hidden="true" className="hr-map">
+      <path d={mapPaths.get(id)} fill="none" stroke="currentColor" strokeWidth="74" strokeLinejoin="round" />
+      <path stroke="currentColor" strokeWidth="42" d={'M0 -' + FORK + 'V-' + MERGE} />
+      <path stroke="#fff" strokeWidth="75" d="M-152 0h304" />
+      {race &&
+        race.racers
+          .slice()
+          .reverse()
+          .map((r) => {
+            const f = sample(track, r.s, r.express);
+            return (
+              <circle
+                key={r.id}
+                cx={f.x}
+                cy={f.z}
+                r={r.id ? 83 : 144}
+                stroke="#201625"
+                strokeWidth="27"
+                fill={r.id ? '#fff' : '#ffcc47'}
+              />
+            );
+          })}
+    </svg>
+  );
+}
+function turntableLabel(id) {
+  return 'R-0' + (id + 1) + ' ' + CRAFT[id].name;
+}
+function Turntable({id, reduced}) {
+  const canvas = useRef();
+  useEffect(() => preview(canvas.current, id, reduced), [id, reduced]);
+  return (
+    <div className="hr-pad">
+      <span aria-hidden="true">0{id + 1}</span>
+      <canvas ref={canvas} aria-label={CRAFT[id].name + ' hover racer, drag to rotate'} />
+      <small>↔ Drag to rotate</small>
+    </div>
+  );
+}
+
+function Garage({profile, save, track, setTrack, start, exit}) {
+  const [inspect, setInspect] = useState(profile.craft);
+  const [tuning, setTuning] = useState(false);
+  const craft = stats(inspect, profile.parts),
+    owned = available(profile.tier, inspect);
+  const current = stats(profile.craft, profile.parts);
+  const stage = TRACKS[track];
+  return (
+    <main className="hr hr-lobby" style={{'--paint': craft.color}}>
+      <div className="hr-frame">
+        <header>
+          <div className="hr-kicker">
+            <i /> NOVA FRONTIER <em>/</em> RACE MODE
+          </div>
+          <button onClick={exit} aria-label="Hangar">
+            ← Hangar
+          </button>
+        </header>
+        <div className="hr-intro">
+          <h1>
+            Helion <span>Championship</span>
+          </h1>
+          <strong>
+            {profile.tier === 4
+              ? '★ Helion Cup won'
+              : profile.tier >= 2
+              ? 'Win the final for the cup'
+              : 'Finish top 3 to advance'}
+          </strong>
+        </div>
+        <div className="hr-layout">
+          <section className="hr-left">
+            <div className="hr-tabs">
+              <button aria-pressed={!tuning} onClick={() => setTuning(false)}>
+                Circuits
+              </button>
+              <button aria-pressed={tuning} onClick={() => setTuning(true)}>
+                Performance parts
+              </button>
+            </div>
+            {!tuning ? (
+              <>
+                {TRACKS.map((c, i) => {
+                  const record = profile.records[i],
+                    open = i <= profile.tier;
+                  return (
+                    <button
+                      className="hr-course"
+                      key={c.name}
+                      style={{'--tint': c.color}}
+                      disabled={!open}
+                      aria-pressed={i === track}
+                      onClick={() => setTrack(i)}
+                    >
+                      <CourseMap id={i} />
+                      <span>
+                        <small>
+                          0{i + 1} / {c.level}
+                        </small>
+                        <b>{c.name}</b>
+                        <small>
+                          {!open
+                            ? 'Requires ' + labels[i - 1]
+                            : record
+                            ? 'Best ' + ordinal(record.place) + ' · ' + clock(record.time)
+                            : '3 laps · No record'}
+                        </small>
+                      </span>
+                      <strong>{!open ? '◇' : record?.place === 1 ? '★' : '›'}</strong>
+                    </button>
+                  );
+                })}
+                <div className="hr-tip">
+                  <b>{stage.shortcut}</b> · Take the narrow left split. {stage.tip}
+                </div>
+              </>
+            ) : (
+              <div className="hr-parts">
+                <p>One part per slot. Select again to remove.</p>
+                {SLOTS.map((slot) => (
+                  <section key={slot}>
+                    <small>{slot}</small>
+                    {PARTS.filter((p) => p.slot === slot).map((p) => {
+                      const on = profile.parts[slot] === p.id,
+                        locked = profile.tier < p.tier;
+                      return (
+                        <button
+                          key={p.id}
+                          disabled={locked}
+                          aria-pressed={on}
+                          onClick={() => save({...profile, parts: {...profile.parts, [slot]: on ? null : p.id}})}
+                        >
+                          <span>
+                            {on ? '✓ ' : ''}
+                            {p.name}
+                          </span>
+                          <small>{locked ? labels[p.tier - 1] : p.effect}</small>
+                        </button>
+                      );
+                    })}
+                  </section>
+                ))}
+              </div>
+            )}
+          </section>
+          <section className="hr-bay">
+            <div className="hr-craft-title">
+              <h2>{turntableLabel(inspect)}</h2>
+              <small>{owned ? craft.type : 'Unlock · ' + labels[inspect === 3 ? 3 : inspect - 1]}</small>
+            </div>
+            <Turntable id={inspect} reduced={profile.reduced} />
+            <div className="hr-specs">
+              {[
+                ['Speed', 'speed', 120],
+                ['Thrust', 'thrust', 55],
+                ['Steering', 'turn', 130],
+                ['Boost', 'duration', 7.5],
+              ].map(([label, key, max]) => (
+                <div key={key}>
+                  <small>
+                    {label} <b>{+craft[key].toFixed(1)}</b>
+                  </small>
+                  <div>
+                    <i style={{width: (craft[key] * 100) / max + '%'}} />
+                  </div>
+                  {!owned && <small>{(craft[key] - current[key]).toFixed(1)} vs equipped</small>}
+                </div>
+              ))}
+            </div>
+            <div className="hr-picks">
+              {CRAFT.map((c, i) => (
+                <button
+                  key={i}
+                  aria-pressed={inspect === i}
+                  onClick={() => {
+                    setInspect(i);
+                    if (available(profile.tier, i)) save({...profile, craft: i});
+                  }}
+                >
+                  <small>{available(profile.tier, i) ? (profile.craft === i ? 'Equipped' : 'Select') : 'Locked'}</small>
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+        <footer>
+          <div className="hr-level">
+            {['easy', 'medium', 'hard'].map((d) => (
+              <button key={d} aria-pressed={profile.difficulty === d} onClick={() => save({...profile, difficulty: d})}>
+                {d}
+              </button>
+            ))}
+          </div>
+          <button className="hr-primary" onClick={start}>
+            Race {stage.name} →
+          </button>
+        </footer>
+        <div className="hr-foot">
+          <span>
+            {CRAFT[profile.craft].name} · {Object.keys(profile.parts).length}/3 parts · 7 rivals · 3 laps
+          </span>
+          <label>
+            <input
+              type="checkbox"
+              checked={profile.reduced}
+              onChange={() => save({...profile, reduced: !profile.reduced})}
+            />{' '}
+            Reduced motion
+          </label>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+const driving = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' ', 'r'];
+function Controls({state, auto, toggle}) {
+  function steer(e) {
+    const box = e.currentTarget.getBoundingClientRect();
+    const value = clamp(((e.clientX - box.left) / box.width) * 2 - 1, -1, 1);
+    state.current.axis = value;
+    e.currentTarget.style.setProperty('--x', value * 60 + '%');
+  }
+  const hold = (key, label) => (
+    <button
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        state.current.touch.add(key);
+      }}
+      onLostPointerCapture={() => state.current.touch.delete(key)}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="hr-touch">
+      <div
+        className="hr-stick"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          steer(e);
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) steer(e);
+        }}
+        onLostPointerCapture={(e) => {
+          state.current.axis = 0;
+          e.currentTarget.style.setProperty('--x', '0%');
+        }}
+      >
+        <span>‹</span>
+        <b>Steer</b>
+        <span>›</span>
+      </div>
+      <div className="hr-pedals">
+        <button onClick={toggle} aria-pressed={auto}>
+          Auto {auto ? 'on' : 'off'}
+        </button>
+        {hold('w', 'Gas')}
+        {hold(' ', 'Drift')}
+        {hold('s', 'Brake')}
+        {hold('shift', 'Boost')}
+      </div>
+    </div>
+  );
+}
+function Cockpit({hud}) {
+  return (
+    <svg viewBox="0 0 1200 330" preserveAspectRatio="none" className="hr-canopy" aria-hidden="true">
+      <path fill="#0d1024" d="M0 0 185 163 360 192 444 260H756L840 192 1015 163 1200 0V330H0Z" />
+      {[1, -1].map((sign) => (
+        <g key={sign} transform={sign === 1 ? '' : 'translate(1200 0) scale(-1 1)'}>
+          <path fill="#383e57" d="M0 10 178 165 311 190 394 280H0Z" />
+          <path fill="#919ab0" d="M0 10 178 165 324 189 346 205 174 177Z" />
+          <path fill="#242437" d="M0 31 153 176 128 224 0 164Z" />
+          <path fill="#0d1625" stroke="#616b86" strokeWidth="4" d="M186 197 318 217 368 277H153Z" />
+          <path fill="none" stroke="#7af2ef" strokeWidth="4" d="M3 45 137 179 125 193" />
+          {Array.from({length: 8}, (_, i) => (
+            <path
+              key={i}
+              d={'M' + (190 + i * 17) + ' 262v-' + (45 - i * 3)}
+              strokeWidth="11"
+              stroke={
+                i < (sign === 1 ? hud.speed / 17 : hud.heat / 13) ? (sign === 1 ? '#60efea' : '#ff9943') : '#3d4058'
+              }
+            />
+          ))}
+          <path fill="#505b71" d="M0 260 142 270 101 297H0Z" />
+          <path fill="#41202b" stroke="#ffbb4f" strokeWidth="3" d="M356 207 406 250 398 262 342 207Z" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+function Race({race, profile, finish, retry, back, save}) {
+  const sky = useRef(),
+    canvas = useRef(),
+    runtime = useRef({paused: false, cockpit: false, auto: false, axis: 0, keys: new Set(), touch: new Set()});
+  const [touch, setTouch] = useState(() => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0);
+  const [paused, setPaused] = useState(false),
+    [cockpit, setCockpit] = useState(false),
+    [auto, setAuto] = useState(false);
+  const [hud, setHud] = useState(() => raceHUD(race)),
+    [compat, setCompat] = useState(false);
+  const cfg = useRef(profile);
+  cfg.current = profile;
+  const live = runtime.current;
+  function clear() {
+    live.keys.clear();
+    live.touch.clear();
+    live.axis = 0;
+  }
+  function pause(on) {
+    live.paused = on;
+    setPaused(on);
+    clear();
+    if (!on) live.audio?.unlock();
+  }
+  function view() {
+    live.cockpit = !live.cockpit;
+    setCockpit(live.cockpit);
+  }
+  function toggle() {
+    live.auto = !live.auto;
+    setAuto(live.auto);
+  }
+  function recover() {
+    live.recover = true;
+    pause(false);
+  }
+  useEffect(() => {
+    const renderer = raceWorld(canvas.current, sky.current, race);
+    setCompat(renderer.compat);
+    try {
+      live.audio = raceAudio(profile.craft, profile.muted);
+    } catch {
+      /* Audio is optional. */
+    }
+    const down = (e) => {
+      const k = e.key.toLowerCase();
+      if (e.metaKey || e.altKey || e.ctrlKey) return;
+      if (k === 'p' || k === 'escape') {
+        if (!e.repeat) pause(!live.paused);
+        return;
+      }
+      if (live.paused) return;
+      if (k === 'z' && !e.repeat) view();
+      if (driving.includes(k)) {
+        e.preventDefault();
+        live.keys.add(k);
+      }
+    };
+    const up = (e) => live.keys.delete(e.key.toLowerCase());
+    const blur = () => pause(true);
+    const visibility = () => {
+      if (document.hidden) blur();
+    };
+    const unlock = () => live.audio?.unlock();
+    const listeners = [
+      [window, 'keydown', down],
+      [window, 'keyup', up],
+      [window, 'blur', blur],
+      [document, 'visibilitychange', visibility],
+      [window, 'pointerdown', unlock],
+      [window, 'keydown', unlock],
+    ];
+    listeners.forEach(([el, name, fn]) => el.addEventListener(name, fn));
+    let last = 0,
+      updated = -100,
+      raf;
+    const has = (k) => live.keys.has(k) || live.touch.has(k);
+    function loop(now) {
+      const elapsed = last ? (now - last) / 1000 : 0;
+      last = now;
+      if (!live.paused) {
+        const tick = race.tick;
+        advanceRace(race, elapsed, {
+          throttle: live.auto || has('w') || has('arrowup'),
+          brake: has('s') || has('arrowdown'),
+          steer: live.axis || Number(has('d') || has('arrowright')) - Number(has('a') || has('arrowleft')),
+          drift: has(' '),
+          boost: has('shift'),
+          reset: has('r') || live.recover,
+        });
+        if (tick !== race.tick) live.recover = false;
+      }
+      live.audio?.update(race, live.paused, cfg.current.muted);
+      if (!live.paused || updated < 0) {
+        renderer.render(live.cockpit, cfg.current.reduced);
+        if (now - updated >= 65) {
+          setHud(raceHUD(race));
+          updated = now;
+        }
+      }
+      if (race.done) {
+        finish(raceHUD(race));
+        return;
+      }
+      raf = requestAnimationFrame(loop);
+    }
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      renderer.dispose();
+      live.audio?.dispose();
+      listeners.forEach(([el, name, fn]) => el.removeEventListener(name, fn));
+    };
+  }, [race]);
+  return (
+    <main className="hr hr-race">
+      <canvas className="hr-sky" ref={sky} />
+      <canvas className="hr-scene" ref={canvas} aria-label={race.track.name + ' hover race'} />
+      {cockpit && <Cockpit hud={hud} />}
+      <div className="hr-racetop">
+        <div className="hr-score">
+          <strong>
+            {hud.place}
+            <small>/8</small>
+          </strong>
+          <div>
+            <b>
+              LAP {hud.lap}/{LAPS}
+            </b>
+            <small>
+              Gate {hud.gate}/{GATES}
+            </small>
+          </div>
+        </div>
+        <div className="hr-timer">
+          {clock(hud.time)}
+          <small>{hud.hint}</small>
+        </div>
+        <div className="hr-commands">
+          <button onClick={view} aria-label="Switch race camera">
+            {cockpit ? 'FPP' : 'TPP'}
+          </button>
+          <button onClick={() => pause(true)} aria-label="Pause race">
+            Ⅱ
+          </button>
+        </div>
+      </div>
+      <div className="hr-radar">
+        <CourseMap id={race.track.id} race={race} />
+        <small>{hud.rival}</small>
+      </div>
+      {!paused && hud.count >= 0 && (
+        <div className="hr-count">
+          <strong>{hud.count || 'GO'}</strong>
+          <span>
+            {touch ? 'Hold Gas or tap Auto to drive' : 'W / ↑ Accelerate · A D Steer · Shift Boost · Space Drift'}
+          </span>
+        </div>
+      )}
+      <div className={'hr-dash' + (hud.locked ? ' hot' : '')}>
+        <div>
+          <b>{hud.speed}</b>
+          <small>Speed</small>
+        </div>
+        <div>
+          <small>
+            {hud.locked ? 'Cooling' : hud.boost ? 'Boosting' : hud.drift ? 'Drifting' : 'Boost ready'} · {hud.heat}%
+            heat
+          </small>
+          <div>
+            <i style={{width: hud.heat + '%'}} />
+          </div>
+        </div>
+      </div>
+      {touch && !paused && <Controls state={runtime} auto={auto} toggle={toggle} />}
+      {paused && (
+        <div className="hr-overlay">
+          <section role="dialog" aria-label="Race paused">
+            <small>
+              {race.track.name} · {compat ? 'Compatibility' : '3D graphics'}
+            </small>
+            <h2>Race paused</h2>
+            <p>
+              W / ↑ Accelerate · A D / ← → Steer · S / ↓ Brake · Shift Boost · Space + steer Drift · Z View · R Recover
+            </p>
+            <p>
+              {race.track.tip} {touch ? 'Drag the steering pad and hold Gas or tap Auto.' : ''}
+            </p>
+            <div className="hr-actions">
+              <button className="hr-primary" onClick={() => pause(false)}>
+                Resume race
+              </button>
+              <button onClick={recover}>Recover +2s</button>
+              <button onClick={retry}>Restart race</button>
+              <button onClick={() => save({...profile, muted: !profile.muted})}>
+                {profile.muted ? 'Enable sound' : 'Mute sound'}
+              </button>
+              <button
+                onClick={() => {
+                  if (live.auto) toggle();
+                  setTouch(!touch);
+                }}
+              >
+                {touch ? 'Hide' : 'Show'} touch controls
+              </button>
+              <button onClick={() => save({...profile, reduced: !profile.reduced})}>
+                Reduced motion {profile.reduced ? 'on' : 'off'}
+              </button>
+              <button onClick={back}>Racing garage</button>
+            </div>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+export default function Championship({exit}) {
+  const [profile, setProfile] = useState(loadGarage);
+  const [track, setTrack] = useState(() => Math.min(profile.tier, 2));
+  const [race, setRace] = useState(null),
+    [result, setResult] = useState(null),
+    [local, setLocal] = useState(true);
+  const current = useRef(profile),
+    run = useRef(0);
+  function save(data) {
+    const next = normalizeGarage(data);
+    current.current = next;
+    setProfile(next);
+    try {
+      localStorage.setItem(RACE_KEY, JSON.stringify(next));
+      setLocal(true);
+    } catch {
+      setLocal(false);
+    }
+  }
+  function start(index = track) {
+    run.current++;
+    setTrack(index);
+    setRace(createRace(index, profile));
+    setResult(null);
+  }
+  function finish(hud) {
+    const old = current.current;
+    const next = recordFinish(old, track, hud.place, hud.time);
+    save(next);
+    setResult({...hud, old: old.tier, record: hud.time < (old.records[track]?.time ?? Infinity)});
+    setRace(null);
+  }
+  const back = () => {
+    setRace(null);
+    setResult(null);
+  };
+  const again = () => start();
+  return (
+    <>
+      {!local && (
+        <small className="hr-storage" role="status">
+          Storage unavailable · Progress lasts until you leave Race mode
+        </small>
+      )}
+      {race ? (
+        <Race key={run.current} race={race} profile={profile} finish={finish} save={save} retry={again} back={back} />
+      ) : result ? (
+        <main className="hr hr-results">
+          <section>
+            <div className="hr-kicker">Helion Championship / {TRACKS[track].name}</div>
+            <h1>{track === 2 && result.place === 1 ? '★ Helion Cup' : ordinal(result.place) + ' place'}</h1>
+            <h2>
+              {clock(result.time)} {result.record && <small>Personal best</small>}
+            </h2>
+            <p>
+              {result.place > 3
+                ? 'Finish in the top three to earn a podium.'
+                : track === 2
+                ? result.place === 1
+                  ? 'Championship won!'
+                  : 'Win the final to lift the cup.'
+                : 'Qualified for ' + TRACKS[track + 1].name}
+            </p>
+            {profile.tier > result.old && (
+              <p>
+                Unlocked ·{' '}
+                {[
+                  ...CRAFT.filter((_, i) => available(profile.tier, i) && !available(result.old, i)).map((c) => c.name),
+                  ...PARTS.filter((p) => p.tier > result.old && p.tier <= profile.tier).map((p) => p.name),
+                ].join(' · ')}
+              </p>
+            )}
+            <div className="hr-actions">
+              {track < 2 && result.place <= 3 && (
+                <button className="hr-primary" onClick={() => start(track + 1)}>
+                  Next circuit →
+                </button>
+              )}
+              <button onClick={again}>Retry</button>
+              <button onClick={back}>Racing garage</button>
+              <button onClick={exit}>Hangar</button>
+            </div>
+          </section>
+        </main>
+      ) : (
+        <Garage profile={profile} save={save} track={track} setTrack={setTrack} start={again} exit={exit} />
+      )}
+    </>
+  );
+}

@@ -12,7 +12,17 @@ Milestone 1 is implemented: Kade's route is saved and restored, co-op hits use s
 
 The galaxy map links the three fictional sectors in free roam. A jump or assisted landing temporarily controls the ship and suppresses weapons. Each sector has a marked landing pad and a top-down rover area with three one-time crystal rewards. Travel and exploration leave campaign checkpoints intact.
 
-Races use the fixed flight clock, a countdown, three computer pilots and nine gates. Test crossings across the entire simulation step, recover missed gates and award stars once at the finish. Junior Pilot assists steering and protects the ship while leaving mission objectives active. Keep race times, stars, cosmetics and upgrades local to the pilot. Exclude solo modifiers from co-op.
+Gate runs use the fixed flight clock, a countdown, three computer pilots and nine gates. Test crossings across the entire simulation step, recover missed gates and award stars once at the finish. Junior Pilot assists steering and protects the ship while leaving mission objectives active. Keep race times, stars, cosmetics and upgrades local to the pilot. Exclude solo modifiers from co-op.
+
+## Phase 2A · Helion Championship
+
+See the [Phase 2B racing proposal](HELION_RACING_PLAN.md) for the measured difficulty gaps, tactical power-ups and longer league. Use the [race balance skill](../.agents/skills/nova-race-balance/SKILL.md) to reproduce the comparisons.
+
+Race mode loads the independent `src/game/racing/` module from the hangar. Its own 60 Hz simulator drives the player and seven rivals. Three laps require 42 ordered gate crossings. Main and shortcut lanes share checkpoint progress. Crossing the finish line resolves placing by fractional tick. Podiums unlock the next circuit and free performance parts. First place on Helion earns the cup. Best results determine unlocks, so retries cannot duplicate rewards or erase earlier achievements. Only finished races update records. Local racing settings and equipment use a separate save.
+
+Thrust follows Newton’s second law in fictional distance units per second squared with unit mass. A damped spring targets 1.7 units of clearance above the banked surface. Magnetic ramps use a downward acceleration of 42 units per second squared while airborne. Track-relative heading assistance, lateral damping, speed limits, corner drift, bounded heat and a two-second recovery are arcade rules. Rail contact slows and deflects vehicles. Both graphics paths use the same spline samples and obstacle bounds. Crowd, rock and building details outside the rails are scenery.
+
+Verify identical fixed-step results at 30, 60 and 120 Hz, every AI finish, stock Swift victories, branch recovery, heat bounds, unlocks and save isolation. Check both views and graphics modes with keyboard and touch. Use human trials for difficulty and the three-to-five-minute race target. Online racing and ghost replays remain future work.
 
 ## Flight and terrain
 

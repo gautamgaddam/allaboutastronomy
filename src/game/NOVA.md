@@ -4,10 +4,21 @@ An original space-opera game integrated at `/game`. The game uses Three.js for i
 
 ## Solo adventures
 
-- Turn on Junior Pilot in the hangar for automatic targeting and fire, damage protection, steering help in races and short robot hints. Story objectives still matter. Spoken tips depend on local English voice support.
-- Select Race and a course. Fly through nine green gates in order against three rivals. Miss a gate and you get another approach. Hold Boost on straight sections. Junior Pilot can steer the course for you.
+- Turn on Junior Pilot in the hangar for automatic targeting and fire, damage protection, steering help in Gate run and short robot hints. Story objectives still matter. Spoken tips depend on local English voice support.
+- Select **Gate run** and a course. Fly through nine green gates in order against three rivals. Miss a gate and you get another approach. Hold Boost on straight sections. Junior Pilot can steer the course for you.
 - In Free roam, open Galaxy map (G), choose one of three sectors and jump. Within 650 units of the marked pad, use Land (L). Tap a crystal or drive the rover with the arrow keys or WASD. Take off to resume flight.
-- Each new crystal earns two stars. First chapter clears earn three. Races award one to four per finish. In Garage choose a fleet paint scheme and buy up to three engine, shield or blaster levels for 3, 5 and 7 stars. Progress and course records stay in this browser, separate from the campaign save. Co-op uses standard ship stats.
+- Each new crystal earns two stars. First chapter clears earn three. Gate runs award one to four per finish. In Garage choose a fleet paint scheme and buy up to three engine, shield or blaster levels for 3, 5 and 7 stars. Progress and course records stay in this browser, separate from the campaign save. Co-op uses standard ship stats.
+
+## Race mode · Helion Championship
+
+Select **Race mode** in the hangar. Choose your difficulty and press **Race Elysium Coast**. Steer through three laps against seven rivals. A top-three finish on the Coast opens Vesper Canyon and the Vortex. A podium in the Canyon opens Helion Circuit and the Striker. Finish in the top three there to earn the boost core. Win the final to claim the Helion Cup, the Zenith and the championship chassis.
+
+- Hold W or ↑ to accelerate. Steer with A/D or ←/→. Hold Space while turning to drift. Brake with S or ↓. On touchscreens, drag the steering pad, hold Gas or enable Auto for continuous throttle.
+- Shift boosts speed by up to 35%. At full heat the boost cuts out until heat falls to 40%. The Coast’s blue sections double cooling. Dodge striped mine barriers in the Canyon. On Helion, prepare for heat fields and launch ramps.
+- Try the narrow left passage before the first gate. It rejoins the main road. Scraping a rail bleeds speed. R returns you to the last checkpoint with a two-second delay.
+- Z switches cockpit and chase views. Pause with P or Escape for recovery, retry, sound, reduced motion and touch controls.
+- Drag the garage preview to rotate it. Select an unlocked vehicle to equip it. Performance parts are free. Choose one per slot and select it again to remove it. Locked vehicles can be previewed.
+- Results, personal bests and equipment stay in this browser under `nova-frontier-racing-v1`. Gate run stars, Junior Pilot, ship upgrades, Free roam and campaign saves are independent. Leaving mid-race loses that attempt. Races restart on the grid.
 
 ## Play
 

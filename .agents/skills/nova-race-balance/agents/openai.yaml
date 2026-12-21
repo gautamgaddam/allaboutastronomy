@@ -1,0 +1,4 @@
+interface:
+  display_name: "Nova Racing Development and Balance"
+  short_description: "Test hover racing AI, handling, pickups and progression"
+  default_prompt: "Use $nova-race-balance to measure Nova Frontier race difficulty and verify changes to tracks, power-ups and rewards."
