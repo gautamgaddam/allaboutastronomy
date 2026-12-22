@@ -32,7 +32,6 @@
 .nh-head{display:grid;grid-template-columns:1fr auto 1fr;border-bottom:1px solid var(--line);min-height:clamp(76px,10.5dvh,116px)}
 .nh-brand{gap:12px;width:fit-content;font:italic 800 26px/.86 var(--display);letter-spacing:.08em}
 .nh-brand svg{width:45px;color:var(--accent)}
-.nh-brand b{display:block;font:700 11px/1.2 var(--label);letter-spacing:.21em}
 .nh-actions{justify-self:end;gap:clamp(12px,2vw,38px);font-weight:600;font-size:15px}
 .nh-actions strong{font-family:var(--label);color:var(--accent)}
 .nh-actions button:last-child{width:44px}
@@ -143,7 +142,6 @@
   .nh-head{min-height:66px}
   .nh-brand svg{width:34px}
   .nh-brand{font-size:22px;gap:7px}
-  .nh-brand b{font-size:9px}
   .nh-actions{font-size:14px;gap:6px}
   .nh-stage{grid-template-columns:46% 54%}
   .nh-context:before,.nh-settings .nh-icon:first-child,.nh-change .nh-icon{display:none}
@@ -216,3 +214,8 @@
   .nh-ships button{font-size:12px}
   .nh-ships .nh-stats{font-size:10px}
 }
+.nh-race-preview{display:flex;align-items:center;gap:16px;font:700 13px/1.6 var(--label);text-transform:uppercase;letter-spacing:.08em;margin:12px 0 20px}
+.nh-race-preview b{color:var(--accent);font-size:17px}
+.nh-race-preview .hr-map{width:54px;height:60px;color:#86f4ed}
+.nh-circuit .nh-model .hr-pad small{right:10%}
+@media(max-height:570px){.nh-race-preview{display:none}}

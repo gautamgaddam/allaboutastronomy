@@ -1,4 +1,6 @@
 export const RACE_KEY = 'nova-frontier-racing-v1';
+export const LEVELS = ['easy', 'medium', 'hard', 'extra hard'];
+export const recordKey = (track, difficulty) => 'v2/' + track + '/' + difficulty;
 export const CRAFT = [
   {name: 'Swift', type: 'Balanced', color: '#ff5826', speed: 96, thrust: 38, turn: 88, duration: 5},
   {name: 'Vortex', type: 'Cornering', color: '#00dabe', speed: 93, thrust: 37, turn: 113, duration: 5},
@@ -49,11 +51,16 @@ export function normalizeGarage(value) {
   for (const p of PARTS) if (p.tier <= tier && value?.parts?.[p.slot] === p.id) parts[p.slot] = p.id;
   const craft = CRAFT.findIndex((_, i) => value?.craft === i && available(tier, i));
   return {
+    best: Object.fromEntries(
+      Object.entries(value?.best ?? {}).filter(
+        ([key, time]) => /^v2\/[0-5]\/(easy|medium|hard|extra hard)$/.test(key) && Number.isFinite(time) && time > 0
+      )
+    ),
     records,
     tier,
     parts,
     craft: Math.max(0, craft),
-    difficulty: ['easy', 'medium', 'hard'].includes(value?.difficulty) ? value.difficulty : 'medium',
+    difficulty: LEVELS.includes(value?.difficulty) ? value.difficulty : 'medium',
     reduced:
       typeof value?.reduced === 'boolean'
         ? value.reduced
@@ -63,18 +70,21 @@ export function normalizeGarage(value) {
 }
 export function recordFinish(profile, track, place, time) {
   if (
-    ![0, 1, 2].includes(track) ||
-    profile.tier < track ||
+    ![0, 1, 2, 3, 4, 5].includes(track) ||
+    profile.tier < track % 3 ||
     !(time > 0 && Number.isFinite(time)) ||
     !Number.isInteger(place) ||
     place < 1 ||
     place > 8
   )
     return profile;
+  const key = recordKey(track, profile.difficulty);
+  const best = {...profile.best, [key]: Math.min(time, profile.best?.[key] ?? Infinity)};
+  if (track >= 3) return normalizeGarage({...profile, best});
   const records = profile.records.slice(),
     old = records[track];
   records[track] = {place: Math.min(place, old?.place ?? 8), time: Math.min(time, old?.time ?? Infinity)};
-  return normalizeGarage({...profile, records});
+  return normalizeGarage({...profile, records, best});
 }
 export function loadGarage() {
   try {

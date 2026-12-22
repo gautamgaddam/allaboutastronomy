@@ -1,3 +1,4 @@
+import {twinSky} from './jump/routes.js';
 import {stackWidth,tacticalSites} from './novaTactics.js';
 import {CELLS} from './novaCombat.js';
 import {GATE_RADIUS,LIVERIES} from './novaAdventure.js';
@@ -404,7 +405,7 @@ function cleanObject(obj,disposeTextures=true){
 function setupRenderer(canvas,port=false){
  let renderer;
  try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:port,powerPreference:'high-performance'});}
- catch(err){throw new Error('A WebGL2-compatible GPU is required for NOVA FRONTIER. '+(err?.message||''));}
+ catch(err){throw new Error('A WebGL2-compatible GPU is required for VOIDROIT. '+(err?.message||''));}
  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;renderer.setClearColor(0x02040a,port?0:1);
  return renderer;
 }
@@ -639,7 +640,7 @@ export function createWorld(canvas){
  const ambient=new THREE.HemisphereLight(0xa8ccff,0x555779,1.35),key=new THREE.DirectionalLight(0xffe1bf,1.85),fill=new THREE.DirectionalLight(0x81bfff,.50);
  fill.position.set(70,45,90);scene.add(ambient,key,fill);
  const imageLighting=installEnvironment(renderer,scene);
- const scenery=flightScenery(scene),trails=flightTrails(scene),shots=shotsBatch(scene),effects=effectsBatch(scene),models=new Map(),pickupModels=new Map();let player=null,sector=-1,sky=null,worldBodies=[],worldLandmarks=[],water=null,camReady=false,disposed=false,viewport={w:1,h:1,dpr:1},lastTime=0;
+ const scenery=flightScenery(scene),trails=flightTrails(scene),shots=shotsBatch(scene),effects=effectsBatch(scene),models=new Map(),pickupModels=new Map();let player=null,universe=1,sector=-1,sky=null,worldBodies=[],worldLandmarks=[],water=null,camReady=false,disposed=false,viewport={w:1,h:1,dpr:1},lastTime=0;
  const followShip=createFlightCamera(camera,true),pvec=V(),direction=V(),tmp=V();
  let rings=[],surface=null,clouds=null;
  const ash=new THREE.BufferGeometry(),dust=[],rng=seeded(863);
@@ -650,9 +651,11 @@ export function createWorld(canvas){
  const boostColor=new THREE.Color(0xbaff4d);
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
  function changeSector(next,state){
-  next=clamp(Math.floor(Number(next)||0),0,2);if(next===sector)return;
+  next=clamp(Math.floor(Number(next)||0),0,2);if(next===sector&&universe===state.universe)return;
+  universe=state.universe;
   cleanObject(env);env.clear();sector=next;const spec=SECTORS[sector],sun=V(...spec.sun).normalize();key.position.set(...spec.sun);key.color.set(spec.sunColor);ambient.color.set(sector===2?0x9aadc9:0x95c9ef);
-  sky=createSky(sector,sun);env.add(sky);if(sector!==2)env.add(makeSun(V(...spec.sun),spec.sunColor));worldBodies=spec.planets.map(p=>planet(p,sun));worldBodies.forEach(g=>env.add(g));env.add(asteroidField(sector));worldLandmarks=[];water=null;
+  sky=createSky(sector,sun);env.add(sky);if(sector!==2)env.add(makeSun(V(...spec.sun),spec.sunColor));const planets=universe===2?[...spec.planets.slice(0,sector===0?1:0),...twinSky]:spec.planets;
+  worldBodies=planets.map(p=>planet(p,sun));worldBodies.forEach(g=>env.add(g));env.add(asteroidField(sector));worldLandmarks=[];water=null;
   surface=clouds=null;
   if(sector>0&&state.mode!=='multiplayer'){
     surface=canyon(sector,sun);env.add(surface,buildSites(sector,state.mode==='story'?[...ridgeSites(sector),...tacticalSites(sector)]:ridgeSites(sector)));

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {GATE_RADIUS, guideRace, PORTS, land, pilotProfile, specimens, travel, upgrade} from './novaAdventure.js';
-import {createGame, getSnapshot, retryMission, stepGame} from './novaSim.js';
+import {jumpCue} from "./jump/routes.js";
+import {skipJump, createGame, getSnapshot, retryMission, stepGame} from './novaSim.js';
 
 function launch(mode, pilot = {}, sector = 0) {
   return createGame('spectre', mode, sector, {}, 'medium', pilot);
@@ -150,8 +151,8 @@ test('jump preserves fixed-step timing and blocks simultaneous landing and trave
     assert.equal(travel(s, 1), true);
     assert.equal(travel(s, 2), false);
     assert.equal(land(s), false);
-    for (let i = 0; i < 2 * hz; i++) stepGame(s, [], 1 / hz);
-    assert.equal(s.tick, 120, `${hz} Hz jump`);
+    for (let i = 0; i < 5 * hz; i++) stepGame(s, [], 1 / hz);
+    assert.equal(s.tick, 300, `${hz} Hz jump`);
     assert.equal(s.transit, null);
     assert.equal(s.sector, 1);
     assert.equal(s.port.name, PORTS[1].name);
@@ -184,7 +185,7 @@ test('landing repairs the ship and rover discoveries pay once across takeoff, ju
   for (const sector of PORTS.keys()) {
     if (sector) {
       assert.ok(travel(s, sector));
-      fly(s, 120);
+      fly(s, 300);
     }
     s.hull = s.shield = 20;
     assert.ok(land(s));
@@ -232,4 +233,97 @@ test('Gate Run rivals need a forward crossing inside the disk and recover on a m
   assert.equal(miss.gate, 0);
   assert.ok(miss.pos.z > gate.z);
   assert.equal(miss.velocity.length(), 0);
+});
+
+test('gateway has a stable twelve second clock, separate patrol rules and a route home',()=>{
+  for(const hz of [30,60,144]){
+    const s=launch('free',{stars:6,samples:5});
+    assert.equal(travel(s,1,3),false);
+    assert.ok(travel(s,0,2));
+    const calls=new Set();
+    for(let i=0;i<12*hz;i++){
+      calls.add(jumpCue(getSnapshot(s).transit).id);
+      stepGame(s,['w','fire'],1/hz);
+    }
+    assert.deepEqual([...calls],['lock','ready','engage','steady','approach','moons']);
+    assert.equal(s.tick,720);
+    assert.equal(s.transit,null);
+    assert.equal(s.universe,2);
+    assert.equal(s.entities.length,0);
+    assert.equal(s.shots.length,0);
+    assert.ok(s.arrival>0);
+    assert.ok(travel(s,1));
+    assert.equal(s.transit.gateway,false);
+    assert.ok(skipJump(s));
+    assert.equal(s.universe,2);
+    assert.equal(s.sector,1);
+    assert.ok(travel(s,2,1));
+    fly(s,610);
+    assert.equal(jumpCue(s.transit).id,'home');
+    assert.ok(skipJump(s));
+    assert.equal(s.universe,1);
+    assert.equal(s.sector,2);
+    assert.ok(s.entities.some(e=>e.team==='enemy'));
+    assert.equal(s.pilot.stars,6);
+    assert.equal(s.pilot.samples,5);
+  }
+});
+
+test('skip before or after crossing arrives once and leaves other activities alone',()=>{
+  for(const ticks of [0,300,500,719]){
+    const s=launch('free');
+    travel(s,1,2);
+    fly(s,ticks);
+    const port=s.port;
+    assert.equal(skipJump(s),true);
+    if(ticks>=500)assert.equal(s.port,port);
+    assert.equal(s.tick,ticks);
+    assert.equal(s.transit,null);
+    assert.equal(s.arrival,0);
+    assert.equal(s.sector,1);
+    assert.equal(s.universe,2);
+    assert.equal(skipJump(s),false);
+    assert.ok(land(s));
+    assert.equal(skipJump(s),false);
+    fly(s,240);
+    assert.ok(s.surface);
+  }
+});
+
+test('jump shot pulls back at ignition, catches up, then releases the ship on exit',async()=>{
+  const {jumpShot}=await import('./jump/chase.js');
+  for(const gateway of [false,true]){
+    const duration=gateway?12:5, ignition=gateway?4:1.8;
+    const shot=elapsed=>jumpShot({gateway,duration,elapsed});
+    assert.equal(shot(0).chase,0);
+    assert.equal(shot(ignition).chase,1);
+    assert.ok(shot(ignition+.55).distance>2*shot(ignition).distance);
+    assert.ok(shot(ignition+1.8).distance<shot(ignition+.55).distance);
+    assert.ok(shot(duration).distance>shot(duration-1).distance);
+    for(let i=1;i<=60*duration;i++){
+      const t=i/60;
+      assert.ok(shot(t).travel>shot(t-1/60).travel);
+      assert.deepEqual(shot(t),shot(t));
+    }
+  }
+});
+
+test('jump clears every pixel and centers the view across resizing and display densities',async()=>{
+  const {beginJumpFrame}=await import('./jump/chase.js');
+  let matrix;
+  const ctx={
+    canvas:{},
+    resetTransform(){matrix=[1,0,0,1,0,0];},
+    setTransform(...args){matrix=args;},
+    clearRect(...rect){
+      assert.deepEqual(matrix,[1,0,0,1,0,0]);
+      assert.deepEqual(rect,[0,0,this.canvas.width,this.canvas.height]);
+    }
+  };
+  for(const [w,h,dpr] of [[2544,1680,2],[2544,1680,2],[4372,2912,1],[390,844,3],[845,391,1.25],[1280,720,1]]){
+    beginJumpFrame(ctx,w,h,dpr);
+    const {width,height}=ctx.canvas;
+    assert.ok(Math.max(width,height)<=1600);
+    assert.deepEqual(matrix,[width/w,0,0,height/h,width/2,height/2]);
+  }
 });

@@ -1,3 +1,4 @@
+import {createRadio} from './jump/radio.js';
 // Original procedural score and cockpit effects. No recordings or borrowed melodies.
 // Prime from the launch gesture so mobile browsers can start the shared context.
 let sharedContext;
@@ -13,13 +14,14 @@ export function primeFlightAudio(){
 const clamp=(v)=>Math.max(0,Math.min(1,Number(v)||0));
 const hz=n=>440*2**((n-69)/12);
 export function createFlightAudio(){
+  let radio,drive=false,ignited=false;
   let context=null,master=null,musicMaster=null,ambient=null,action=null,engine=null,engineGain=null,air=null,airGain=null,filter=null;
   let muted=false,volume=.7,musicLevel=.45,disposed=false,wasPaused=true,combatUntil=0,musicMode='exploration';
   let nextPulse=0,pulse=0;
-  const channels={},levels={Weapons:.85,Engines:.7};
+  const channels={},levels={Weapons:.85,Engines:.7,Radio:1};
   const voices=new Set(),musicVoices=new Set(),nodes=new Set();
   const connect=(a,b)=>{a.connect(b);nodes.add(a);return a;};
-  function mix(){if(!master)return;const t=context.currentTime;master.gain.setTargetAtTime(muted?0:volume,t,.05);musicMaster.gain.setTargetAtTime(muted||wasPaused?0:musicLevel,t,.12);}
+  function mix(){if(!master)return;const t=context.currentTime;master.gain.setTargetAtTime(muted?0:volume,t,.05);musicMaster.gain.setTargetAtTime(muted||wasPaused?0:musicLevel*(drive?.12:1),t,.12);}
   function unlock(){
     if(disposed)return;
     context=primeFlightAudio();
@@ -81,7 +83,7 @@ export function createFlightAudio(){
         combatUntil=0;
         if(musicLevel)[45,52,59,64,69].forEach((n,i)=>note(hz(n),hz(n),1.68,.1*musicLevel,'triangle',i*.14,master,.08));return;
     }
-    const spec={powerup:[480,1240,.23,.065],jump:[80,1150,1.2,.12,'triangle'],ui:[620,820,.065,.05],scan:[680,1320,.35,.08],dock:[280,560,.4,.09],collision:[95,30,.31,.11,'triangle']}[type];
+    const spec={powerup:[480,1240,.23,.065],ui:[620,820,.065,.05],scan:[680,1320,.35,.08],dock:[280,560,.4,.09],collision:[95,30,.31,.11,'triangle']}[type];
     if(spec)note(...spec);
   }
   // Two bars per chord. Keep the bass and drums on the same audio clock as the pads.
@@ -114,6 +116,11 @@ export function createFlightAudio(){
   }
   return {
     unlock,play,
+    warmRadio(){
+      if(!master||disposed)return;
+      radio??=createRadio(context,channels.Radio);
+      radio.warm();
+    },
     channel(name,value){
       if(!Object.hasOwn(levels,name))return;
       levels[name]=clamp(value);
@@ -123,17 +130,42 @@ export function createFlightAudio(){
       if(!master||disposed)return;
       const t=context.currentTime,speed=Math.min(1,(game.speed||0)/160),throttle=game.throttle||0,boost=game.boosting?1:0;
       const isPaused=!!paused&&!scene;
+      const jump=game.transit?.kind==='jump'?game.transit:null;
+      if(game.mode==='free'&&(jump||game.junior||radio)){
+        radio??=createRadio(context,channels.Radio);
+        radio.update(game,isPaused||muted);
+      }
+      const duck=!!(jump||game.arrival);
+      if(drive!==duck){drive=duck;mix();}
       if(isPaused!==wasPaused){
         wasPaused=isPaused;
         if(isPaused){for(const o of musicVoices){try{o.stop()}catch{}}musicVoices.clear();}
         else{pulse=0;nextPulse=t;}
         mix();
       }
+      if(jump){
+        const ignition=jump.gateway?4:1.8;
+        if(!isPaused&&jump.elapsed>=ignition&&!ignited){
+          ignited=true;
+          note(165,28,.65,.2,'sine',0,channels.Engines,.02,-.72);
+          note(90,470,.48,.07,'triangle',.08,channels.Engines,.04,.72);
+        }
+        const left=jump.duration-jump.elapsed;
+        const charge=Math.min(1,jump.elapsed/ignition);
+        const silence=jump.elapsed>ignition-.32&&jump.elapsed<ignition;
+        const power=jump.elapsed<ignition?charge*.45:Math.min(1,left);
+        engine.frequency.setTargetAtTime(42+power*95,t,.06);
+        engineGain.gain.setTargetAtTime(paused||silence?0:.04+power*.13,t,.04);
+        airGain.gain.setTargetAtTime(paused||silence?0:power*.43,t,.04);
+        filter.frequency.setTargetAtTime(240+power*3200,t,.1);
+      }else{
+      ignited=false;
       engine.frequency.setTargetAtTime(38+speed*65+throttle*24+boost*40,t,.12);
       engineGain.gain.setTargetAtTime(paused?0:.018+throttle*.05+speed*.015+boost*.025,t,.14);
       // The air layer is restricted to the atmospheric sector.
       airGain.gain.setTargetAtTime(paused||game.sector!==0?0:.015+speed*.12+boost*.13,t,.18);
       filter.frequency.setTargetAtTime(250+speed*1100+boost*900,t,.16);
+      }
       if(isPaused||context.state!=='running')return;
       if(!scene&&!game.docked&&game.hull>0&&(game.entities||[]).some(e=>e.team==='enemy'&&!e.dead&&e.hull>0&&e.pos?.distanceTo?.(game.pos)<300))combatUntil=Math.max(combatUntil,t+3);
       const boss=game.entities?.some(e=>e.role==='boss'&&e.hull>0&&!e.dead);
@@ -148,6 +180,6 @@ export function createFlightAudio(){
     musicVolume(v){musicLevel=clamp(v);mix();},
     mode(){return musicMode;},
     status(){return disposed?'closed':context?.state||'unavailable';},
-    dispose(){if(disposed)return;disposed=true;for(const o of voices){try{o.stop()}catch{}}voices.clear();musicVoices.clear();try{engine?.stop();air?.stop()}catch{}for(const n of nodes)n.disconnect();nodes.clear();master=null;musicMaster=null;}
+    dispose(){if(disposed)return;disposed=true;radio?.dispose();for(const o of voices){try{o.stop()}catch{}}voices.clear();musicVoices.clear();try{engine?.stop();air?.stop()}catch{}for(const n of nodes)n.disconnect();nodes.clear();master=null;musicMaster=null;}
   };
 }

@@ -1,4 +1,4 @@
-# Nova Frontier development plan
+# VOIDROIT development plan
 
 ## Goal and current stage
 
@@ -124,7 +124,7 @@ These are gameplay laws for a fictional, compressed universe. They are not a cla
 
 ## Milestone workflow
 
-For each feature: write the observable player rule, identify its state owner, define save and retry behavior, implement the smallest playable encounter, test its invariant, and inspect it in a browser. Revisit balance after playtesting. Keep other games as structural inspiration and all Nova Frontier characters, art, and faction names original.
+For each feature: write the observable player rule, identify its state owner, define save and retry behavior, implement the smallest playable encounter, test its invariant, and inspect it in a browser. Revisit balance after playtesting. Keep other games as structural inspiration and all VOIDROIT characters, art, and faction names original.
 
 ### Lost Signals playtest rules
 

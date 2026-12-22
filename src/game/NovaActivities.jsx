@@ -30,32 +30,34 @@ export function Garage({pilot,save,close}){
   </section></div>;
 }
 
-export function GalaxyMap({sector,pilot,jump,close}){
+export function GalaxyMap({sector,universe,pilot,jump,close}){
   const [choice,select]=useState((sector+1)%PORTS.length);
+  const [target,setTarget]=useState(universe);
+  const gateway=target!==universe;
   const port=PORTS[choice];
   const samples=specimens(choice).filter(c=>pilot.samples&c.bit).length;
   return <>
     <h2>Galaxy map</h2>
+    <div className="nf-settings-actions">{[1,2].map(u=>
+      <button key={u} className="nf-outline" aria-pressed={target===u} onClick={()=>setTarget(u)}>Universe 0{u}{u===universe?' · Here':''}</button>
+    )}</div>
     <div className="nv-chart">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <path d="M18 60L49 21L80 53Z" fill="none" stroke="#a89ad9" strokeWidth=".6" strokeDasharray="2 2"/>
       </svg>
       {SECTORS.map((s,i)=><button key={s.id} aria-pressed={choice===i} onClick={()=>select(i)}
         style={{'--tint':PORTS[i].color,left:[18,49,80][i]+'%',top:[60,21,53][i]+'%'}}>
-        <i/>{s.name}{sector===i&&<small>YOU ARE HERE</small>}</button>)}
+        <i/>{s.name}{!gateway&&sector===i&&<small>YOU ARE HERE</small>}</button>)}
     </div>
-    <div className="nv-map-detail"><b>{port.name} · {samples}/3 crystals</b><p>{SECTORS[choice].description}</p></div>
-    <button className="nf-launch" onClick={()=>jump(choice)}>{sector===choice?'Return to sector entry':'Jump to '+SECTORS[choice].name}</button>
+    <div className="nv-map-detail"><b>{port.name} · {samples}/3 crystals</b><p>{target===2?'Twin moons · Peaceful surveys · Shared crystals':SECTORS[choice].description}</p></div>
+    <button className="nf-launch" onClick={()=>jump(choice,target)}>{gateway?'Cross gateway to '+SECTORS[choice].name:sector===choice?'Return to sector entry':'Jump to '+SECTORS[choice].name}</button>
     <button className="nf-outline" onClick={close}>Resume flight</button>
   </>;
 }
 
 export function Transit({trip}){
-  const jump=trip.kind==='jump';
-  return <div className={jump?'nv-jump':'nv-descent'} role="status">
-    {jump&&<div className="nv-tunnel" aria-hidden="true">{Array.from({length:96},(_,i)=>
-      <i key={i} style={{'--angle':i*137.5+'deg','--lag':-(i%17)*.047+'s'}}/>)}</div>}
-    <strong>{jump?'✦ '+SECTORS[trip.destination].name:trip.kind==='landing'?'Landing':'Taking off'}
+  return <div className="nv-descent" role="status">
+    <strong>{trip.kind==='landing'?'Landing':'Taking off'}
       <progress max="1" value={trip.progress}/></strong>
   </div>;
 }
@@ -144,16 +146,16 @@ export function RaceResult({game,restart,hangar}){
 
 export function JuniorGuide({hud,muted,mode}){
   const line=hud.surface?'Tap the crystals to collect stars.':hud.race?'Fly through the green rings. I will help you steer.':
-    mode==='free'?'Tap Land to find crystals. Use the map to visit another world.':hud.objective?.split(' · ')[0];
+    mode==='free'?'Select a destination on the galaxy map.':hud.objective?.split(' · ')[0];
   useEffect(()=>{
     const voice=window.speechSynthesis;
-    if(muted||!line||!voice||!window.SpeechSynthesisUtterance)return;
+    if(mode==='free'||muted||!line||!voice||!window.SpeechSynthesisUtterance)return;
     const speaker=voice.getVoices().find(v=>v.localService&&v.lang.startsWith('en'));
     if(!speaker)return;
     const cue=new SpeechSynthesisUtterance(line);
     cue.voice=speaker;cue.rate=.94;
     const id=setTimeout(()=>voice.speak(cue),350);
     return ()=>{clearTimeout(id);if(voice.speaking||voice.pending)voice.cancel()};
-  },[line,muted]);
+  },[line,muted,mode]);
   return <div className="nv-tip"><Bot/><span>{line}</span></div>;
 }

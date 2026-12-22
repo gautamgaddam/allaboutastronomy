@@ -1,6 +1,6 @@
-# Nova Frontier handoff · 20 December 2026
+# VOIDROIT handoff · 20 December 2026
 
-Nova Frontier is the original space flight game at `/game` inside the All About Astronomy site. The last gameplay commit at handoff is [583971c](https://github.com/gautamgaddam/allaboutastronomy/commit/583971ccaf2543fb00ee0eae0c23f154b24882e6). Continue from the latest `main`.
+VOIDROIT is the original space flight game at `/game` inside the All About Astronomy site. The last gameplay commit at handoff is [583971c](https://github.com/gautamgaddam/allaboutastronomy/commit/583971ccaf2543fb00ee0eae0c23f154b24882e6). Continue from the latest `main`.
 
 ## Start on the Mac Studio
 
@@ -17,7 +17,7 @@ npm run build
 npm run dev -- --host 127.0.0.1
 ```
 
-Open the local URL printed by Vite with `/game` appended (normally [Nova Frontier](http://127.0.0.1:5173/game)). For cooperative patrol, run `npm run server:nova` in a second terminal in the checkout and use the same room name in both clients. The default server is on port 8787. To push changes, use the GitHub account with write access to `gautamgaddam/allaboutastronomy`.
+Open the local URL printed by Vite with `/game` appended (normally [VOIDROIT](http://127.0.0.1:5173/game)). For cooperative patrol, run `npm run server:nova` in a second terminal in the checkout and use the same room name in both clients. The default server is on port 8787. To push changes, use the GitHub account with write access to `gautamgaddam/allaboutastronomy`.
 
 ## What the new chat should know
 

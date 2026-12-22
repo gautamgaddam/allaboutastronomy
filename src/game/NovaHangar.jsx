@@ -28,6 +28,7 @@ function Landscape({scene}){
 }
 
 
+const RaceMap=React.lazy(()=>import('./racing/Championship.jsx').then(m=>({default:m.CourseMap})));
 const RacerPreview=React.lazy(()=>import('./racing/Championship.jsx').then(m=>({default:m.Turntable})));
 const Championship=React.lazy(()=>import('./racing/Championship.jsx'));
 
@@ -187,7 +188,7 @@ export function Menu({save,onLaunch,onExit,pilot,savePilot,last,signalNames}) {
       <header className="nh-head">
         <a className="nh-brand" href={sitePath('/')} aria-label="All About Astronomy home">
           <svg aria-hidden="true" viewBox="0 0 48 40"><path fill="currentColor" d="M0 5h15l9 13L33 5h15L24 39zm10 5 14 21 14-21h-3L24 26 13 10z"/><path fill="#fff" d="m24 0 4 6-4 6-4-6z"/></svg>
-          <span>NOVA <b>FRONTIER</b></span>
+          <span>VOIDROIT</span>
         </a>
         <div className="nh-modes" role="group" aria-label="Game mode">
           {[['story','Story mode'],['free','Free roam'],['race','Race mode']].map(([id,label])=>
@@ -220,6 +221,8 @@ export function Menu({save,onLaunch,onExit,pilot,savePilot,last,signalNames}) {
             {checkpoint&&<div className="nh-saved"><Icon name="save"/>Checkpoint · {signalNames[checkpoint]}</div>}
             <p>{checkpoint?'Open the briefing to resume this route or restart at the beacon.':description}</p>
           </div>
+          {hover&&<div className="nh-race-preview"><React.Suspense fallback={null}><RaceMap id={Math.min(2,race.tier)}/></React.Suspense>
+            <div><b>{['Elysium Coast','Vesper Canyon','Helion Circuit'][Math.min(2,race.tier)]}</b><br/>3 laps · 7 rivals · {race.difficulty}</div></div>}
           <button className="nh-primary" ref={raceButton} disabled={!hover&&!ship.playable} onClick={launch}>
             {story?'Mission briefing':free?'Enter free roam':hover?'Open championship':'Start Gate Run'}<Icon name="launch"/>
           </button>
@@ -262,7 +265,7 @@ export function Menu({save,onLaunch,onExit,pilot,savePilot,last,signalNames}) {
     </div>
     {garage&&<Garage pilot={pilot} save={savePilot} close={()=>setGarage(false)}/>}
     {coop&&<div className="nf-modal" role="dialog" aria-modal="true" aria-label="Cooperative patrol"><section><div className="nf-eyebrow">COOPERATIVE PATROL</div><h2>Join a room</h2>
-      <p>Enter the address of a running Nova multiplayer server. All pilots use the same room name.</p>
+      <p>Enter the address of a running VOIDROIT multiplayer server. All pilots use the same room name.</p>
       <form aria-busy={joining} className="nf-join-form" onSubmit={async e=>{e.preventDefault();setJoining(true);setJoinError('');try{const session=await joinRoom(server,room,pilotName,shipId);onLaunch(shipId,'multiplayer',0,session)}catch(err){setJoinError(err.message||'Could not connect to server.')}finally{setJoining(false)}}}>
         <label>Server address<input required type="url" value={server} onChange={e=>setServer(e.target.value)}/></label>
         <label>Room name<input required pattern="[a-z0-9-]{1,32}" maxLength={32} value={room} onChange={e=>setRoom(e.target.value.toLowerCase())}/></label>

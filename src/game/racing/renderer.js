@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {model, engineOffset, v} from './models.js';
-import {palette, scenery, skyline} from './scenery.js';
+import {palette, scenery, skyline, pickupMesh, cargoMesh} from './scenery.js';
 import {point, sample, field} from './tracks.js';
 
 // The fallback projects the same mesh vertices and camera to a Canvas2D
@@ -25,6 +25,9 @@ function painter(canvas) {
     scene.traverseVisible((obj) => {
       if (!obj.isMesh || !frustum.intersectsObject(obj)) return;
       m.multiplyMatrices(camera.matrixWorldInverse, obj.matrixWorld);
+      // The base plane spans the whole map. Its triangle centers can sort in
+      // front of the camera even though the entire circuit is above it.
+      const background = obj.geometry.type === 'PlaneGeometry';
       const {position, color} = obj.geometry.attributes,
         idx = obj.geometry.index;
       if (!colors.has(position)) {
@@ -42,7 +45,7 @@ function painter(canvas) {
           b = vertex(j + 1),
           c = vertex(j + 2);
         const depth = -(a.z + b.z + c.z) / 3;
-        if (depth > 350 || Math.min(a.z, b.z, c.z) > -0.25) continue;
+        if ((!background && depth > 350) || Math.min(a.z, b.z, c.z) > -0.25) continue;
         let pts = [a, b, c];
         if (Math.max(a.z, b.z, c.z) > -0.25) {
           const clipped = [];
@@ -54,12 +57,12 @@ function painter(canvas) {
           }
           pts = clipped;
         }
-        faces.push({pts, depth, fill: shades[j / 3] || obj.material.color.getStyle(), alpha: obj.material.opacity});
+        faces.push({pts, depth, background, fill: shades[j / 3] || obj.material.color.getStyle(), alpha: obj.material.opacity});
       }
     });
-    faces.sort((a, b) => b.depth - a.depth);
+    faces.sort((a, b) => Number(b.background) - Number(a.background) || b.depth - a.depth);
     for (const f of faces) {
-      ctx.globalAlpha = f.alpha * Math.min(1, (350 - f.depth) / 90);
+      ctx.globalAlpha = f.background ? 1 : f.alpha * Math.min(1, (350 - f.depth) / 90);
       ctx.fillStyle = ctx.strokeStyle = f.fill;
       ctx.beginPath();
       for (const p of f.pts) ctx.lineTo(w / 2 - (p.x * scale) / p.z, h / 2 + (p.y * scale) / p.z);
@@ -167,8 +170,8 @@ export function raceWorld(canvas, sky, race) {
   const env = stage(canvas),
     {camera, scene, mesh} = env,
     {track} = race;
-  const pal = palette(track.id);
-  skyline(sky, track.id);
+  const pal = palette(track.theme);
+  skyline(sky, track.theme);
   scene.fog = new T.Fog(pal.fog, 160, 760);
   const ground = mesh(new T.PlaneGeometry(5000, 5000), new T.MeshBasicMaterial({color: pal.base}));
   ground.rotation.x = -Math.PI / 2;
@@ -186,6 +189,19 @@ export function raceWorld(canvas, sky, race) {
         : undefined
     )
   );
+  function marker(geometry, s, x) {
+    const obj = mesh(geometry),
+      f = sample(track, s);
+    obj.position.copy(point(f, x));
+    obj.rotation.set(0, -f.yaw, Math.atan(f.bank), 'YXZ');
+    return obj;
+  }
+  const pickups = track.pickups.flatMap((zone) =>
+    zone.lanes.map((lane) => ({zone, obj: marker(pickupMesh(lane.item), zone.s, lane.x)}))
+  );
+  const cargo = track.obstacles.find((o) => o.cargo);
+  const lift = marker(cargoMesh(), cargo.s, cargo.x);
+  const raised = lift.position.y;
   const livery = [null, '#f93970', '#46ddff', '#874aff', '#f2f063', '#53ff8e', '#ffaf24', '#f7efff'];
   const shadowMat = new T.MeshBasicMaterial({color: '#100b29', transparent: true, opacity: 0.56, depthWrite: false});
   const exhaustMat = new T.MeshBasicMaterial({
@@ -216,6 +232,8 @@ export function raceWorld(canvas, sky, race) {
   function render(cockpit, reduced) {
     const p = race.racers[0],
       a = sample(track, p.s, p.express);
+    for (const {zone, obj} of pickups) obj.visible = p.spent[zone.index] !== p.lap;
+    lift.position.y = raised + (p.lap === cargo.lap ? 0 : 13);
     for (const r of race.racers) {
       const {ship, shadow, flames} = crafts[r.id];
       const localGap = r.s - p.s;
@@ -243,7 +261,7 @@ export function raceWorld(canvas, sky, race) {
     }
     const water = field(track, p.s) === 'water';
     particles.forEach((o, i) => {
-      o.visible = !reduced && !cockpit && p.v > 10 && (water || p.hit || p.drift || track.id === 1);
+      o.visible = !reduced && !cockpit && p.v > 10 && (water || p.hit || p.drift || track.theme === 1);
       if (!o.visible) return;
       const t = ((i * 17 + race.tick * 2) % 29) / 29;
       o.material = p.hit || p.drift ? sparks : water ? spray : dust;

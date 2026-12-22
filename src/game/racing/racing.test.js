@@ -219,3 +219,140 @@ test('riding the rail with boost alone cannot win the championship', () => {
   assert.equal(r.done, true);
   assert.ok(raceHUD(r).place > 3);
 });
+
+function approach(race, zone, x, racer = race.racers[0], height = 1.7) {
+  const f = sample(race.track, zone.s - 0.2);
+  Object.assign(racer, {s: zone.s - 0.2, x, y: f.y + f.bank * x + height, v: racer.spec.speed * 1.35, vx: 0});
+}
+
+test('paired pickups are per racer, swept, height aware and spent across recovery', () => {
+  const r = start(0, {difficulty: 'extra hard'});
+  const [p, a, b, c] = r.racers,
+    zone = r.track.pickups[0];
+  approach(r, zone, 10);
+  approach(r, zone, -10, a);
+  approach(r, zone, 10, b, 10);
+  approach(r, zone, 0, c);
+  stepRace(r, {boost: true});
+  assert.equal(p.item, 'Pulse Drive');
+  assert.equal(a.item, 'Cryo Cell');
+  assert.equal(b.item, '');
+  assert.equal(c.item, '');
+  stepRace(r, {reset: true});
+  assert.equal(p.item, '');
+  for (let i = 0; i < 120; i++) stepRace(r);
+  approach(r, zone, -10);
+  stepRace(r);
+  assert.equal(p.item, '');
+  p.lap = 2;
+  approach(r, zone, -10);
+  stepRace(r);
+  assert.equal(p.item, 'Cryo Cell');
+  assert.equal(p.collected, 2);
+  assert.equal(start().racers[0].spent.length, 0);
+});
+
+test('power-ups respect lockout, trigger once and do not stack with boost', () => {
+  const r = start(0, {difficulty: 'extra hard'}),
+    p = r.racers[0];
+  Object.assign(p, {locked: true, heat: 80, item: 'Pulse Drive'});
+  stepRace(r, {use: true});
+  assert.equal(p.item, 'Pulse Drive');
+  p.heat = 40;
+  stepRace(r, {use: true});
+  assert.equal(p.item, 'Pulse Drive');
+  stepRace(r);
+  const before = p.heat;
+  for (let i = 0; i < 120; i++) {
+    stepRace(r, {use: true, boost: true});
+    assert.equal(p.active, 'Pulse Drive');
+    assert.equal(p.heat, before);
+    assert.ok(p.v <= p.spec.speed * 1.35);
+  }
+  stepRace(r);
+  assert.equal(p.active, '');
+  Object.assign(p, {locked: true, heat: 76, item: 'Cryo Cell'});
+  stepRace(r, {use: true});
+  assert.ok(p.locked && p.heat > 40);
+  stepRace(r);
+  p.item = 'Cryo Cell';
+  stepRace(r, {use: true});
+  assert.ok(!p.locked && p.heat < 7);
+  stepRace(r);
+  p.item = 'Pulse Drive';
+  stepRace(r, {use: true});
+  stepRace(r, {brake: true});
+  assert.equal(p.active, '');
+  assert.equal(p.boost, false);
+});
+
+test('cargo lift blocks only lap two and gives early warning on all six courses', () => {
+  for (let i = 0; i < 6; i++) {
+    const r = start(i),
+      p = r.racers[0],
+      o = r.track.obstacles.find((o) => o.cargo);
+    p.s = o.s - 550;
+    p.lap = 2;
+    assert.match(raceHUD(r).warning, /Left/);
+    for (const lap of [1, 3, 2]) {
+      p.lap = lap;
+      approach(r, o, o.x);
+      stepRace(r);
+      assert.equal(!!p.hit, lap === 2);
+    }
+  }
+});
+
+test('GP setup, drafting, defensive items and records remain independent from cup unlocks', () => {
+  const r = start(3, {difficulty: 'extra hard', craft: 2, parts: {Engine: 'engine', Handling: 'fins'}});
+  const [p, a] = r.racers;
+  for (const racer of r.racers) assert.deepEqual(racer.spec, p.spec);
+  Object.assign(p, {s: 100, v: 60, x: 0, item: 'Slipstream Coil'});
+  Object.assign(a, {s: 118, v: 60, x: 0});
+  p.draft = 59;
+  stepRace(r, {use: true});
+  a.x = 10;
+  stepRace(r);
+  assert.equal(p.tow, 240);
+  assert.equal(p.active, '');
+  assert.equal(p.boost, true);
+  p.item = 'Impact Veil';
+  const o = r.track.obstacles[0];
+  approach(r, o, o.x);
+  stepRace(r, {use: true});
+  assert.equal(p.active, '');
+  assert.ok(p.v > p.spec.speed && p.hit > 0);
+  const base = start(3),
+    fins = start(3);
+  fins.racers[0].item = 'Vector Fins';
+  for (const race of [base, fins]) {
+    Object.assign(race.racers[0], {s: 120, v: 70});
+    stepRace(race, {use: true, steer: 1});
+  }
+  assert.ok(fins.racers[0].vx > base.racers[0].vx);
+  const save = recordFinish({...profile, difficulty: 'extra hard'}, 3, 1, 184);
+  assert.equal(save.tier, 0);
+  assert.equal(save.best['v2/3/extra hard'], 184);
+  assert.equal(recordFinish(save, 4, 1, 180), save);
+  assert.deepEqual(normalizeGarage({...save, best: {'v2/3/extra hard': -2, other: 10}}).best, {});
+});
+
+test('extra hard preserves cadence and defeats constant boost across all layouts', () => {
+  function replay(fps) {
+    const r = start(4, {difficulty: 'extra hard'});
+    for (let n = 0; n < fps * 15; n++) advanceRace(r, 1 / fps, {throttle: true, boost: true, use: n >= fps * 11});
+    return r.racers;
+  }
+  assert.deepEqual(replay(30), replay(60));
+  assert.deepEqual(replay(120), replay(60));
+  for (let i = 0; i < 6; i++) {
+    const r = start(i, {difficulty: 'extra hard'}),
+      p = r.racers[0];
+    for (let j = 0; j < 30000 && !r.done; j++) {
+      const ahead = sample(r.track, p.s + 10, p.express);
+      stepRace(r, {boost: true, throttle: true, steer: (-p.x * 9 - p.vx * 2 + ahead.curve * p.v * p.v * 0.44) / 88});
+    }
+    assert.ok(r.done && raceHUD(r).place > 1);
+    assert.ok(r.racers.every((a) => a.finish && a.gate === 42 && a.sectors.length === 9));
+  }
+});

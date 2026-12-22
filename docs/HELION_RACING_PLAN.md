@@ -1,8 +1,74 @@
-# Nova Frontier · Helion Racing League
+# VOIDROIT · Helion Racing League
 
 **Phase 2B proposal** · Weapon-free hover racing · Single player · Keyboard and touch
 
 The first three races teach the player to drive. The league gives them reasons to come back. Aim for a final lap where the player can see a rival ahead, read the hazard, choose a line and make a pass. Every vehicle and upgrade comes from a racing achievement. Keep Free Roam, Gate run, Junior Pilot, the story and co-op independent.
+
+## Implemented update · Extra Hard and Grand Prix
+
+The current [player guide](../src/game/NOVA.md) covers the six layouts and five items. The design proposal below documents the starting targets. The remaining long-league content is future work.
+
+Extra Hard mirrors the selected setup and limits an overheated engine to 74% base speed until the restart threshold. Each 60 Hz step applies the same track-relative controls to every racer. The turn advisory uses a target lateral acceleration of 55 fictional units/s² and a braking deceleration of 85 units/s². Additional outward drift above 70 units/s² and the cooling delay are arcade rules. Rivals score lanes every 0.2 seconds with feedback steering between decisions.
+
+The benchmark now includes rotated starting positions, all six layouts, every rival finish and the nearest gap at lap three. Run `node .agents/skills/nova-race-balance/scripts/benchmark.mjs --json` and `node scripts/helion-browser.mjs http://localhost:5173/game/` with the testing skill's Playwright setup. The browser test uses isolated storage and injects a scripted driver only in the test page to accelerate full laps. Real keyboard and touch playtesting is still needed for human difficulty.
+
+## Original proposal · Extra Hard
+
+**Proposal, December 2026.** Prioritize this update over the broader league roadmap below. Keep the current cup, seven rivals and three laps. Add **Extra Hard** alongside Easy, Medium and Hard immediately on any unlocked circuit. Defer Expert, Legend and the expanded item catalogue. Keep Race mode → Championship → Open championship → garage → race → results → retry or garage. Leave Gate Run and other modes alone.
+
+### What winning should feel like
+
+On Vesper's second lap, you see a striped cargo frame blocking the inside and a cyan pickup outside. Mako brakes early to defend the shorter open line. You swing wide, collect the charge, brake before the marker and straighten earlier. Fire the charge as the road opens. The next sector split shows whether the pass was worth the detour. If the outside is busy, keep the inside approach, move clear of the frame and save normal boost for the tunnel exit. Both strategies must be able to win. Never check for a prescribed input sequence.
+
+### 1. Give every racer the same tools
+
+- In Extra Hard, copy the selected legal craft and parts to all eight starting slots for this race only. Preview **Equal setup · 8 × Swift** or the actual selection. Preserve distinct liveries and names. A fresh player can race on stock Swift. Keep existing garage ownership unchanged.
+- Replace the periodic boost window and pilot-index speed bias in this mode with one controller for all seven rivals. Every decision compares predicted time through the next two turns, including braking distance, traffic, pickup detour, remaining heat and the exit straight. Reconsider at a common human-scale interval (start at 0.2 s). Commit to a lane through a pass unless blocked. Use rival preferences only to break close choices. Read public road cues and visible movement, never future player inputs.
+- Feed bounded controls through the same 60 Hz simulation. Same acceleration, grip, rail losses, contact, heat, recovery delay and checkpoint rules for every slot. No catch-up multiplier. Swap pilot IDs and grid slots in tests to expose hidden advantages.
+- Retain assisted heading. Tune outward drift above safe corner entry speed and sustained rail loss so braking for a chicane beats riding the wall. Trial a 0.35 s cooling delay after releasing boost to remove the rapid-tap advantage. Keep 100 heat cutoff and 40 restart. Benchmark these changes separately before applying them to easier modes.
+
+### 2. Put boost decisions on the road
+
+Borrow the emphasis on timing from [Asphalt Legends' nitro guide](https://gameloft.helpshift.com/hc/en/15-asphalt-legends/faq/639-how-do-i-perform-a-perfect-nitro/). Start with three marked pickup zones per lap. Put one on a wide exit, another off the shortest line before a braking zone and a third near a passing straight. Keep normal Shift or touch Boost available without pickups.
+
+| Road cue | Collect and use | Tradeoff |
+| --- | --- | --- |
+| Cyan double chevrons · Pulse Drive | Drive through to store one charge. Press F or tap Use for two seconds of boost thrust without adding engine heat. | Braking ends the burst. No stacking with Shift or exceeding 1.35× setup speed. A locked engine keeps the charge until ready. |
+| Snowflake · Cryo Cell | In a paired zone choose this lane instead. Use to vent 35 heat, clamped at zero. | Useful near cutoff. Normal restart threshold still applies. |
+
+One slot, one award per zone per racer per lap, including paired lanes. Full slots skip collection. Rivals cannot remove your pickup. Track forward crossings through the actual lane and height over the whole tick, including split, merge and lap wrap. Recovery clears effects and inventory but preserves spent zones. Pause freezes timers. Retry resets all eight racers. Use a single press per activation. Keep environmental heat active.
+
+### 3. Build original circuits with race-day atmosphere
+
+Offer alternate layouts in the existing circuit selector after the Vesper prototype proves the racing works. Show the map, three sectors, passing zones and best time. Keep alternate times separate from cup records and make variants optional.
+
+| Proposed layout | Driving challenge | Spectators and landmarks |
+| --- | --- | --- |
+| Elysium Sprint | A long coastal straight ends in a tight left-right chicane. Brake at distance boards or lose the exit. Place offset foam barriers on the approach with a wide escape lane. | Start lights, pit wall and waterfront grandstands |
+| Vesper Esses | Link three direction changes. Sacrifice the first apex to line up the last. A lowered cargo frame changes the approach on lap two. | Canyon terraces, flags and a tunnel crowd swell |
+| Helion Night GP | A wide hairpin leads to a reactor straight. Choose the late apex or the cooler outside lane around a marked heat strip. | Floodlit grandstands, timing tower and finish-line cheers |
+
+Use [Monza's braking zones](https://www.formula1.com/en/latest/article/circuit-guide-everything-you-need-to-know-about-the-autodromo-nazionale-monza.51PKqBRlxNs0fzLWQzsnd0) and [Suzuka's linked bends](https://www.formula1.com/nl-NL/latest/article/japan-preview-quotes.6V2t78ZXmzgCdiGES0Yj70) as design references. Draw original routes. Mark turns with numbered boards, striped kerbs and runoff. Place low-cost crowd sections beyond the rails, with static silhouettes on fallback graphics. Crowd audio responds to close passes and the final lap and respects mute.
+
+Script obstacles by lap and sector. Teach the clear line on lap one, change one marked lane on lap two and leave two passing lines on the final approach. Keep obstacles fixed during approach, clear of blind landings and unavoidable merges. Guarantee a reachable escape path. Signal at least two seconds before the last safe maneuver at maximum speed. The fastest current setup reaches about 152 fictional units/s, so budget at least 304 travel units plus maneuver distance, accounting for route scale and curvature. Replace fixed 120/160-unit AI/HUD lookahead for these warnings. Both views, graphics paths and rivals use the same bounds and cues.
+
+### 4. Make the race readable
+
+- **Hangar and garage.** Keep the sunset and rotating craft. Reduce the empty space above Helion Cup, bring the next circuit outline and objective beside the launch button, and keep the rotation hint inside the viewport. Show the difficulty and equal setup before launch. Retain visible keyboard focus.
+- **On track.** Inset position and lap at upper left. Replace the generic Straight prompt with the next meaningful action, such as **Left chicane · Brake in 120**. Put a sector delta under the clock and time to the nearest rival beside the minimap using common timing points. Enlarge speed, separate heat from stored charge and show the F or Use prompt, lock reason and burst countdown. Keep the road center clear.
+- **Touch and feedback.** Put Use within thumb reach while steering and holding Gas. Pair icons with short sounds and text. Use brighter exhaust and edge streaks during boost, suppress streaks and camera motion in reduced motion. Keep critical warnings visible without sound or color.
+- **Results.** Show sector comparisons with the winner, missed pickups, contacts and heat lockouts. Give one measured tip, such as “Two rail hits in sector 2. Brake before the canyon boards.” Offer immediate retry. Store finished times by layout, difficulty and rules version. Preserve legacy records and existing unlocks. Quitting pays nothing.
+
+### 5. Delivery and acceptance
+
+1. **Measure and equalize.** Extend the benchmark with mirrored equipment, rotated grids, sector splits and a braking and exit-boost controller. Reproduce the Hard table below first. Test heat delay, rail loss and AI decisions independently in sim.js and garage.js.
+2. **Race Vesper first.** Build one complete three-lap race with the cargo frame, Pulse Drive, Cryo Cell, braking boards, one grandstand and the new HUD. Share track definitions in tracks.js across simulation, renderer.js, scenery.js, audio.js and Championship.jsx. Check both lines under traffic before expanding.
+3. **Prove Extra Hard is beatable.** In matched trials on each course, no-steering, wall-riding, continuous boost and threshold tapping alone should lose. Require replayable clean wins with stock Swift and a mirrored tuned Striker. Target a rival within two seconds at the final lap split in at least half of rotated-grid runs. Confirm all AI finish. Have experienced keyboard and touch players demonstrate wins and explain a lost sector before settling difficulty. These are design targets, not observed results.
+4. **Expand and verify.** Roll the proven rules across the cup, then add alternate layouts. Test identical inputs at 30/60/120 Hz, simultaneous pickups, misses above the pickup, heat bounds, contact, pause, tab hiding, recovery, retry and all 42 gates. Verify legacy and fresh profiles through the cup with no duplicate rewards. Check cockpit and chase, WebGL and fallback, desktop, portrait and short landscape. Run node --test src/game/racing/racing.test.js, repeat the benchmark, then npm test and npm run build.
+
+---
+
+**Longer-term proposal and baseline**
 
 ## 1. What needs fixing first
 

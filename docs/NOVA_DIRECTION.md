@@ -1,4 +1,4 @@
-# Nova Frontier direction review
+# VOIDROIT direction review
 
 **Build the game around the people you bring home.** In the first two chapters, one spare battery can put Lin Orra back in the air or reinforce Tal’s convoy. A player who sees the consequences from the cockpit has a reason to care about the next flight. Make that experience excellent before expanding the campaign.
 

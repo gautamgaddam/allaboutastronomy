@@ -1,3 +1,4 @@
+import {twinSky} from './jump/routes.js';
 import {tacticalSites} from './novaTactics.js';
 import {CELLS} from './novaCombat.js';
 import {GATE_RADIUS,LIVERIES} from './novaAdventure.js';
@@ -41,7 +42,7 @@ function engine(g,x,y,z,r,len,c,accent){
  const points=Array.from({length:12},(_,i)=>[x+Math.cos(i*TAU/12)*r*.64,y+Math.sin(i*TAU/12)*r*.64,z+.03]);face(g,points,accent);g.engines.push({pos:V(x,y,z+.08),r});
 }
 const meshes=new Map();
-function shipMesh(id,paintIndex=0){
+export function shipMesh(id,paintIndex=0){
  const key=id+'-'+paintIndex,paint=LIVERIES[paintIndex];
  if(meshes.has(key))return meshes.get(key);
  const spec=getShipSpec(id),enemy=spec.faction==='Obsidian Dominion',capital=spec.size>30;
@@ -136,6 +137,7 @@ const LANDMARKS=[
  [{kind:'beacon',pos:V(130,35,-410),radius:12},{kind:'relay',pos:V(-180,75,-500),radius:25}],
  [{kind:'gateway',pos:V(0,20,-900),radius:67}]
 ].map(a=>a.map(l=>({...l,g:landmarkMesh(l.kind)})));
+const twins=twinSky.map(p=>({...p,pos:V(...p.pos)}));
 const PLANETS=[
  [{pos:V(4775,1850,-14250),r:610,kind:'gas',ring:true},{pos:V(-5375,1450,-12250),r:390,kind:'moon'}],
  [{pos:V(2825,-1225,-8250),r:1100,kind:'gas',ring:true},{pos:V(-5000,3750,-13750),r:620,kind:'red'}],
@@ -366,7 +368,7 @@ export function createCompatibilityWorld(canvas){
   const camTarget=followShip(state,mode,size,dist,elev,dt,!ready,zoom);ready=true;
   if(sector===0)clearElysiumSurface(cam.position);
   hullAttitude(state,hullQ,reduced.matches);cam.lookAt(camTarget);cam.updateMatrixWorld(true);qInv.copy(cam.quaternion).invert();resize();light.copy(sunDirs[sector]);altitude=cam.position.distanceTo(PLANET_CENTER)-4100;planetUp.copy(cam.position).sub(PLANET_CENTER).normalize();haze=sector===0?.91*(1-clamp((altitude-190)/1080))**1.4:0;background();
-  [...PLANETS[sector]].sort((a,b)=>b.pos.distanceToSquared(cam.position)-a.pos.distanceToSquared(cam.position)).forEach(drawPlanet);
+  [...(state.universe===2?twins:PLANETS[sector])].sort((a,b)=>b.pos.distanceToSquared(cam.position)-a.pos.distanceToSquared(cam.position)).forEach(drawPlanet);
   if(valley)drawMesh(valley,ZERO,IDENT,null,1.18);
   if(sector===0&&altitude<1700){
    // Water/terrain is a genuine curved world mesh. It moves and banks with the camera.

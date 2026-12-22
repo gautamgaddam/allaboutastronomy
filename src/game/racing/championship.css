@@ -154,3 +154,32 @@
 }
 .hr-radar small{display:block;text-align:center;color:white;letter-spacing:0}
 @media(max-width:600px),(max-height:520px){.hr-radar small{font-size:8px;max-width:65px}}
+.hr-tabs button,.hr-level button{padding:7px 5px;font-size:12px;text-transform:capitalize}
+.hr-tabs button:last-child{flex:1.5}
+.hr-level button:last-child{flex:1.5}
+.hr-level button:last-child[aria-pressed=true]{background:#612a22;color:#ffbc95;border-color:#ff855c}
+.hr-charge,.hr-timer .hr-call{color:var(--mint);font-size:13px}
+.hr-timer .hr-call{padding-top:4px;border-top:1px solid #688aa877;margin-top:4px;color:var(--gold)}
+.hr-lights{display:inline-flex;gap:9px;background:#10172d;padding:8px 16px;border-radius:5px}
+.hr-lights i{width:16px;height:16px;border-radius:50%}
+.hr-rush{position:absolute;inset:0;pointer-events:none;background:repeating-conic-gradient(from 75deg at 50% 45%,#90ffff55 0 .16deg,transparent .25deg 4deg);mask-image:linear-gradient(90deg,#000,transparent 18% 82%,#000)}
+.hr-analysis{margin:18px 0;padding:14px;border-left:3px solid var(--mint);background:#152b40;font-size:14px}
+.hr-analysis div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin:8px 0}
+.hr-pedals button:last-child{grid-column:auto}
+.hr-pedals button:nth-last-child(2){color:var(--mint);border-color:var(--mint)}
+@media(min-width:761px) and (min-height:521px){
+.hr-score strong,.hr-dash b{font-size:clamp(38px,3vw,62px)}
+.hr-dash small,.hr-timer small,.hr-score div small,.hr-radar small{font-size:clamp(12px,1vw,18px)}
+.hr-dash>div>div{height:8px}
+.hr-radar .hr-map{width:clamp(105px,9vw,180px);height:auto}
+}
+@media(orientation:portrait){.hr-stick,.hr-pedals{bottom:max(90px,14%)}}
+@media(max-width:760px),(max-height:520px){
+.hr-timer .hr-call,.hr-charge{font-size:10px;letter-spacing:0}
+.hr-dash{gap:8px}
+.hr-pedals button{padding:5px 8px;min-height:40px;font-size:12px}
+.hr-commands{gap:3px}
+.hr-timer{width:36%;min-width:0}
+.hr-dash small{font-size:9px;letter-spacing:0}
+}
+.hr-timer .hr-danger{background:#852b18;color:white;letter-spacing:0;margin-top:3px}

@@ -53,24 +53,32 @@ export function land(s){
   s.shots=[];s.scanning=false;
   return true;
 }
-export function travel(s,index){
+export function travel(s,index,universe=s.universe){
+  if(universe!==1&&universe!==2)return false;
   if(s.mode!=='free'||s.transit||s.surface||s.missionStatus!=='active'||!Number.isInteger(index)||!PORTS[index])return false;
-  s.transit={kind:'jump',destination:index,elapsed:0,duration:1.9};
+  const gateway=universe!==s.universe;
+  s.arrival=0;
+  s.transit={kind:'jump',origin:s.sector,destination:index,universe,gateway,elapsed:0,duration:gateway?12:5};
   s.boosting=false;s.throttle=0;
   return true;
 }
 export function advanceTransit(s,dt,arrive){
   const t=s.transit;
   t.elapsed+=dt;
+  if(t.duration-t.elapsed<1e-8)t.elapsed=t.duration;
   const u=Math.min(1,t.elapsed/t.duration);
   if(t.kind==='jump'){
     if(u>=.53&&!t.crossed){
       const remainder=s._acc;
+      s.universe=t.universe;
       arrive(s,t.destination);
       s._acc=remainder;
       t.crossed=true;s.transit=t;
     }
-    if(u>=1)s.transit=null;
+    if(u>=1){
+      s.transit=null;
+      s.arrival=2.6;
+    }
     return;
   }
   // Guided ascent stays above the approach lane until directly over the pad.

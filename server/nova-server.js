@@ -242,5 +242,5 @@ export function createNovaServer({
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const {server}=createNovaServer();
   const port=Number(process.env.PORT||8787), host=process.env.HOST||'127.0.0.1';
-  server.listen(port,host,()=>console.log('Nova multiplayer listening on http://'+host+':'+port));
+  server.listen(port,host,()=>console.log('VOIDROIT multiplayer listening on http://'+host+':'+port));
 }

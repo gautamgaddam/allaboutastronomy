@@ -181,7 +181,7 @@ function Header() {
         <nav className={`navlinks${menuOpen ? ' open' : ''}`} id="site-nav" aria-label="Main navigation">
           <a href="#explore" onClick={closeMenu}>Explore</a>
           <a href={sitePath("/universe")} onClick={closeMenu}>Galaxy map</a>
-          <a href={NOVA_URL} onClick={closeMenu}>Nova Frontier</a>
+          <a href={NOVA_URL} onClick={closeMenu}>VOIDROIT</a>
           <a href="#watch" onClick={closeMenu}>Watch</a>
           <a href="#about" onClick={closeMenu}>About</a>
           <ExternalLink className="nav-cta" href={`${CHANNEL}?sub_confirmation=1`}>Subscribe</ExternalLink>
@@ -203,7 +203,7 @@ function Hero() {
           <div className="hero-actions">
             <a className="button button-primary play-nova" href={NOVA_URL}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2 1v14l12-7z"/></svg>
-              Play Nova Frontier
+              Play VOIDROIT
             </a>
             <ExternalLink className="button button-secondary" href={`${CHANNEL}/videos`}>Watch the channel</ExternalLink>
           </div>
@@ -310,7 +310,7 @@ export default function App() {
   const isAtlas = window.location.pathname.startsWith(sitePath('/universe'));
   usePageEffects();
 
-  if (window.location.pathname.startsWith(sitePath('/game'))) return <Suspense fallback={<div role="status" style={{padding:'2rem'}}>Launching Nova Frontier…</div>}><SpaceGame /></Suspense>;
+  if (window.location.pathname.startsWith(sitePath('/game'))) return <Suspense fallback={<div role="status" style={{padding:'2rem'}}>Launching VOIDROIT…</div>}><SpaceGame /></Suspense>;
   if (isAtlas) return <GalaxyAtlas />;
 
   return (

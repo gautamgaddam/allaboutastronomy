@@ -1,4 +1,4 @@
-# Nova Frontier — The Helion War
+# VOIDROIT — The Helion War
 
 An original space-opera game integrated at `/game`. The game uses Three.js for its interactive 3D scenes. The site remains usable independently of the game.
 
@@ -20,6 +20,10 @@ Select **Race mode → Championship → Open championship**. Choose your difficu
 - Hold W or ↑ to accelerate. Steer with A/D or ←/→. Hold Space while turning to drift. Brake with S or ↓. On touchscreens, drag the steering pad, hold Gas or enable Auto for continuous throttle.
 - Shift boosts speed by up to 35%. At full heat the boost cuts out until heat falls to 40%. The Coast’s blue sections double cooling. Dodge striped mine barriers in the Canyon. On Helion, prepare for heat fields and launch ramps.
 - Try the narrow left passage before the first gate. It rejoins the main road. Scraping a rail bleeds speed. R returns you to the last checkpoint with a two-second delay.
+- **Extra Hard** gives all eight racers your craft and parts. Rivals plan braking and boost around the next bends and traffic. Release boost before full heat. Cooling starts after 0.35 seconds and a locked engine drops to 74% base speed until heat reaches 40. Use the distance boards and avoid holding the rail.
+- **Pickups** appear three times per lap. Cross the cyan chevrons for two seconds of Pulse Drive or the snowflake for a Cryo Cell that vents 35 heat. Press F or tap Use. Braking ends Pulse. Each racer can collect once per zone per lap. Recovery clears the held charge without refilling spent zones. Watch for the lowered cargo frame on lap two.
+- **Grand Prix** offers three optional layouts alongside the corresponding cup circuits. Follow within one craft width and 8–28 units behind a rival for one second, then pull out for a two-second draft burst. The gold center lane offers a Slipstream Coil (double the next burst within eight seconds), Vector Fins (20% more steering for four seconds) or Impact Veil (halve one impact loss within five seconds). Times are separate by layout and difficulty. Only the original circuits advance the cup.
+- The two orange dots mark sector boundaries. The clock shows your last completed sector against the previous lap. Rival gaps use the last shared checkpoint. Results compare the three laps combined by sector.
 - Z switches cockpit and chase views. Pause with P or Escape for recovery, retry, sound, reduced motion and touch controls.
 - Drag the garage preview to rotate it. Select an unlocked vehicle to equip it. Performance parts are free. Choose one per slot and select it again to remove it. Locked vehicles can be previewed.
 - Results, personal bests and equipment stay in this browser under `nova-frontier-racing-v1`. Gate run stars, Junior Pilot, ship upgrades, Free roam and campaign saves are independent. Leaving mid-race loses that attempt. Races restart on the grid.
@@ -117,3 +121,9 @@ Choose **Free roam → Scrapjaw arcade** to enter the separate arcade game. Open
 The ship flies itself until you start. Move the mouse, drag, or use the arrow keys to steer. Hold F or right click to fire and Shift or left click for boost. A short click, R or double tap rolls. Space cycles through cameras. Keys 1, 2 and 3 select overhead, chase and cockpit. Press M to enable sound and P for Help. On a phone, hold Boost and Guns while dragging with another finger.
 
 Pop three mines or rocks to earn a star. The guns cool automatically. Easy flight starts enabled. In Help, turn on Auto guns to play by steering alone. Bumps are safe and never erase a star. See the [Scrapjaw playtest skill](../../.agents/skills/scrapjaw-playtest/SKILL.md) for the offline and integration checks.
+
+### Free Roam jumps
+
+Open **Galaxy map** with G. Choose Universe 01 for normal patrols or Universe 02 for a quiet twin-moon survey, then select a sector. Sector travel takes five seconds and crossing universes takes twelve. Skip with Space or **Skip jump**. P or Escape pauses. **Radio volume** adjusts Flight, Computer and Science separately from engines and music. Captions remain visible when muted. Reduced motion removes moving stars and the expanding rim.
+
+Both universes share the three landing sites and nine saved crystals. Each universe has separate in-flight landmark surveys. New flights start in Universe 01. Transit is a fictional guided cutscene using the fixed simulation clock, with movement and combat suspended. No physical light-speed travel is modeled. The jump camera pulls back from the cockpit, tracks the selected hull and paint through acceleration, then restores your flight view. Reduced motion keeps the stationary cockpit. Original synthetic English lines use Kokoro voices bm_george, bf_emma and af_heart, mixed locally with FFmpeg. Audio and artwork ship with the game.

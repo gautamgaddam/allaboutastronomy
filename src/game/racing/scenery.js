@@ -71,7 +71,7 @@ export function skyline(canvas, id) {
 }
 // All road faces and obstacles use the same frames and distances as the sim.
 export function scenery(track) {
-  const {id, length} = track,
+  const {theme: id, length} = track,
     p = palette(id),
     sections = [];
   let seed = 713 + id;
@@ -282,27 +282,74 @@ export function scenery(track) {
         if (id === 2) for (let k = 0; k < 6; k++) box(mid.x, 12 + k * 8, mid.z, 24, 3, 24, k % 2 ? p.stripe : p.edge);
         box(mid.x, 61, mid.z, 20, 3, 19, p.edge);
       }
-      if (s < 240 || s > length - 180) {
-        if (s % 16 === 0)
-          for (const side of [-1, 1]) {
-            const bleacher = point(a, side * 32);
-            box(bleacher.x, a.y, bleacher.z, 14, 13, 16, '#2d3151');
-            box(bleacher.x, a.y + 14, bleacher.z, 16, 1, 16, p.stripe);
-            for (let n = 0; n < 9; n++) {
-              const fan = point(a, side * (26 + random() * 5));
-              box(
-                fan.x,
-                a.y + 7 + random() * 4,
-                fan.z + random() * 14 - 7,
-                1,
-                1.8,
-                1,
-                [p.edge, p.stripe, '#fff5cf', '#fa4e58'][n % 4]
-              );
+      if (s % 16 === 0 && (s < 240 || s > length - 180 || Math.abs(s - length * 0.51) < 96)) {
+        const b = sample(track, s + 16);
+        for (const side of [-1, 1]) {
+          const stand = (x, h, along = 0) =>
+            point(a, side * x, h).add(v(Math.sin(a.yaw) * along, 0, -Math.cos(a.yaw) * along));
+          const strip = (x, y, u, w, color) =>
+            quad(stand(x, y), point(b, side * x, y), point(b, side * u, w), stand(u, w), color);
+          strip(25, -15, 25, 4, '#182645');
+          strip(25, 4, 39, 12, '#394471');
+          strip(39, 12, 39, 17, '#192440');
+          strip(24, 16, 40, 17, '#131c3a');
+          strip(24, 16, 24, 15, p.edge);
+          strip(25, 3, 25, 3.7, p.stripe);
+          for (let row = 0; row < 3; row++)
+            for (let seat = 0; seat < 7; seat++) {
+              const x = 26 + row * 4,
+                h = 5 + row * 2.3,
+                z = seat * 2.2;
+              const banner = (y, w, height, color) =>
+                quad(stand(x, y, z), stand(x, y, z + w), stand(x, y + height, z + w), stand(x, y + height, z), color);
+              banner(h, 1.5, 1.6, [p.edge, p.stripe, '#fff', '#ff456e', '#7482ff'][(seat + row + s / 16) % 5]);
+              banner(h + 1.6, 0.85, 0.85, '#ffdfbd');
             }
+          if (s % 64 === 0) {
+            beam(a, side * 24, side * 24 + 0.4, 0, 22, '#1c2640');
+            beam(a, side * 24, side * 24 + 0.25, 22, 28, '#eee');
+            tri(stand(24, 28), stand(24, 24), stand(24, 25, 8), p.stripe);
+            beam(a, side * 24, side * 19, 20, 22, '#fffbe7');
           }
+        }
       }
     }
+    if (!start) {
+      const f = sample(track, 125);
+      const base = point(f, 27);
+      box(base.x, f.y + 14, base.z, 7, 39, 6, '#192440');
+      for (let i = 0; i < 8; i++) {
+        const y = 30 - i * 2.5;
+        beam(f, 24.1, 25.4, y, y + 1.3, [p.edge, p.stripe, '#ff8761', '#9faafa'][i % 4], 3.1);
+        beam(f, 26, 29.7 - (i % 3), y, y + 0.55, '#f7f7fd', 3.1);
+      }
+      beam(f, 23.5, 30.5, 32, 33.5, p.edge, 3.1);
+    }
+    // Seven-segment distance boards at the approach to major braking zones.
+    for (const turn of track.corners)
+      for (const distance of [150, 100, 50]) {
+        const d = turn.s - distance;
+        if (d < start || d >= end || turn.speed > 95) continue;
+        const f = sample(track, d),
+          x = -turn.sign * 26;
+        beam(f, x - 4.6, x + 4.6, 2, 8, '#10152a');
+        [...String(distance)].forEach((digit, i) => {
+          const left = x + (i - 1) * 2.65 - 1;
+          const segments = [
+            [0, 4, 2, 4.35],
+            [1.65, 2, 2, 4],
+            [1.65, 0, 2, 2],
+            [0, 0, 2, 0.35],
+            [0, 0, 0.35, 2],
+            [0, 2, 0.35, 4],
+            [0, 2, 2, 2.35],
+          ];
+          for (const index of {0: '012345', 1: '12', 5: '05623'}[digit]) {
+            const [l, b, r, t] = segments[index];
+            beam(f, left + l, left + r, b + 2.8, t + 2.8, '#fff', 0.15);
+          }
+        });
+      }
     for (let gate = 0; gate < GATES; gate++) {
       const d = (gate * length) / GATES;
       if (d < start || d >= end) continue;
@@ -336,7 +383,7 @@ export function scenery(track) {
       } else for (let i = -12; i <= 12; i += 6) beam(f, i - 1, i + 1, 13, 14, p.stripe, 0.12);
     }
     for (const o of track.obstacles)
-      if (o.s >= start && o.s < end) {
+      if (!o.cargo && o.s >= start && o.s < end) {
         const a = sample(track, o.s - 5),
           b = sample(track, o.s + 5);
         for (const f of [a, b])
@@ -354,4 +401,56 @@ export function scenery(track) {
     }
   }
   return sections;
+}
+
+// One batched mesh per collectible. Both renderers see the same lane markings and icons.
+export function pickupMesh(item) {
+  const {quad, geometry} = panels();
+  const ice = item === 'Cryo Cell';
+  const pulse = item === 'Pulse Drive';
+  const color = pulse ? '#00fff2' : ice ? '#aabaff' : '#ffbd38';
+  const at = (x, y) => v(x, y + 3, 0);
+  quad(at(-3, 0), at(0, 3), at(3, 0), at(0, -3), color);
+  quad(v(-2.4, 3, 0.05), v(0, 5.4, 0.05), v(2.4, 3, 0.05), v(0, 0.6, 0.05), '#09204a');
+  const line = (x, y, u, w) => {
+    const a = Math.atan2(w - y, u - x),
+      dx = 0.17 * Math.sin(a),
+      dy = -0.17 * Math.cos(a);
+    quad(
+      v(x + dx, 3 + y + dy, 0.1),
+      v(u + dx, 3 + w + dy, 0.1),
+      v(u - dx, 3 + w - dy, 0.1),
+      v(x - dx, 3 + y - dy, 0.1),
+      color
+    );
+  };
+  if (ice)
+    for (let i = 0; i < 3; i++) {
+      const x = Math.sin((i * Math.PI) / 3) * 1.65,
+        y = Math.cos((i * Math.PI) / 3) * 1.65;
+      line(-x, -y, x, y);
+    }
+  else if (pulse) for (const y of [-0.15, 1]) for (const sign of [-1, 1]) line(0, y, sign * 1.1, y - 0.86);
+  else if (item === 'Impact Veil') {
+    line(-1, 1, 1, 1);
+    for (const sign of [-1, 1]) {
+      line(sign, 1, sign, -0.45);
+      line(sign, -0.45, 0, -1.4);
+    }
+  } else if (item === 'Slipstream Coil') {
+    for (const y of [-0.65, 0, 0.65]) line(-1.25 + Math.abs(y), y, 1.25 - Math.abs(y), y);
+  } else for (const sign of [-1, 1]) line(sign * 1.35, 1, sign * 0.25, -1);
+  for (const z of [3, 8, 13])
+    for (const sign of [-1, 1])
+      quad(v(0, 0.14, z), v(4 * sign, 0.14, z + 2), v(4 * sign, 0.14, z + 3), v(0, 0.14, z + 1), color);
+  return geometry();
+}
+
+export function cargoMesh() {
+  const {box, geometry} = panels();
+  box(0, 3, 0, 10, 6, 10, '#e75328');
+  for (let i = -4; i <= 4; i += 2) box(i, 3, 5.1, 1, 6, 0.2, '#18182a');
+  for (const x of [-4, 4]) box(x, 12, 0, 0.25, 12, 0.25, '#231c32');
+  box(9, 18, 0, 30, 1, 2, '#ffba30');
+  return geometry();
 }

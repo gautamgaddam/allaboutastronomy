@@ -1,4 +1,4 @@
-# Nova Frontier design review
+# VOIDROIT design review
 
 **Recommendation — Cinematic orbit.** The hull, launch action and current objective should be the three easiest things to identify. Use dark blue surfaces behind white text, cool highlights for selection and amber for launch. Preserve separate danger and heat indicators. [Compare all nine launch previews](design-previews/index.html) with the development server running. The alternatives are visual studies of the same game state.
 

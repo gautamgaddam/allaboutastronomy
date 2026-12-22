@@ -1,6 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {
   RACE_KEY,
+  LEVELS,
+  recordKey,
   available,
   CRAFT,
   PARTS,
@@ -20,7 +22,7 @@ import './championship.css';
 const labels = ['Coast podium', 'Canyon podium', 'Circuit podium', 'Helion Cup'];
 const ordinal = (n) => n + (['', 'st', 'nd', 'rd'][n] || 'th');
 const mapPaths = new Map();
-function CourseMap({id, race}) {
+export function CourseMap({id, race}) {
   const track = circuit(id);
   if (!mapPaths.has(id)) {
     let path = '';
@@ -35,6 +37,10 @@ function CourseMap({id, race}) {
       <path d={mapPaths.get(id)} fill="none" stroke="currentColor" strokeWidth="74" strokeLinejoin="round" />
       <path stroke="currentColor" strokeWidth="42" d={'M0 -' + FORK + 'V-' + MERGE} />
       <path stroke="#fff" strokeWidth="75" d="M-152 0h304" />
+      {[5, 10].map((gate) => {
+        const f = sample(track, (gate * track.length) / GATES);
+        return <circle key={gate} cx={f.x} cy={f.z} r="78" fill="#ff955e" />;
+      })}
       {race &&
         race.racers
           .slice()
@@ -78,12 +84,13 @@ function Garage({profile, save, track, setTrack, start, exit}) {
     owned = available(profile.tier, inspect);
   const current = stats(profile.craft, profile.parts);
   const stage = TRACKS[track];
+  const gp = track >= 3;
   return (
     <main className="hr hr-lobby" style={{'--paint': craft.color}}>
       <div className="hr-frame">
         <header>
           <div className="hr-kicker">
-            <i /> NOVA FRONTIER <em>/</em> RACE MODE
+            <i /> VOIDROIT <em>/</em> RACE MODE
           </div>
           <button onClick={exit} aria-label="Hangar">
             ← Hangar
@@ -94,7 +101,9 @@ function Garage({profile, save, track, setTrack, start, exit}) {
             Helion <span>Championship</span>
           </h1>
           <strong>
-            {profile.tier === 4
+            {gp
+              ? 'Grand Prix · Exhibition'
+              : profile.tier === 4
               ? '★ Helion Cup won'
               : profile.tier >= 2
               ? 'Win the final for the cup'
@@ -104,8 +113,23 @@ function Garage({profile, save, track, setTrack, start, exit}) {
         <div className="hr-layout">
           <section className="hr-left">
             <div className="hr-tabs">
-              <button aria-pressed={!tuning} onClick={() => setTuning(false)}>
+              <button
+                aria-pressed={!tuning && !gp}
+                onClick={() => {
+                  setTrack(track % 3);
+                  setTuning(false);
+                }}
+              >
                 Circuits
+              </button>
+              <button
+                aria-pressed={!tuning && gp}
+                onClick={() => {
+                  setTrack((track % 3) + 3);
+                  setTuning(false);
+                }}
+              >
+                Grand Prix
               </button>
               <button aria-pressed={tuning} onClick={() => setTuning(true)}>
                 Performance parts
@@ -114,8 +138,10 @@ function Garage({profile, save, track, setTrack, start, exit}) {
             {!tuning ? (
               <>
                 {TRACKS.map((c, i) => {
+                  if (i >= 3 !== gp) return null;
+                  const best = profile.best[recordKey(i, profile.difficulty)];
                   const record = profile.records[i],
-                    open = i <= profile.tier;
+                    open = i % 3 <= profile.tier;
                   return (
                     <button
                       className="hr-course"
@@ -128,15 +154,17 @@ function Garage({profile, save, track, setTrack, start, exit}) {
                       <CourseMap id={i} />
                       <span>
                         <small>
-                          0{i + 1} / {c.level}
+                          0{(i % 3) + 1} / {c.level}
                         </small>
                         <b>{c.name}</b>
                         <small>
                           {!open
-                            ? 'Requires ' + labels[i - 1]
+                            ? 'Requires ' + labels[(i % 3) - 1]
+                            : best
+                            ? profile.difficulty + ' · ' + clock(best)
                             : record
-                            ? 'Best ' + ordinal(record.place) + ' · ' + clock(record.time)
-                            : '3 laps · No record'}
+                            ? 'Cup best · ' + ordinal(record.place)
+                            : '3 laps · 3 sectors'}
                         </small>
                       </span>
                       <strong>{!open ? '◇' : record?.place === 1 ? '★' : '›'}</strong>
@@ -219,9 +247,9 @@ function Garage({profile, save, track, setTrack, start, exit}) {
         </div>
         <footer>
           <div className="hr-level">
-            {['easy', 'medium', 'hard'].map((d) => (
+            {LEVELS.map((d) => (
               <button key={d} aria-pressed={profile.difficulty === d} onClick={() => save({...profile, difficulty: d})}>
-                {d}
+                {d === 'extra hard' ? 'Extra Hard' : d}
               </button>
             ))}
           </div>
@@ -231,6 +259,7 @@ function Garage({profile, save, track, setTrack, start, exit}) {
         </footer>
         <div className="hr-foot">
           <span>
+            {profile.difficulty === 'extra hard' && 'Equal setup · 8 × '}
             {CRAFT[profile.craft].name} · {Object.keys(profile.parts).length}/3 parts · 7 rivals · 3 laps
           </span>
           <label>
@@ -247,7 +276,7 @@ function Garage({profile, save, track, setTrack, start, exit}) {
   );
 }
 
-const driving = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' ', 'r'];
+const driving = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' ', 'r', 'f'];
 function Controls({state, auto, toggle}) {
   function steer(e) {
     const box = e.currentTarget.getBoundingClientRect();
@@ -293,6 +322,7 @@ function Controls({state, auto, toggle}) {
         {hold('w', 'Gas')}
         {hold(' ', 'Drift')}
         {hold('s', 'Brake')}
+        <button onClick={() => (state.current.use = true)}>Use</button>
         {hold('shift', 'Boost')}
       </div>
     </div>
@@ -343,6 +373,7 @@ function Race({race, profile, finish, retry, back, save}) {
     live.keys.clear();
     live.touch.clear();
     live.axis = 0;
+    live.use = false;
   }
   function pause(on) {
     live.paused = on;
@@ -378,6 +409,7 @@ function Race({race, profile, finish, retry, back, save}) {
         return;
       }
       if (live.paused) return;
+      if (k === 'f' && !e.repeat) live.use = true;
       if (k === 'z' && !e.repeat) view();
       if (driving.includes(k)) {
         e.preventDefault();
@@ -414,9 +446,10 @@ function Race({race, profile, finish, retry, back, save}) {
           steer: live.axis || Number(has('d') || has('arrowright')) - Number(has('a') || has('arrowleft')),
           drift: has(' '),
           boost: has('shift'),
+          use: live.use,
           reset: has('r') || live.recover,
         });
-        if (tick !== race.tick) live.recover = false;
+        if (tick !== race.tick) live.use = live.recover = false;
       }
       live.audio?.update(race, live.paused, cfg.current.muted);
       if (!live.paused || updated < 0) {
@@ -444,6 +477,7 @@ function Race({race, profile, finish, retry, back, save}) {
     <main className="hr hr-race">
       <canvas className="hr-sky" ref={sky} />
       <canvas className="hr-scene" ref={canvas} aria-label={race.track.name + ' hover race'} />
+      {hud.boost && !profile.reduced && <div className="hr-rush" />}
       {cockpit && <Cockpit hud={hud} />}
       <div className="hr-racetop">
         <div className="hr-score">
@@ -462,7 +496,11 @@ function Race({race, profile, finish, retry, back, save}) {
         </div>
         <div className="hr-timer">
           {clock(hud.time)}
-          <small>{hud.hint}</small>
+          <small>
+            S{hud.sector} {hud.delta != null && ' · Prev ' + (hud.delta > 0 ? '+' : '') + hud.delta.toFixed(2) + 's'}
+          </small>
+          <small className="hr-call">{hud.hint}</small>
+          {hud.warning && <small className="hr-danger">⚠ {hud.warning}</small>}
         </div>
         <div className="hr-commands">
           <button onClick={view} aria-label="Switch race camera">
@@ -479,9 +517,16 @@ function Race({race, profile, finish, retry, back, save}) {
       </div>
       {!paused && hud.count >= 0 && (
         <div className="hr-count">
+          <div className="hr-lights">
+            {[3, 2, 1].map((n) => (
+              <i key={n} style={{background: !hud.count ? '#21ffbd' : hud.count <= n ? '#ff4434' : '#481b2a'}} />
+            ))}
+          </div>
           <strong>{hud.count || 'GO'}</strong>
           <span>
-            {touch ? 'Hold Gas or tap Auto to drive' : 'W / ↑ Accelerate · A D Steer · Shift Boost · Space Drift'}
+            {touch
+              ? 'Hold Gas or tap Auto to drive'
+              : 'W / ↑ Accelerate · A D Steer · Shift Boost · Space Drift · F Use'}
           </span>
         </div>
       )}
@@ -491,6 +536,15 @@ function Race({race, profile, finish, retry, back, save}) {
           <small>Speed</small>
         </div>
         <div>
+          <small className="hr-charge">
+            {hud.tow
+              ? 'Draft · ' + (hud.tow / 60).toFixed(1) + 's'
+              : hud.active
+              ? hud.active + ' · ' + (hud.remaining / 60).toFixed(1) + 's'
+              : hud.item
+              ? hud.item + (hud.locked && hud.item === 'Pulse Drive' ? ' · Locked' : touch ? ' · Use' : ' · F')
+              : '◇ Collect charge'}
+          </small>
           <small>
             {hud.locked ? 'Cooling' : hud.boost ? 'Boosting' : hud.drift ? 'Drifting' : 'Boost ready'} · {hud.heat}%
             heat
@@ -510,8 +564,13 @@ function Race({race, profile, finish, retry, back, save}) {
             <h2>Race paused</h2>
             <p>
               W / ↑ Accelerate · A D / ← → Steer · S / ↓ Brake · Shift Boost · Space + steer Drift · Z View · R Recover
+              · F Use
             </p>
             <p>
+              Pulse boosts for 2s. Cryo vents 35 heat.{' '}
+              {race.difficulty === 'extra hard' && 'Equal setup. Overheating limits speed until 40% heat.'}
+              {race.track.id >= 3 &&
+                ' Draft behind a rival for 1s and pull out. Coil doubles the burst. Fins sharpen turns. Veil softens one hit.'}
               {race.track.tip} {touch ? 'Drag the steering pad and hold Gas or tap Auto.' : ''}
             </p>
             <div className="hr-actions">
@@ -571,7 +630,7 @@ export default function Championship({exit}) {
     const old = current.current;
     const next = recordFinish(old, track, hud.place, hud.time);
     save(next);
-    setResult({...hud, old: old.tier, record: hud.time < (old.records[track]?.time ?? Infinity)});
+    setResult({...hud, old: old.tier, record: hud.time < (old.best[recordKey(track, old.difficulty)] ?? Infinity)});
     setRace(null);
   }
   const back = () => {
@@ -597,7 +656,9 @@ export default function Championship({exit}) {
               {clock(result.time)} {result.record && <small>Personal best</small>}
             </h2>
             <p>
-              {result.place > 3
+              {track >= 3
+                ? 'Grand Prix · ' + profile.difficulty
+                : result.place > 3
                 ? 'Finish in the top three to earn a podium.'
                 : track === 2
                 ? result.place === 1
@@ -605,6 +666,35 @@ export default function Championship({exit}) {
                   : 'Win the final to lift the cup.'
                 : 'Qualified for ' + TRACKS[track + 1].name}
             </p>
+            <div className="hr-analysis">
+              <small>{result.place === 1 ? 'Sector totals' : 'Sector gaps to winner'}</small>
+              <div>
+                {[0, 1, 2].map((i) => {
+                  const time = result.sectors.reduce(
+                    (sum, t, k) => sum + (k % 3 === i ? t - (result.place === 1 ? 0 : result.winner[k]) : 0),
+                    0
+                  );
+                  return (
+                    <b key={i}>
+                      S{i + 1} {result.place !== 1 && time > 0 ? '+' : ''}
+                      {time.toFixed(2)}s
+                    </b>
+                  );
+                })}
+              </div>
+              <p>
+                {result.contacts} contacts · {result.locks} lockouts · {result.missed} pickups missed
+              </p>
+              <p>
+                {result.locks
+                  ? 'Release boost before full heat. Cool down through the bends.'
+                  : result.contacts
+                  ? 'Brake before turn-in and give the barriers more room.'
+                  : result.missed
+                  ? 'Try the cyan chevrons for a burst on exit.'
+                  : 'Clean run. Compare your sector splits on retry.'}
+              </p>
+            </div>
             {profile.tier > result.old && (
               <p>
                 Unlocked ·{' '}

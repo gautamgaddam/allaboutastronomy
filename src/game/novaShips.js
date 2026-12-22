@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /*
- * NOVA FRONTIER — original procedural hard-surface spacecraft.
+ * VOIDROIT — original procedural hard-surface spacecraft.
  * All lengths are game units, Y is up and local -Z points toward the nose.
  * Meshes and materials are independent per ship instance. Static details are
  * merged into a few draw calls; emissive exhaust cores/sockets remain separate.

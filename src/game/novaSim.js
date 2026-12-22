@@ -1,5 +1,5 @@
 import {stackWidth,tacticalSites,resetTactics,stepDash,tacticsHUD,gateRim,coverTime,attackWindow,steerAttack,sideOf,segmentSphereT,gateway} from './novaTactics.js';
-// NOVA FRONTIER — independent, deterministic fixed-step gameplay simulation.
+// VOIDROIT — independent, deterministic fixed-step gameplay simulation.
 // Positions/speeds/combat values are fictional compressed gameplay units, not real astronomy.
 import {Vector3, Quaternion, Matrix4} from 'three';
 import {ridgeSites,ridgeHeight,islandHeight,islandSurfaceAt,ISLAND_RADIUS,ISLAND_LEVEL} from './novaTerrain.js';
@@ -282,7 +282,10 @@ function setEncounter(s, checkpoint = null) {
     prepareRace(s,createEntity);
     return;
   }
-  if(!mission){
+  if(s.mode==='free'&&s.universe===2){
+    s.objective='Survey the quiet sector or land to collect samples';
+    s.message='Universe 02 · No patrols detected.';
+  }else if(!mission){
     createEntity(s,'horizon','ally',[-115,-16,-140],'patrol');
     createEntity(s,'spectre','ally',[125,20,-170],'patrol');
     squad(s,[['wraith',-200,70,-540],['wraith',190,-40,-650]]);
@@ -350,7 +353,7 @@ export function createGame(shipId='spectre',mode='story',missionIndex=0,storyCho
   const pilot=pilotProfile(mode==='multiplayer'?{}:profile);
   if(pilot.junior)difficulty='easy';
   const s={shipId,pilot,junior:pilot.junior,mode:story?'story':mode==='race'?'race':mode==='multiplayer'?'multiplayer':'free',
-    missionIndex:index,sector:story?MISSIONS[index].sector:mode==='race'?sectorIndex(missionIndex):0,time:0,tick:0,credits:0,kills:0,
+    universe:1,arrival:0,missionIndex:index,sector:story?MISSIONS[index].sector:mode==='race'?sectorIndex(missionIndex):0,time:0,tick:0,credits:0,kills:0,
     discoveries:[],completedMissions:[],pos:V(),q:new Quaternion(),velocity:V(),speed:0,
     objectId:0,eventId:0,rng:1,_acc:0,_events:[],assist:true,ship:stats(shipId),difficulty,difficultyRules:DIFFICULTY[difficulty],storyChoices:story?normalizeStoryChoices(storyChoices):{}};
   Object.defineProperty(s,'vel',{get(){return this.velocity;},enumerable:false});
@@ -403,6 +406,13 @@ export function retryMission(s){
   setEncounter(s,s.signals?.route);return true;
 }
 export const resetGame=retryMission;
+// Skip only the cinematic. Reuse the crossing exactly once without advancing flight time.
+export function skipJump(s){
+  if(s.mode!=='free'||s.transit?.kind!=='jump')return false;
+  advanceTransit(s,s.transit.duration-s.transit.elapsed,selectSector);
+  s.arrival=0;
+  return true;
+}
 export function selectSector(s,index){
   if(s.mode==='story'&&s.missionStatus!=='complete')return false;
   if(s.mode==='story')s.mode='free';
@@ -836,7 +846,7 @@ function updateScan(s,dt){
   s.scanProgress=clamp(s.scanProgress+dt/1.6,0,1);
   if(s.scanProgress>=1-1e-8){
     s.scanProgress=1;s.scanning=false;s.scanned.add(t.id);
-    const discovery=SECTORS[s.sector].id+':'+t.id;
+    const discovery=(s.universe===2?"u2:":"")+SECTORS[s.sector].id+':'+t.id;
     if(!s.discoveries.includes(discovery)){s.discoveries.push(discovery);if(s.mode!=='story')s.credits+=85;}
     s.message=t.name+' survey complete.';s.manualTarget=false;
     effect(s,t.pos,'scan','ally',4,1.2);emit(s,'scan',{landmarkId:t.id});
@@ -882,6 +892,7 @@ function onCell(s,pickup,cell){
 }
 function tickGame(s,keys,dt){
   s.tick++;s.time+=dt;
+  if(s.arrival)s.arrival=Math.max(0,s.arrival-dt);
   if(s.transit){advanceTransit(s,dt,selectSector);return;}
   if(s.surface){moveRover(s,keys,dt);return;}
   if(s.race){
@@ -950,11 +961,11 @@ export function getSnapshot(s){
   const {race,transit,port,surface}=s;
   const activity={
     race:race&&{countdown:Math.ceil(race.countdown),index:race.index,count:race.gates.length,time:race.elapsed,place:race.place,missed:race.elapsed<race.missedUntil},
-    transit:transit&&{kind:transit.kind,progress:transit.elapsed/transit.duration,destination:transit.destination},
+    transit:transit&&{kind:transit.kind,progress:transit.elapsed/transit.duration,destination:transit.destination,origin:transit.origin,gateway:transit.gateway,universe:transit.universe,elapsed:transit.elapsed},
     surface:surface&&{...surface},portDistance:port?Math.round(port.pos.distanceTo(s.pos)):null,
     stars:s.pilot.stars,samples:s.pilot.samples
   };
-  return {...activity,guide,signal,shipId:s.shipId,shipName:stats(s.shipId).name,mode:s.mode,sector:s.sector,sectorName:SECTORS[s.sector].name,
+  return {...activity,universe:s.universe,arrival:s.arrival,guide,signal,shipId:s.shipId,shipName:stats(s.shipId).name,mode:s.mode,sector:s.sector,sectorName:SECTORS[s.sector].name,
     combat:s.mode==='story'?{...combatHUD(s),...tacticsHUD(s)}:null,
     linChoice:s.mode==='story'&&s.missionIndex===0&&s.leg===3&&!s.linOutcome?(s.divert?'wing':'shield'):null,
     difficulty:s.difficulty,powerups:s.powerups.map(p=>({id:p.id,kind:p.kind,pos:p.pos.toArray()})),weaponBoostSeconds:s.weaponBoostSeconds,

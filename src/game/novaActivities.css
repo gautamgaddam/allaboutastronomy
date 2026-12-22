@@ -23,9 +23,9 @@
 .nv-racing .nf-fire.nv-go{border-color:#c4ff55;color:#d6ff98;background:#203429dd}
 .nv-racing .nf-engine-controls button:last-child{grid-column:1/-1}
 .nv-score>div{background:#2e2234;padding:8px 12px;border-bottom:1px solid #563747}
-.nv-count,.nv-descent strong,.nv-jump strong{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+.nv-count,.nv-descent strong{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
 .nv-count b{display:block;color:#ffcc40;font:900 74px monospace;text-shadow:0 4px #9a381f,0 6px #1c1325}
-.nv-count span,.nv-descent strong,.nv-jump strong{background:#151326e8;border:1px solid #ffbc45;color:#fff2ce;font-weight:750;padding:10px 15px;display:block;width:max-content;max-width:90vw}
+.nv-count span,.nv-descent strong{background:#151326e8;border:1px solid #ffbc45;color:#fff2ce;font-weight:750;padding:10px 15px;display:block;width:max-content;max-width:90vw}
 .nv-chart{height:clamp(180px,32dvh,280px);position:relative;border:1px solid #614655;background:radial-gradient(1px 1px at 30% 54%,#fff,transparent) 0 0/31px 47px,radial-gradient(1px 1px at 50% 30%,#fff9,transparent) 0 0/47px 33px,radial-gradient(ellipse at 55% 55%,#6f3258,#181731 48%,#08081a);overflow:hidden}
 .nv-chart svg,.nv-ground>svg:first-child{width:100%;height:100%;position:absolute;inset:0}
 .nv-chart button{position:absolute;transform:translate(-50%,-30%);display:grid;justify-items:center;align-content:start;gap:6px;min-height:89px;min-width:74px;font-size:12px;font-weight:700;background:none;border:0;text-shadow:0 1px 4px #05030a}
@@ -34,18 +34,11 @@
 .nv-chart button i{border-radius:50%;height:46px;width:46px;display:block;background:radial-gradient(circle at 32% 25%,#fff9,transparent 40%,#020413bb 84%),repeating-linear-gradient(12deg,transparent 0 4px,#130a3a39 4px 7px),var(--tint);box-shadow:0 0 15px var(--tint)}
 .nv-chart button[aria-pressed=true] i{outline:2px dashed #ffde67;outline-offset:5px}
 .nv-map-detail b{color:#ffce74}
-.nv-jump,.nv-descent,.nv-surface{position:absolute;inset:0;overflow:hidden;z-index:5}
+.nv-descent,.nv-surface{position:absolute;inset:0;overflow:hidden;z-index:5}
 .nv-descent{pointer-events:none}
 .nv-descent strong{top:28%}
-.nv-jump{background:radial-gradient(circle,#ffedd9 0%,#4eabff 5%,#453188 20%,#100e22 76%);animation:nv-warp 1.9s both}
-.nv-jump strong,.nv-descent strong{font:800 19px monospace;letter-spacing:.09em;text-transform:uppercase}
-.nv-jump strong{top:73%}
-.nv-jump progress,.nv-descent progress{display:block;width:100%;height:7px;accent-color:#cdff62;margin-top:8px}
-.nv-tunnel i{position:absolute;left:50%;top:50%;width:55vmax;height:2px;background:linear-gradient(90deg,transparent,#aaffff);transform-origin:left center;animation:nv-dash .8s var(--lag) infinite ease-in}
-.nv-tunnel i:nth-child(3n){background:linear-gradient(90deg,transparent,#ffa04d)}
-@keyframes nv-dash{from{transform:rotate(var(--angle)) translateX(0) scaleX(.02)}to{transform:rotate(var(--angle)) translateX(61vmax) scaleX(1.5)}}
-@keyframes nv-warp{0%,100%{opacity:0}16%,80%{opacity:1}}
-@media(prefers-reduced-motion:reduce){.nv-jump{animation:none;background:#151326}.nv-tunnel{display:none}}
+.nv-descent strong{font:800 19px monospace;letter-spacing:.09em;text-transform:uppercase}
+.nv-descent progress{display:block;width:100%;height:7px;accent-color:#cdff62;margin-top:8px}
 /* Touch and keyboard rover */
 .nv-surface{display:grid;grid-template-rows:auto 1fr auto;background:linear-gradient(#0b0a20,var(--sky) 30%,var(--ground) 78%);padding:clamp(12px,3vh,35px) 4%;gap:13px}
 .nv-surface-head,.nv-ground,.nv-surface-footer{width:min(960px,100%);margin:auto}

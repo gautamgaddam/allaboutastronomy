@@ -1,4 +1,4 @@
-# Nova Frontier co-op server
+# VOIDROIT co-op server
 
 Run from the site source root with Node 20+ and the installed project dependencies.
 
