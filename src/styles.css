@@ -256,7 +256,7 @@ button {
     font-size: 14px;
   }
 }
-@media (max-width: 930px) {
+@media (max-width: 1060px) {
   .landing .bar {
     height: 72px;
   }
@@ -742,4 +742,66 @@ button {
   .dates {
     margin: 6px 0 12px;
   }
+}
+
+/* Keep the game visible even when the navigation menu is collapsed. */
+.landing .game-launch {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #ffca7c;
+  background: linear-gradient(115deg, #ffe1a1, #ffb65e);
+  box-shadow: 0 0 9px #ffbf603d, 0 0 23px #ff942633, inset 0 1px #fff9;
+  color: #261503;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.landing .game-launch span {
+  padding: 3px 6px;
+  background: #341e09;
+  border-radius: 5px;
+  color: #ffdc9b;
+  font-size: 10px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.landing .game-launch:is(:hover, :focus-visible) {
+  background: #ffe1a1;
+  box-shadow: 0 0 22px #ffa62b82;
+  color: #261503;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing .game-launch::after {
+    content: '';
+    position: absolute;
+    inset: -30% 0;
+    background: linear-gradient(105deg, transparent 35%, #fff9 50%, transparent 65%);
+    animation: game-shine 6s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes game-shine {
+    0%, 76% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+}
+@media (min-width: 1061px) and (max-width: 1250px) {
+  .landing header .bar { width: 94%; }
+  .landing header nav { gap: 18px; }
+}
+@media (max-width: 1060px) {
+  .landing .game-launch { margin-left: auto; }
+  .landing header .subscribe { margin-left: 0; }
+}
+@media (max-width: 700px) {
+  .landing header .bar { height: auto; flex-wrap: wrap; padding-block: 12px; }
+  .landing .game-launch { order: 4; width: 100%; }
+}
+@media (max-width: 389px) {
+  .landing header .bar { width: 95%; column-gap: 5px; }
+  .landing header .subscribe { padding-inline: 7px; }
 }

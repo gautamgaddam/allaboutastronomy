@@ -1,0 +1,198 @@
+/* Semantic layers for the site shell. The sky and scientific imagery keep a dark surround. */
+:root {
+  --paper: #060c17;
+  --sheet: #101a2a;
+  --ink: #f5f7fc;
+  --subtle: #beccdc;
+  --stroke: #b8d5ff38;
+  --action: #9edff4;
+  --warm: #ffcb88;
+}
+:root[data-theme="light"] {
+  --paper: #f2f5fa;
+  --sheet: #fff;
+  --ink: #10223b;
+  --subtle: #415673;
+  --stroke: #172e552d;
+  --action: #005b79;
+  --warm: #854611;
+}
+:is(.landing, .an, .immersive) button.theme-switch {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  padding: 0;
+  border: 1px solid var(--stroke);
+  border-radius: 50%;
+  background: var(--sheet);
+  color: var(--ink);
+  cursor: pointer;
+}
+button.theme-switch:hover {
+  outline: 2px solid var(--action);
+}
+[data-theme="light"]
+  :is(.an, .landing, .an-index, .landing header, .landing nav) {
+  background: var(--paper);
+  color: var(--ink);
+  --gold: var(--warm);
+  --rule: var(--stroke);
+  --ice: var(--action);
+  --muted: var(--subtle);
+}
+[data-theme="light"]
+  :is(.an-frame, .an-intro, .landing .lunar, .landing .pill) {
+  color: #f5f7fc;
+  --gold: #ffcb88;
+  --rule: #abc3dc30;
+  --ice: #98deef;
+}
+[data-theme="light"]
+  .an
+  :is(
+    .an-reading p,
+    .an-choices button,
+    .an-fold,
+    .an-footer,
+    .an-profile,
+    .an-pair,
+    .an-return,
+    .an-index p
+  ),
+[data-theme="light"] .landing :is(.topics, .about, footer) :is(p, span) {
+  color: var(--subtle);
+}
+[data-theme="light"]
+  .an
+  :is(
+    .an-stops a,
+    .an-reading select,
+    .an-profile,
+    .an-special,
+    .an-lab-note,
+    .an-index
+  ) {
+  background: var(--sheet);
+  color: var(--ink);
+}
+[data-theme="light"] .an .an-choices button[aria-pressed="true"],
+[data-theme="light"] .an .an-stops [aria-current] {
+  background: #123756;
+  color: white;
+}
+[data-theme="light"]
+  .immersive:not(.night-vision)
+  :is(
+    .observatory-header,
+    .observation-dock,
+    .workspace-status,
+    .instrument-strip,
+    .catalogue-rail,
+    .object-inspector,
+    .observing-panel
+  ) {
+  --obs-accent: var(--warm);
+  --obs-text: var(--ink);
+  --obs-muted: var(--subtle);
+  --obs-line: var(--stroke);
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--stroke);
+}
+[data-theme="light"]
+  .immersive:not(.night-vision)
+  :is(
+    .observatory-header,
+    .observation-dock,
+    .instrument-strip,
+    .catalogue-rail,
+    .object-inspector,
+    .observing-panel
+  )
+  :is(
+    button,
+    a,
+    p,
+    small,
+    span,
+    dt,
+    dd,
+    h1,
+    h2,
+    h3,
+    summary,
+    label,
+    svg,
+    strong
+  ) {
+  color: var(--subtle);
+}
+[data-theme="light"]
+  .immersive:not(.night-vision)
+  :is(
+    .observatory-header,
+    .observation-dock,
+    .instrument-strip,
+    .catalogue-rail,
+    .object-inspector,
+    .observing-panel
+  )
+  :is(
+    select,
+    input,
+    .global-search,
+    .catalogue-item,
+    .object-fact,
+    .inspector-stats,
+    .object-actions button,
+    .mobile-close
+  ) {
+  background: var(--paper);
+  border-color: var(--stroke);
+  color: var(--ink);
+}
+[data-theme="light"] .immersive .observatory-header nav button.active {
+  color: var(--warm);
+  border-color: var(--warm);
+}
+@media (max-width: 500px) {
+  .an .an-top {
+    gap: 9px;
+    padding-inline: 12px;
+  }
+  .an .an-logo i {
+    display: none;
+  }
+  .an .an-logo {
+    font-size: 11px;
+  }
+  .immersive .observatory-header {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+  .immersive .atlas-logo {
+    font-size: 14px !important;
+  }
+  .immersive .mobile-mode {
+    min-width: 0;
+    max-width: 119px !important;
+  }
+}
+[data-theme="light"] .landing .observing {
+  color: #f5f7fc;
+  --gold: #ffcb88;
+  --rule: #abc3dc30;
+}
+[data-theme="light"] .immersive:not(.night-vision) .atlas-logo {
+  color: var(--ink) !important;
+}
+@media (max-width: 350px) {
+  .landing header .subscribe {
+    display: none;
+  }
+  .immersive .atlas-logo span {
+    display: none;
+  }
+}

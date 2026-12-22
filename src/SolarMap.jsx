@@ -318,7 +318,7 @@ export default function SolarMap({
         y = height / 2 + pan.y,
         extent = Math.min(width, height) * 0.43 * zoom;
       const halo = ctx.createRadialGradient(x, y, 0, x, y, extent);
-      halo.addColorStop(0, "#cda25c18");
+      halo.addColorStop(0, "#cda25c26");
       halo.addColorStop(1, "#060b1000");
       ctx.fillStyle = halo;
       ctx.fillRect(0, 0, width, height);
@@ -326,7 +326,7 @@ export default function SolarMap({
         ctx.save();
         ctx.globalAlpha = 0.36;
         for (let i = 0; i < 220; i++) {
-          const radius = extent * (0.37 + ((i * 29) % 41) / 100),
+          const radius = extent * (0.54 + ((i * 29) % 41) / 600),
             speed = 0.02 + ((i * 7) % 13) / 700,
             angle = elapsed.current * speed + i * 2.399963,
             px = x + Math.cos(angle) * radius,
@@ -338,7 +338,7 @@ export default function SolarMap({
         }
         ctx.restore();
       }
-      ctx.strokeStyle = "#899bae20";
+      ctx.strokeStyle = "#9ccaff42";
       ctx.lineWidth = 1;
       hits.current = [];
       planets.forEach((planet, index) => {
@@ -380,18 +380,20 @@ export default function SolarMap({
           ctx.ellipse(px, py, 20, 6, -0.4, 0, Math.PI * 2);
           ctx.stroke();
           ctx.lineWidth = 1;
-          ctx.strokeStyle = "#899bae20";
+          ctx.strokeStyle = "#9ccaff42";
         }
         if (selected?.id === planet.id) {
           ctx.strokeStyle = "#e5c78a";
           ctx.beginPath();
           ctx.arc(px, py, size + 7, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.strokeStyle = "#899bae20";
+          ctx.strokeStyle = "#9ccaff42";
         }
         ctx.fillStyle = "#d7e0ea";
         ctx.font = "12px system-ui";
-        ctx.fillText(planet.name, px + size + 7, py + 4);
+        const labelWidth = ctx.measureText(planet.name).width;
+        const left = px+size+labelWidth+10 > width;
+        ctx.fillText(planet.name, left ? px-size-labelWidth-7 : px+size+7, py+4);
         hits.current.push({ x: px, y: py, planet });
       });
       const sun = ctx.createRadialGradient(x - 4, y - 4, 0, x, y, 18);
@@ -404,7 +406,7 @@ export default function SolarMap({
       ctx.fill();
       ctx.fillStyle = "#e8d0a7";
       ctx.font = "12px system-ui";
-      ctx.fillText("Sun", x + 24, y + 4);
+      ctx.fillText("Sun", x - 11, y - 25);
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);

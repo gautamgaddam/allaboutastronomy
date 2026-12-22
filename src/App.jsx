@@ -1,6 +1,8 @@
+import Theme from "./Theme";
 import { sitePath } from './sitePath.js';
 import Lunar from './Lunar';
 import { useState, lazy, Suspense } from 'react';
+const Anatomy = lazy(() => import('./anatomy/Anatomy.jsx'));
 const GalaxyAtlas = lazy(() => import('./GalaxyAtlas.jsx'));
 const SpaceGame = lazy(() => import('./game/SpaceGame.jsx'));
 const CHANNEL = 'https://www.youtube.com/@allaboutastronomy007';
@@ -150,6 +152,7 @@ function Header() {
     >
       <div className="wrap bar">
         <Brand />
+        <Theme/>
         <button
           className="menu"
           aria-controls="links"
@@ -164,12 +167,17 @@ function Header() {
             Home
           </a>
           <a href="#explore">Explore</a>
+          <a href={sitePath('/anatomy/')}>Anatomy</a>
           <a href={MAP}>Galaxy Map</a>
-          <a href={sitePath('/game/')}>
-            VOIDROIT <Icon name="external" size={13} />
-          </a>
           <a href="#about">About</a>
         </nav>
+        <a className="game-launch" href={sitePath('/game/')}>
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+            <path d="M8 5h8c3 0 4 2 5 6l1 5c.5 3-2 4-4 2l-3-3H9l-3 3c-2 2-4.5 1-4-2l1-5c1-4 2-6 5-6Z" />
+            <path d="M6 10h4m-2-2v4m7-1h.1m2.4-2h.1" />
+          </svg>
+          Play VOIDROIT <span>Game</span>
+        </a>
         <External
           className="pill subscribe"
           href={CHANNEL + '?sub_confirmation=1'}
@@ -268,6 +276,12 @@ export default function App() {
     return (
       <Suspense fallback={<div role="status">Launching VOIDROIT…</div>}>
         <SpaceGame />
+      </Suspense>
+    );
+  if (path === sitePath('/anatomy') || path === sitePath('/anatomy/'))
+    return (
+      <Suspense fallback={<div role="status">Loading Anatomy of the Universe…</div>}>
+        <Anatomy />
       </Suspense>
     );
   if (path.startsWith(MAP))

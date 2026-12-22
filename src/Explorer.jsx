@@ -1,7 +1,9 @@
+import Theme from "./Theme";
 import { sitePath } from './sitePath.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SkyMap from "./SkyMap";
 import SolarMap from "./SolarMap";
+import SkyTrails from "./SkyTrails";
 import NightSky from "./NightSky";
 import {
   LocationPanel,
@@ -196,14 +198,14 @@ export default function Explorer() {
   const [observationPanel, setObservationPanel] = useState(null),
     [nightMode, setNightMode] = useState(false);
   const [layers, setLayers] = useState({
-    constellations: false,
+    constellations: true,
     surveyBackground: true,
     azimuthal: false,
     equatorial: false,
     ground: true,
     atmosphere: false,
     deepSky: false,
-    labels: false,
+    labels: true,
     ecliptic: false,
     meridian: false,
   });
@@ -217,6 +219,24 @@ export default function Explorer() {
     () => horizonMatrix(time, observingLocation),
     [time, observingLocation],
   );
+  const [trail,setTrail] = useState(null);
+  function exitTrail(){
+    if(!trail) return;
+    setLayers(trail.originalLayers);
+    setTrail(null);
+    setSelected(null);
+    setFocus(null);
+    skyCommand("reset");
+  }
+  useEffect(() => {
+    if(trail && trail.id !== selected?.id) {
+      setLayers(trail.originalLayers);
+      setTrail(null);
+    }
+  },[trail,selected]);
+  const trailTargets = useMemo(() => new Map(
+    [...catalog, ...stars].map(object => [object.id,object])
+  ), [catalog, stars]);
   const currentSelected = selected?.ephemeris
     ? bodies.find((o) => o.id === selected.id) || selected
     : selected;
@@ -426,6 +446,7 @@ export default function Explorer() {
   }, [catalog, stars, bodies, mode, query, categories, savedOnly, saved]);
   const items = list.slice(0, 80);
   function changeMode(next) {
+    exitTrail();
     setMode(next);
     setObservationPanel(null);
     if (next === "planetarium") {
@@ -532,7 +553,14 @@ export default function Explorer() {
     const object = (
       m === "solar" ? planets : [...bodies, ...stars, ...catalog]
     ).find((o) => o.id === params.get("object"));
-    if (object) setSelected(object);
+    if (object) {
+      setSelected(object);
+      if(m==="solar")setFocus({planetId:object.id,token:Date.now()});
+      if(m==="planetarium" && horizontalCoordinates(object.ra,object.dec,matrix).alt<0){
+        setLayers(old=>({...old,ground:false}));
+        setNotice("Target below the horizon. Ground hidden for inspection.");
+      }
+    }
     if (modes.some(([id]) => id === m)) setMode(m);
     const ra = Number(params.get("ra")),
       dec = Number(params.get("dec")),
@@ -572,6 +600,7 @@ export default function Explorer() {
             </option>
           ))}
         </select>
+        <Theme/>
         <nav aria-label="Map views">
           {modes.map(([id, name]) => (
             <button
@@ -635,6 +664,9 @@ export default function Explorer() {
               ×
             </button>
           </div>
+          <a href={sitePath("/anatomy/")} className="anatomy-link">
+            Explore Anatomy of the Universe →
+          </a>
           <input
             className="panel-search"
             aria-label="Search catalogue"
@@ -779,11 +811,19 @@ export default function Explorer() {
             </p>
             <p>
               Earth-orbit positions join{" "}
-              <a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php" target="_blank" rel="noreferrer">
+              <a
+                href="https://celestrak.org/NORAD/documentation/gp-data-formats.php"
+                target="_blank"
+                rel="noreferrer"
+              >
                 CelesTrak GP orbital elements
               </a>{" "}
               with{" "}
-              <a href="https://celestrak.org/satcat/satcat-format.php" target="_blank" rel="noreferrer">
+              <a
+                href="https://celestrak.org/satcat/satcat-format.php"
+                target="_blank"
+                rel="noreferrer"
+              >
                 SATCAT object types
               </a>{" "}
               and propagate them using SGP4. They are orbital estimates from
@@ -797,12 +837,16 @@ export default function Explorer() {
             </p>
           </details>
         </aside>
-        <section className="map-workspace" aria-label="Map workspace">
+        <section
+          className="map-workspace"
+          data-mode={mode}
+          aria-label="Map workspace"
+        >
           <div className="viewport-header">
             <div>
               <strong>
                 {mode === "planetarium"
-                  ? "The observing sky"
+                  ? "Observing sky"
                   : mode === "solar"
                     ? "Our solar system"
                     : mode === "catalog"
@@ -855,10 +899,63 @@ export default function Explorer() {
             )}
           </div>
           <details className="explorer-learning-guide">
-            <summary>New here? Learn how to explore</summary>
-            <p>Drag the picture to look around. Use + and −, your mouse wheel, or two fingers to zoom. Tap an object to learn about it.</p>
-            <p>{mode === "solar" ? "Try this: press Play to watch planets travel around the Sun. Earth takes about 365 days to go around once. Choose Earth orbit to find human-made satellites around our planet." : mode === "planetarium" ? "Try this: search for the Moon. Change the time to discover how the sky moves. Horizon shows where the ground meets the sky." : "Try this: search for Andromeda, then zoom in. You are looking at telescope photographs. Labels name objects; turn them off for a clear picture."}</p>
+            <summary>Map guide</summary>
+            <p>
+              Drag the picture to look around. Use + and −, your mouse wheel, or
+              two fingers to zoom. Tap an object to learn about it.
+            </p>
+            <p>
+              {mode === "solar"
+                ? "Press Play to watch planets travel around the Sun. Earth takes about 365 days to go around once. Choose Earth orbit to find human-made satellites around our planet."
+                : mode === "planetarium"
+                  ? "Search for the Moon. Change the time to discover how the sky moves. Horizon shows where the ground meets the sky."
+                  : mode === "catalog"
+                    ? "Select a coloured marker to identify a catalogue object. Use Grid to see its coordinates."
+                    : "Search for Andromeda and zoom in. Compare the optical and infrared surveys of the same patch of sky."}
+            </p>
           </details>
+          <SkyTrails
+            mode={mode}
+            hidden={!!(mobilePanel || observationPanel)}
+            selected={currentSelected}
+            horizontal={selectedHorizontal}
+            find={(id) =>
+              trailTargets.get(id) || bodies.find((body) => body.id === id)
+            }
+            onExit={exitTrail}
+            step={trail}
+            onVisit={(target, route, index) => {
+              const originalLayers = trail?.originalLayers ?? layers;
+              setTrail({ route, index, id: target.id, originalLayers });
+              setMode("planetarium");
+              setTour(-1);
+              setSelected(target);
+              setCommands(null);
+              setLayers((old) => ({
+                ...old,
+                atmosphere: false,
+                ground:
+                  originalLayers.ground &&
+                  horizontalCoordinates(target.ra, target.dec, matrix).alt >= 0,
+                labels: true,
+                constellations: true,
+              }));
+              setFocus({
+                ...target,
+                fov: target.category === "star" ? 72 : 34,
+                token: Date.now(),
+              });
+            }}
+            onSurvey={(target) => {
+              setMode("sky");
+              setSurvey("optical");
+              setFocus({
+                ...target,
+                fov: Math.min(12, Math.max(0.7, target.size / 25)),
+                token: Date.now(),
+              });
+            }}
+          />
           <div className="clipped-viewport">
             {mode === "planetarium" ? (
               <NightSky
@@ -906,7 +1003,11 @@ export default function Explorer() {
             className={`instrument-strip${mode === "planetarium" ? " hidden" : ""}`}
           >
             {mode === "solar" && solarView === "earth" ? (
-              <span className="instrument-note">Satellites move automatically using the current time. Search by name, then tap a marker to see its height above Earth. Positions are estimates; check the element date.</span>
+              <span className="instrument-note">
+                Satellites move automatically using the current time. Search by
+                name, then tap a marker to see its height above Earth. Positions
+                are estimates; check the element date.
+              </span>
             ) : mode === "solar" ? (
               <>
                 <button
@@ -923,7 +1024,14 @@ export default function Explorer() {
                   >
                     {[20, 100, 365, 2000].map((n) => (
                       <option key={n} value={n}>
-                        {n === 20 ? "Slow" : n === 100 ? "Medium" : n === 365 ? "Fast" : "Very fast"} · {n} days each second
+                        {n === 20
+                          ? "Slow"
+                          : n === 100
+                            ? "Medium"
+                            : n === 365
+                              ? "Fast"
+                              : "Very fast"}{" "}
+                        · {n} days each second
                       </option>
                     ))}
                   </select>
@@ -1116,6 +1224,20 @@ export default function Explorer() {
             <>
               <h3>{selected.name}</h3>
               <Photo object={selected} />
+              {["galaxy", "planet", "star","nebula","cluster"].includes(selected.category) && (
+                <a
+                  className="anatomy-link"
+                  href={sitePath(
+                    "/anatomy/#chapter=" +
+                      (selected.category === "galaxy"
+                        ? "galaxies"
+                        : selected.category === "star"
+                          ? "stars" : selected.category==="planet" ? selected.id.replace(/^sky-/,"") : "nebulae"),
+                  )}
+                >
+                  Explore in 3D Anatomy →
+                </a>
+              )}
               {selected.category !== "planet" && (
                 <label className="unit-select">
                   Distance units
@@ -1400,7 +1522,8 @@ export default function Explorer() {
               D3 Celestial
             </a>
             . Star names and constellation line geometry from the same project.{" "}
-            <a href={sitePath("/data/d3-celestial-LICENSE.txt")}>BSD licence</a>.{" "}
+            <a href={sitePath("/data/d3-celestial-LICENSE.txt")}>BSD licence</a>
+            .{" "}
             <a href={sitePath("/data/stars.json")} download>
               Adapted star data
             </a>
@@ -1415,8 +1538,11 @@ export default function Explorer() {
             >
               Astronomy Engine
             </a>{" "}
-            (<a href={sitePath("/data/astronomy-engine-LICENSE.txt")}>MIT licence</a>)
-            calculates topocentric positions and distances for the chosen
+            (
+            <a href={sitePath("/data/astronomy-engine-LICENSE.txt")}>
+              MIT licence
+            </a>
+            ) calculates topocentric positions and distances for the chosen
             location and time. Discs are illustrative, not telescope images. The
             separate orbit view uses schematic circular paths.
           </p>
@@ -1437,7 +1563,11 @@ export default function Explorer() {
             <a href="https://archive.stsci.edu/dss/copyright.html">
               STScI credits
             </a>
-            . <a href={sitePath("/data/DATA-CREDITS.txt")}>Full acknowledgements</a>.
+            .{" "}
+            <a href={sitePath("/data/DATA-CREDITS.txt")}>
+              Full acknowledgements
+            </a>
+            .
           </p>
           <h3>2MASS</h3>
           <p>
