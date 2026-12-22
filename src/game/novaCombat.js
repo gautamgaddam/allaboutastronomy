@@ -17,6 +17,9 @@ export function cyclePattern(s) {
   s.pattern=(s.pattern+1)%patterns.length;
 }
 export function resetCombat(s) {
+  s.killTicks=0;
+  s.killCooldown=0;
+  s.hitTicks=0;
   s.pattern=0;
   s.rapidSeconds=0;
   s.splitterSeconds=0;
@@ -26,7 +29,7 @@ export function resetCombat(s) {
     {id:'overcharge-a',kind:'overcharge',pos:new Vector3(22,8,-95)},
     {id:'overcharge-b',kind:'overcharge',pos:new Vector3(-76,18,-255)}
   ];
-  if(s.mode==='story'){
+  if(soloFlight(s)){
     s.powerups.push(
       {id:'splitter-a',kind:'splitter',pos:new Vector3(-13,4,22)},
       {id:'rapid-a',kind:'rapid',pos:new Vector3(86,28,-210)}
@@ -35,10 +38,12 @@ export function resetCombat(s) {
 }
 
 export function dropCell(s,enemy){
-  if(s.mode!=='story'||!['interceptor','bomber'].includes(enemy.role))return;
+  if(!soloFlight(s)||!['interceptor','bomber'].includes(enemy.role))return;
   if(s.powerups.length>=12)return;
   const kind=enemy.role==='bomber'?'splitter':s.missionKills%2?'rapid':'overcharge';
-  s.powerups.push({id:'salvage-'+enemy.id,kind,pos:enemy.pos.clone()});
+  // Keep the wreck visible for the initial burst. Collection is immediate.
+  const revealAt=s.time+(enemy.hitBy==='player'?.4:0);
+  s.powerups.push({id:'salvage-'+enemy.id,kind,pos:enemy.pos.clone(),revealAt});
 }
 
 export function collectCells(s,dt,collect){
@@ -86,7 +91,18 @@ export function fireVolley(s,aim,launch){
 }
 
 const offset=new Vector3(),relative=new Vector3(),nose=new Vector3();
+export const soloFlight=s=>s.mode==='free'||s.mode==='story';
+export function confirmKill(s,enemy){
+  if(!soloFlight(s)||enemy.hitBy!=='player'||enemy.team!=='enemy'||
+    ['generator','torpedo'].includes(enemy.role))return false;
+  // No chain extension from a volley destroying several ships.
+  if(!s.killCooldown){s.killTicks=22;s.killCooldown=78;}
+  return true;
+}
 export function updateFocus(s){
+  if(s.killTicks>0)s.killTicks--;
+  if(s.killCooldown>0)s.killCooldown--;
+  if(s.hitTicks>0)s.hitTicks--;
   if(s.mode!=='story'||!s.focusEnabled)return;
   const f=s.focus;
   if(f.ticks>0)f.ticks--;
@@ -113,7 +129,13 @@ export function focusWeight(s){
   const t=Math.min(1,(60-s.focus.ticks)/12,s.focus.ticks/18);
   return t*t*(3-2*t);
 }
-export const combatRate=s=>1-.55*focusWeight(s);
+export function combatRate(s){
+  if(s.transit||s.surface)return 1;
+  const approach=1-.55*focusWeight(s);
+  if(!s.focusEnabled||!s.killTicks||!soloFlight(s))return approach;
+  const blend=Math.min(1,s.killTicks/10);
+  return Math.min(approach,1-.65*blend*blend*(3-2*blend));
+}
 export const focusBank=s=>-(s.focus?.side||0)*focusWeight(s);
 
 // Integrate elapsed wall time one step at a time. Sampling the rate just

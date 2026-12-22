@@ -40,5 +40,17 @@ test('score transitions, audio controls, pause recovery and disposal remain boun
   game.entities[0].role='boss';a.update(game,false);assert.equal(a.mode(),'boss');
   c.state='suspended';a.unlock();assert.equal(c.state,'running');
   a.dispose();a.dispose();assert.equal(a.status(),'closed');assert(c.nodes.filter(n=>n.active).length===0);assert(gains[0].disconnected&&gains[1].disconnected);
+  const solo=createFlightAudio(true);solo.unlock();
+  const bursts=()=>c.nodes.filter(n=>n.kind==='buffer'&&n.ends>c.currentTime).length;
+  game.boosting=true;solo.update(game,false);
+  assert.equal(bursts(),1);
+  solo.update(game,false);assert.equal(bursts(),1,'held boost plays one ignition');
+  solo.play('fire',{team:'player',pattern:2});assert.equal(bursts(),2);
+  solo.play('destroyed',{confirmed:true});assert.equal(bursts(),3);
+  solo.mute(true);solo.play('fire',{team:'player'});assert.equal(bursts(),3);
+  solo.mute(false);
+  for(let i=0;i<100;i++)solo.play('destroyed',{confirmed:true});
+  assert.ok(c.nodes.filter(n=>n.active).length<=66);
+  solo.dispose();assert.equal(c.nodes.filter(n=>n.active).length,0);
   delete globalThis.window;
 });

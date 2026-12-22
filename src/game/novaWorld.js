@@ -566,12 +566,20 @@ function shotsBatch(scene){
 function effectsBatch(scene){
  const glowTex=radialTexture(),items=[];for(let i=0;i<MAX_FX;i++){const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffad6c,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));sprite.visible=false;scene.add(sprite);items.push(sprite);}
  const chips=new THREE.InstancedMesh(new THREE.TetrahedronGeometry(.48),metal(0x898279),MAX_FX*10);
- const chip=new THREE.Object3D();
- chips.frustumCulled=false;chips.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(chips);
+ const luminous=(geometry,count)=>new THREE.InstancedMesh(geometry,new THREE.MeshBasicMaterial({
+  transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false
+ }),count);
+ const rings=luminous(new THREE.RingGeometry(.967,1,64),MAX_FX);
+ const sparks=luminous(new THREE.BoxGeometry(1,1,1),MAX_FX*24);
+ const chip=new THREE.Object3D(),axis=new THREE.Vector3(0,0,1),dir=new THREE.Vector3(),tint=new THREE.Color();
+ for(const batch of [chips,rings,sparks]){
+  batch.frustumCulled=false;batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(batch);
+ }
  return list=>{
-  let n=0;
+  let n=0,nRing=0,nSpark=0;
+  const start=Math.max(0,list.length-items.length);
   for(let i=0;i<items.length;i++){
-   const o=items[i],fx=list[i];o.visible=!!fx;if(!fx)continue;
+   const o=items[i],fx=list[start+i];o.visible=!!fx;if(!fx)continue;
    const t=clamp(1-fx.life/Math.max(fx.maxLife,.01)),size=fx.size||3;
    const burst=fx.kind==='explosion',shield=fx.kind==='shield';
    const scale=size*(burst?7+18*t:shield?6+17*t:fx.kind==='muzzle'?2.7-2*t:.7+2.8*t);
@@ -579,6 +587,22 @@ function effectsBatch(scene){
    o.material.opacity=(1-t)**1.6*(burst?.92:shield?.52:.68);
    o.scale.set(scale,scale,1);o.position.copy(fx.pos);
    if(!burst)continue;
+   if(fx.breakup){
+    // The wave loses speed while fragments coast away from the moving hull.
+    chip.position.copy(fx.pos);chip.rotation.set(.45,0,.3);
+    chip.scale.setScalar(size*(3+16*(1-(1-t)**3)));chip.updateMatrix();
+    rings.setMatrixAt(nRing,chip.matrix);
+    rings.setColorAt(nRing++,tint.setHex(0xffb562).multiplyScalar((1-t)**3));
+    for(let k=0;k<24;k++){
+     const a=k*2.4,z=(k+.5)/12-1,r=Math.sqrt(1-z*z);
+     dir.set(Math.sin(a)*r,Math.cos(a)*r,z);
+     chip.position.copy(fx.pos).addScaledVector(dir,size*(1+t*(14+k%7*3)));
+     chip.quaternion.setFromUnitVectors(axis,dir);
+     chip.scale.set(.21,.21,2+k%4).multiplyScalar(size*(1-t));chip.updateMatrix();
+     sparks.setMatrixAt(nSpark,chip.matrix);
+     sparks.setColorAt(nSpark++,tint.setHex(k%3?0xff841f:0xffebae).multiplyScalar(1-t));
+    }
+   }
    for(let k=0;k<10;k++){
     // Ballistic shards. A fixed spread keeps debris paths stable across frames.
     const a=k*2.4,dist=size*(2+t*(8+k));
@@ -587,7 +611,11 @@ function effectsBatch(scene){
     chip.updateMatrix();chips.setMatrixAt(n++,chip.matrix);
    }
   }
-  chips.count=n;if(n)chips.instanceMatrix.needsUpdate=true;
+  chips.count=n;rings.count=nRing;sparks.count=nSpark;
+  for(const batch of [chips,rings,sparks])if(batch.count){
+   batch.instanceMatrix.needsUpdate=true;
+   if(batch.instanceColor)batch.instanceColor.needsUpdate=true;
+  }
  };
 }
 // Wind-eroded basalt above the reef, with a moss cap and darker tide line.
@@ -727,7 +755,7 @@ export function createWorld(canvas){
   }
   for(const [id,item] of models)if(!activeIds.has(id)){entityRoot.remove(item.model);cleanObject(item.model);models.delete(id);}
   const activePickups=new Set();for(const pickup of state.powerups||[]){
-   if(!pickup?.id||!pickup.pos)continue;activePickups.add(pickup.id);
+   if(!pickup?.id||!pickup.pos||pickup.revealAt>state.time)continue;activePickups.add(pickup.id);
    let visual=pickupModels.get(pickup.id);if(!visual){visual=cellVisual(pickup.kind);pickupModels.set(pickup.id,visual);entityRoot.add(visual);}
    visual.position.copy(pickup.pos?.isVector3?pickup.pos:tmp.fromArray(pickup.pos));visual.rotation.y=time*.8;visual.userData.shell.rotation.y=-time*1.3;visual.userData.ring.rotation.x=Math.sin(time*1.2)*.28;
   }

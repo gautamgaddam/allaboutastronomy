@@ -147,7 +147,7 @@ export function Menu({save,onLaunch,onExit,pilot,savePilot,last,signalNames}) {
     return ()=>{window.removeEventListener('keydown',key);trigger?.focus()};
   },[garage,coop]);
   const [shipId,setShip]=useState(SHIP_CATALOG.some(s=>s.id===save.ship&&s.playable)?save.ship:'spectre');
-  const [mode,setMode]=useState(last.mode);
+  const [mode,setMode]=useState(last.mode==='free'?'free':'story');
   const [chapter,setChapter]=useState(()=>last.chapter ?? (save.checkpoint
     ? MISSIONS.findIndex(m=>m.id==='lost-signals') : save.unlocked));
   const [difficulty,setDifficulty]=useState(last.difficulty);
@@ -191,7 +191,7 @@ export function Menu({save,onLaunch,onExit,pilot,savePilot,last,signalNames}) {
           <span>VOIDROIT</span>
         </a>
         <div className="nh-modes" role="group" aria-label="Game mode">
-          {[['story','Story mode'],['free','Free roam'],['race','Race mode']].map(([id,label])=>
+          {[['story','Story mode'],['free','Free roam']].map(([id,label])=>
             <button key={id} aria-pressed={mode===id} onClick={()=>setMode(id)}><Icon name={id}/>{label}</button>)}
         </div>
         <div className="nh-actions">

@@ -10,7 +10,11 @@ Milestone 1 is implemented: Kade's route is saved and restored, co-op hits use s
 
 ## Hangar
 
-Use three consistent choices. Story mode launches campaign chapters. Free roam groups solo exploration, cooperative patrol and Scrapjaw. Race mode groups the Helion Championship and Gate Run. Keep setup and return navigation specific to the chosen activity. See the [design review](NOVA_DESIGN_REVIEW.md).
+Show two choices while racing is on hold. Story mode launches campaign chapters. Free roam groups solo exploration, cooperative patrol and Scrapjaw. Keep the Helion Championship and Gate Run hidden and preserve race saves. Keep setup and return navigation specific to the chosen activity. See the [design review](NOVA_DESIGN_REVIEW.md).
+
+## Solo combat feedback
+
+Story and Free roam share hit confirmation, cell timers, layered engine and weapon audio and a short kill slowdown. Keep the simulation at 60 Hz. Scale elapsed time once per step and use the slower of approach and kill focus. Debris inherits the destroyed ship’s velocity and has no collision or damage. Only effects advance during the final victory shot. Co-op keeps its server clock.
 
 ## Story flight and presentation
 

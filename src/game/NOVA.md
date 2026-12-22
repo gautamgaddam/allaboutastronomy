@@ -4,7 +4,13 @@ An original space-opera game integrated at `/game`. The game uses Three.js for i
 
 ## Launch screen
 
-The three top-level choices are **Story mode**, **Free roam** and **Race mode**. Select **Mission briefing** to watch the chapter introduction. Each scene has three illustrated dialogue beats with a score. Pause, advance or skip at any time. Once seen, it opens straight to the briefing. Use **Replay scene** to watch again. Scene history is local to this browser under `nova-frontier-scenes-v1`. A saved Lost Signals route takes priority over later unlocks on reload. Use the chapter number to switch chapters. Free roam offers solo flight, cooperative patrol and the standalone Scrapjaw arcade. Race offers the hover championship and spacecraft Gate Run. Only flight activities use the fleet and ship garage. See the [design review](../../docs/NOVA_DESIGN_REVIEW.md).
+The hangar offers **Story mode** and **Free roam**. Race mode is temporarily hidden. Select **Mission briefing** to watch the chapter introduction. Each scene has three illustrated dialogue beats with a score. Pause, advance or skip at any time. Once seen, it opens straight to the briefing. Use **Replay scene** to watch again. Scene history is local to this browser under `nova-frontier-scenes-v1`. A saved Lost Signals route takes priority over later unlocks on reload. Use the chapter number to switch chapters. Free roam offers solo flight, cooperative patrol and the standalone Scrapjaw arcade. Only flight activities use the fleet and ship garage. See the [design review](../../docs/NOVA_DESIGN_REVIEW.md).
+
+## Solo combat
+
+The sight shows boost on the left and heat on the right. A white cross marks a hit and gold marks a ship kill. Fly within 28 flight units of a cell to collect it. Splitter adds two bolts for 25 seconds, Rapid increases fire rate for 20 seconds and Overcharge multiplies damage by 1.6 for 30 seconds. These timers use simulation time.
+
+A player kill briefly slows action to 35% speed. Pause to toggle combat slow motion. Reduced motion starts with it off. The race instructions below are for future testing while both race events are hidden.
 
 ## Solo adventures
 

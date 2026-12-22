@@ -341,3 +341,37 @@
   .nf-armament small{font-size:10px}
   .nf-focus span{top:62%;font-size:10px}
 }
+
+.nf-sight,.nf-kill{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  pointer-events:none;filter:drop-shadow(0 1px 2px #010815);
+}
+.nf-sight{width:clamp(48px,6vw,68px);fill:none;stroke-width:2.2;stroke-linecap:round}
+.nf-kill{
+  top:calc(50% + 48px);padding:6px 12px;background:linear-gradient(90deg,transparent,#1e110df5 15% 85%,transparent);
+  color:#ffdfaa;font:700 12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;white-space:nowrap
+}
+.nv-roaming .nf-armament{min-width:72px}
+.nf-armament .nf-cell-times small{
+  background:linear-gradient(currentColor,currentColor) left bottom/var(--remaining) 2px no-repeat,#061322e8;
+  border:1px solid color-mix(in srgb,currentColor 45%,transparent);
+  padding-bottom:6px;font-variant-numeric:tabular-nums
+}
+.nf-clean .nf-radar .nf-target.powerup i{
+  width:15px;height:15px;border-radius:4px;box-shadow:0 0 9px currentColor;
+  background:radial-gradient(circle,currentColor 18%,transparent 25%)
+}
+.nf-clean .nf-radar .powerup small{background:#051221dc;border-radius:4px;padding:3px 5px}
+@media(max-height:480px){
+  .nf-kill{top:calc(50% + 34px);font-size:10px}
+  .nf-armament .nf-cell-times small{font-size:10px;padding:3px 4px 4px}
+}
+
+@media(orientation:landscape) and (max-height:500px){
+  .nf-clean:has(.nf-cell-times small) .nf-flight-location{visibility:hidden}
+  .nf-armament .nf-cell-times{
+    position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));
+    bottom:auto;display:flex;flex-wrap:wrap;max-width:48vw
+  }
+  .nf-armament .nf-cell-times small{padding:4px 3px 5px;letter-spacing:-.03em}
+}

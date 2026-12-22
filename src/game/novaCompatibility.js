@@ -358,7 +358,20 @@ export function createCompatibilityWorld(canvas){
   ctx.strokeStyle=color;ctx.lineWidth=clamp(4*focal/Math.max(1,cam.position.distanceTo(center)),2,20);ctx.stroke();ctx.restore();
  }
  function drawShot(shot){const p=screen(shot.pos),b=screen(shot.prev||shot.pos);if(!p||!b)return;const col=shot.color||TEAM[shot.team]||TEAM.player;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=col+'64';ctx.lineWidth=shot.kind==='plasma'?7:4;ctx.stroke();ctx.strokeStyle=col;ctx.lineWidth=shot.kind==='plasma'?3:1.5;ctx.stroke();}
- function drawEffect(e){const p=screen(e.pos);if(!p)return;const t=clamp(1-e.life/Math.max(.01,e.maxLife)),r=Math.min(width*.6,Math.max(2,(e.size||3)*(1+3*t)*focal/p.z));const color=e.kind==='explosion'?'#ffa25e':e.kind==='shield'||e.kind==='scan'||e.kind==='warp'?'#64e8ff':TEAM[e.team]||TEAM.enemy;ctx.globalAlpha=(1-t)*.82;glow(p.x,p.y,r,color+'99',.95);ctx.globalAlpha=1;}
+ function drawEffect(e){const p=screen(e.pos);if(!p)return;const t=clamp(1-e.life/Math.max(.01,e.maxLife)),r=Math.min(width*.6,Math.max(2,(e.size||3)*(1+3*t)*focal/p.z));const color=e.kind==='explosion'?'#ffa25e':e.kind==='shield'||e.kind==='scan'||e.kind==='warp'?'#64e8ff':TEAM[e.team]||TEAM.enemy;ctx.globalAlpha=(1-t)*.82;glow(p.x,p.y,r,color+'99',.95);ctx.globalAlpha=1;
+  if(!e.breakup)return;
+  const size=Math.min(width/32,e.size*focal/p.z),wave=size*(3+16*(1-(1-t)**3));
+  ctx.save();ctx.translate(p.x,p.y);ctx.globalAlpha=(1-t)**3;
+  ctx.lineWidth=Math.max(1,wave*.033);ctx.strokeStyle='#ffbb6c';
+  ctx.beginPath();ctx.ellipse(0,0,wave,wave*.9,.3,0,Math.PI*2);ctx.stroke();
+  ctx.globalAlpha=1-t;ctx.lineWidth=Math.max(1,size*.23*(1-t));
+  for(let k=0;k<24;k++){
+   const d=size*(1+t*(14+k%7*3))*Math.sqrt(1-((k+.5)/12-1)**2);
+   ctx.rotate(2.4);ctx.strokeStyle=k%3?'#ff841f':'#ffebae';
+   ctx.beginPath();ctx.moveTo(d,0);ctx.lineTo(d+size*(2+k%4)*(1-t),0);ctx.stroke();
+  }
+  ctx.restore();
+ }
  function render(state,dt=1/60,view='chase',zoom=1){
   if(disposed||!state?.pos||!state.q)return null;
   const mode=typeof view==='string'?view:view?.mode||'chase',s=clamp(Math.floor(Number(state.sector)||0),0,2);
@@ -410,9 +423,9 @@ export function createCompatibilityWorld(canvas){
    }
    else{const {e,p,r}=o,g=r<70?simplifiedShip(e.shipId):shipMesh(e.shipId);if(r<3){ctx.fillStyle=TEAM[e.team]||TEAM.ally;ctx.fillRect(p.x-1,p.y-1,2,2);}else{drawEngines(g,e.pos,e.q,.55,e.team);drawMesh(g,e.pos,e.q,null,1,true);}}
   }
-  for(const pickup of state.powerups||[]){const p=screen(pickup.pos?.isVector3?pickup.pos:tmp2.fromArray(pickup.pos));if(!p)continue;const r=clamp(5*focal/p.z,3,26);ctx.save();ctx.translate(p.x,p.y);ctx.rotate((Number(state.time)||0)*.8);ctx.strokeStyle=CELLS[pickup.kind].color;ctx.lineWidth=2;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=6;ctx.strokeRect(-r,-r,r*2,r*2);ctx.rotate(Math.PI/4);ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(-r*.42,-r*.42,r*.84,r*.84);ctx.restore();}
+  for(const pickup of state.powerups||[]){if(pickup.revealAt>state.time)continue;const p=screen(pickup.pos?.isVector3?pickup.pos:tmp2.fromArray(pickup.pos));if(!p)continue;const r=clamp(5*focal/p.z,3,26);ctx.save();ctx.translate(p.x,p.y);ctx.rotate((Number(state.time)||0)*.8);ctx.strokeStyle=CELLS[pickup.kind].color;ctx.lineWidth=2;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=6;ctx.strokeRect(-r,-r,r*2,r*2);ctx.rotate(Math.PI/4);ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(-r*.42,-r*.42,r*.84,r*.84);ctx.restore();}
   for(const shot of (state.shots||[]).slice(0,450))drawShot(shot);
-  for(const effect of (state.effects||[]).slice(0,90))drawEffect(effect);
+  for(const effect of (state.effects||[]).slice(-90))drawEffect(effect);
   if(mode!=='cockpit'&&cam.position.distanceTo(state.pos)>size*.67){const g=shipMesh(state.shipId,state.pilot?.paint);drawEngines(g,state.pos,hullQ,(state.throttle||0)*(.6+.7*(state.spool??Number(state.boosting))),'player');drawMesh(g,state.pos,hullQ,null,1.09,true);}
 
   return state.target?project(state.target):null;

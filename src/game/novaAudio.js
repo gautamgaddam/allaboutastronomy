@@ -13,7 +13,8 @@ export function primeFlightAudio(){
 }
 const clamp=(v)=>Math.max(0,Math.min(1,Number(v)||0));
 const hz=n=>440*2**((n-69)/12);
-export function createFlightAudio(){
+export function createFlightAudio(solo=false){
+  let boosting=false,noise;
   let radio,drive=false,ignited=false;
   let context=null,master=null,musicMaster=null,ambient=null,action=null,engine=null,engineGain=null,air=null,airGain=null,filter=null;
   let muted=false,volume=.7,musicLevel=.45,disposed=false,wasPaused=true,combatUntil=0,musicMode='exploration';
@@ -26,7 +27,11 @@ export function createFlightAudio(){
     if(disposed)return;
     context=primeFlightAudio();
     if(!context||master)return;
-    master=context.createGain();master.gain.value=muted?0:volume;connect(master,context.destination);
+    master=context.createGain();master.gain.value=muted?0:volume;if(solo&&context.createDynamicsCompressor){
+      const limiter=context.createDynamicsCompressor();
+      limiter.threshold.value=-9;limiter.ratio.value=6;limiter.attack.value=.003;limiter.release.value=.13;
+      connect(master,limiter);connect(limiter,context.destination);
+    }else connect(master,context.destination);
     musicMaster=context.createGain();musicMaster.gain.value=0;connect(musicMaster,context.destination);
     for(const name of Object.keys(levels)){
       const bus=channels[name]=context.createGain();
@@ -39,6 +44,11 @@ export function createFlightAudio(){
     engineGain=context.createGain();engineGain.gain.value=0;connect(engine,low);connect(low,engineGain);connect(engineGain,channels.Engines);engine.start();
     const buffer=context.createBuffer(1,context.sampleRate*2,context.sampleRate),data=buffer.getChannelData(0);
     let previous=0;for(let i=0;i<data.length;i++){previous=(previous+.02*(Math.random()*2-1))/1.02;data[i]=previous*3.5;}
+    if(solo){
+      noise=context.createBuffer(1,context.sampleRate,context.sampleRate);
+      const samples=noise.getChannelData(0);
+      for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+    }
     air=context.createBufferSource();air.buffer=buffer;air.loop=true;
     filter=context.createBiquadFilter();filter.type='lowpass';filter.frequency.value=400;
     airGain=context.createGain();airGain.gain.value=0;connect(air,filter);connect(filter,airGain);connect(airGain,channels.Engines);air.start();
@@ -55,6 +65,18 @@ export function createFlightAudio(){
     else g.connect(bus);
     o.onended=()=>{voices.delete(o);musicVoices.delete(o);o.disconnect();g.disconnect();if(stereo)stereo.disconnect();};o.start(t);o.stop(t+duration+.03);
   }
+  // One shared sample, independent filtered envelopes. Count transients against the voice cap.
+  function rush(bus,from,to,duration,peak){
+    if(!noise||muted||disposed||context.state!=='running'||voices.size>=64)return;
+    const src=context.createBufferSource(),band=context.createBiquadFilter(),gain=context.createGain(),t=context.currentTime;
+    src.buffer=noise;band.type='bandpass';
+    band.frequency.setValueAtTime(from,t);band.frequency.exponentialRampToValueAtTime(to,t+duration);
+    gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(peak,t+.006);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    src.connect(band);band.connect(gain);gain.connect(bus);voices.add(src);
+    src.onended=()=>{voices.delete(src);src.disconnect();band.disconnect();gain.disconnect()};
+    src.start(t);src.stop(t+duration);
+  }
   function play(type,event={}){
     if(disposed||!master)return;
     const pan=(event.side||0)*.68;
@@ -63,6 +85,15 @@ export function createFlightAudio(){
     switch(type){
       case 'fire': {
         if(event.team==='enemy'){weapon(435,73,.28,.047,'triangle');return;}
+        if(solo&&event.team==='player'){
+          const pitch=[1260,840,610][event.pattern]||1260;
+          rush(channels.Weapons,4100,720,.095,.17);
+          weapon(pitch,158,.17,.105,'triangle');
+          weapon(172,48,.21,.135,'sine');
+          if(event.pattern)weapon(pitch*1.27,240,.16,.064,'triangle',.029);
+          if(event.pattern===2)weapon(920,135,.19,.043,'sine',.055);
+          return;
+        }
         const f=[980,740,540][event.pattern]||980;
         weapon(f,112,.135,.064,'sawtooth');
         weapon(f*.48,54,.23,.115,'triangle');
@@ -70,6 +101,12 @@ export function createFlightAudio(){
         return;
       }
       case 'destroyed':
+        if(solo&&event.confirmed){
+          rush(channels.Weapons,2900,85,.95,.42);
+          weapon(185,41,.42,.17,'sine');
+          weapon(555,99,.2,.045,'triangle',.16);
+          weapon(330,55,.28,.04,'triangle',.28);
+        }
         weapon(114,24,.88,.105,'sawtooth');weapon(74,28,1.35,.22,'sine',.034);
         weapon(381,63,.29,.046,'triangle',.1);return;
       case 'hit': case 'player-hit':
@@ -143,6 +180,16 @@ export function createFlightAudio(){
         else{pulse=0;nextPulse=t;}
         mix();
       }
+      if(solo){
+        const active=!!boost&&!paused&&!jump&&!game.surface;
+        if(active&&!boosting){
+          rush(channels.Engines,430,3450,.52,.28);
+          note(53,235,.48,.15,'triangle',0,channels.Engines,.055);
+        }else if(!active&&boosting&&!paused&&!jump){
+          note(187,48,.34,.09,'triangle',0,channels.Engines);
+        }
+        boosting=active;
+      }
       if(jump){
         const ignition=jump.gateway?4:1.8;
         if(!isPaused&&jump.elapsed>=ignition&&!ignited){
@@ -161,7 +208,7 @@ export function createFlightAudio(){
       }else{
       ignited=false;
       engine.frequency.setTargetAtTime(38+speed*65+throttle*24+boost*40,t,.12);
-      engineGain.gain.setTargetAtTime(paused?0:.018+throttle*.05+speed*.015+boost*.025,t,.14);
+      engineGain.gain.setTargetAtTime(paused?0:.018+throttle*.05+speed*.015+boost*(solo?.064:.025),t,.14);
       // The air layer is restricted to the atmospheric sector.
       airGain.gain.setTargetAtTime(paused||game.sector!==0?0:.015+speed*.12+boost*.13,t,.18);
       filter.frequency.setTargetAtTime(250+speed*1100+boost*900,t,.16);

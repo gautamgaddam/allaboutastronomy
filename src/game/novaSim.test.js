@@ -1012,3 +1012,47 @@ for(const [difficulty,route,policy] of [['easy','rescue','open'],['hard','pursui
     assert.equal(s.storyChoices.gateway,policy);
   });
 }
+
+test('solo kill slowdown, drifting wreckage and recovery are independent of render rate',async()=>{
+  const {runFlightClock}=await import('./novaCombat.js');
+  function flight(mode,fps,enabled=true,owner='player'){
+    const s=createGame('spectre',mode);
+    const victim=s.entities.find(e=>e.role==='interceptor');
+    victim.hull=0;victim.hitBy=owner;victim.velocity.set(12,0,0);
+    s.focusEnabled=enabled;
+    const events=stepGame(s,NONE,STEP);
+    const confirmed=owner==='player';
+    assert.equal(events.find(e=>e.type==='destroyed').confirmed,confirmed);
+    const fx=s.effects.find(e=>e.breakup);
+    assert.equal(Boolean(fx),confirmed);
+    if(confirmed)assert.ok(s.powerups.find(p=>p.id==='salvage-'+victim.id).revealAt>s.time);
+    assert.equal(getSnapshot(s).feedback.rate,enabled&&confirmed?.35:1);
+    const start=fx?.pos.x;
+    let ticks=0;
+    for(let i=0;i<fps;i++)runFlightClock(s,1/fps,STEP,dt=>{ticks++;stepGame(s,NONE,dt)});
+    if(fx)assert.ok(Math.abs(fx.pos.x-start-12*ticks*STEP)<1e-8);
+    assert.equal(getSnapshot(s).feedback.rate,1);
+    assert.equal(s.kills,1);
+    assert.ok(s.powerups.some(p=>p.kind==='rapid'));
+    return ticks;
+  }
+  for(const mode of ['story','free']){
+    const ticks=flight(mode,30);
+    assert.ok(ticks<60);
+    assert.equal(flight(mode,60),ticks);
+    assert.equal(flight(mode,120),ticks);
+    assert.equal(flight(mode,60,false),60);
+    assert.equal(flight(mode,60,true,'ally'),60);
+  }
+});
+
+test('free roam splitter pickup fires extra bolts and expires on the simulation clock',()=>{
+  const s=createGame('spectre','free');
+  s.powerups.find(p=>p.kind==='splitter').pos.copy(s.pos);
+  stepGame(s,new Set(['fire']),STEP);
+  assert.equal(s.shots.filter(b=>b.team==='player').length,3);
+  assert.equal(getSnapshot(s).feedback.splitter,25);
+  s.splitterSeconds=STEP;
+  stepGame(s,NONE,STEP);
+  assert.equal(getSnapshot(s).feedback.splitter,0);
+});

@@ -93,12 +93,17 @@ export function createRadar(layer, renderer) {
       const point=pointAt(current.pos);
       if(point)mark('waypoint',point,'nf-nav-mark mission-mark locked',point.edge?'':current.name);
     }
+    const captions=[];
     for(const cell of game.powerups){
+      if(cell.revealAt>game.time)continue;
       const point=pointAt(cell.pos);
       if(!point||point.edge)continue;
       const type=CELLS[cell.kind];
-      const near=game.mode==='story'&&cell.pos.distanceToSquared(game.pos)<145**2;
-      mark(cell.id,point,'powerup',details||near?type.name:'');
+      const near=(game.mode==='story'||game.mode==='free')&&cell.pos.distanceToSquared(game.pos)<145**2;
+      const clear=!captions.some(p=>Math.abs(p.left-point.left)<130&&Math.abs(p.top-point.top)<26);
+      const caption=clear&&(details||near);
+      if(caption)captions.push(point);
+      mark(cell.id,point,'powerup',caption?type.name+' · '+Math.ceil(cell.pos.distanceTo(game.pos))+' u':'');
       nodes.get(cell.id).style.color=type.color;
     }
     for(const [id,node] of nodes){

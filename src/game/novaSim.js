@@ -5,7 +5,7 @@ import {Vector3, Quaternion, Matrix4} from 'three';
 import {ridgeSites,ridgeHeight,islandHeight,islandSurfaceAt,ISLAND_RADIUS,ISLAND_LEVEL} from './novaTerrain.js';
 
 import {pilotProfile,equippedStats,surfacePort,advanceTransit,moveRover,prepareRace,guideRace,scoreRace} from './novaAdventure.js';
-import {collectCells,combatHUD,dropCell,fireVolley,resetCombat,updateFocus} from './novaCombat.js';
+import {confirmKill,soloFlight,combatRate,collectCells,combatHUD,dropCell,fireVolley,resetCombat,updateFocus} from './novaCombat.js';
 import {startOperation,updateOperation} from './novaCampaign.js';
 import {rotateShip, thrustShip, steerTo} from './novaMotion.js';
 import {signalRoute, startSignals, moveSignalShip, updateSignals} from './novaSignals.js';
@@ -266,7 +266,7 @@ function setEncounter(s, checkpoint = null) {
   s.hull=100;s.shield=100;s.maxHull=100;s.maxShield=100;s.energy=100;s.heat=0;
   s.nextGroundHit=0;
   s.cooldown=0;s.lastHit=-100;s.boost=100;s.boosting=false;s.boostCooling=false;s.throttle=0;s.speed=0;
-  s.focusEnabled??=s.mode==='story';
+  s.focusEnabled??=soloFlight(s);
   s.flightBudget=0;
   resetCombat(s);
   resetTactics(s);
@@ -489,7 +489,7 @@ function startShot(s,owner,targetDir,team,damageScale=1,lateral=null,offset=0,co
     prev:origin.clone(),velocity:targetDir.clone().multiplyScalar(player?playerShotSpeed(s.mode):320),
     kind:team==='enemy'?'plasma':'bolt',damage:spec.damage*damageScale*(player?(s.weaponBoostSeconds>0?WEAPON_BOOST_MULTIPLIER:1):team==='enemy'?s.difficultyRules.enemyDamage:1),life:2.9};
   if(s.shots.length>=200)s.shots.shift();
-  if(s.mode==='story')effect(s,origin,'muzzle',team,2,.09);
+  if(soloFlight(s))effect(s,origin,'muzzle',team,2,.09);
   s.shots.push(shot);if(!player)emit(s,'fire',{team,ownerId:shot.ownerId,side:sideOf(s,owner)});
 }
 function hurtPlayer(s,amount,pos){
@@ -510,6 +510,7 @@ function hurtEntity(s,e,amount,hitPos,ownerId){
   e.hull=Math.max(0,e.hull-damage);
   effect(s,hitPos,absorb>0?'shield':'impact',e.team,1,.42);
   if(s.mode==='story'&&s.missionIndex>0&&e.role==='interceptor'&&e.shield===0&&!e.evadeUntil)e.evadeUntil=s.missionElapsed+.85;
+  if(ownerId==='player'&&soloFlight(s))s.hitTicks=9;
   e.hitBy=ownerId;
   emit(s,'hit',{targetId:e.id,damage:amount,shield:absorb>0});
 }
@@ -820,9 +821,16 @@ function updateBoss(s){
 function finishEntities(s){
   for(const e of s.entities){
     if(e.dead||e.hull>0)continue;
-    e.hull=0;e.dead=true;e.disabled=true;e.velocity.set(0,0,0);
+    const confirmed=confirmKill(s,e);
+    e.hull=0;e.dead=true;e.disabled=true;
     effect(s,e.pos,'explosion',e.team,e.role==='boss'?5:e.radius/8+.5,1.3);
-    emit(s,'destroyed',{side:sideOf(s,e),targetId:e.id,shipId:e.shipId,team:e.team});
+    if(confirmed){
+      const burst=s.effects.at(-1);
+      burst.breakup=true;
+      burst.drift=e.velocity.clone();
+    }
+    e.velocity.set(0,0,0);
+    emit(s,'destroyed',{confirmed,side:sideOf(s,e),targetId:e.id,shipId:e.shipId,team:e.team});
     if(e.role==='generator'){
       const other=s.entities.find(unit=>unit.role==='generator'&&unit.hull>0);
       if(other){
@@ -890,6 +898,14 @@ function onCell(s,pickup,cell){
   effect(s,pickup.pos,'scan','ally',2,.7);
   emit(s,'powerup',{powerupId:pickup.id,kind:pickup.kind,duration:cell.seconds});
 }
+export function advanceEffects(s,dt){
+  for(let i=s.effects.length-1;i>=0;i--){
+    const fx=s.effects[i];
+    if(fx.drift)fx.pos.addScaledVector(fx.drift,dt);
+    fx.life-=dt;
+    if(fx.life<=0)s.effects.splice(i,1);
+  }
+}
 function tickGame(s,keys,dt){
   s.tick++;s.time+=dt;
   if(s.arrival)s.arrival=Math.max(0,s.arrival-dt);
@@ -910,7 +926,7 @@ function tickGame(s,keys,dt){
     return;
   }
   collectCells(s,dt,onCell);
-  for(let i=s.effects.length-1;i>=0;i--){s.effects[i].life-=dt;if(s.effects[i].life<=0)s.effects.splice(i,1);}
+  advanceEffects(s,dt);
   if(s.hull<=0&&s.missionStatus==='active')missionUpdate(s,dt);
   if(s.missionStatus!=='active')return;
   s.missionElapsed+=dt;
@@ -966,6 +982,7 @@ export function getSnapshot(s){
     stars:s.pilot.stars,samples:s.pilot.samples
   };
   return {...activity,universe:s.universe,arrival:s.arrival,guide,signal,shipId:s.shipId,shipName:stats(s.shipId).name,mode:s.mode,sector:s.sector,sectorName:SECTORS[s.sector].name,
+    feedback:soloFlight(s)?{kill:s.killTicks>0,hit:s.hitTicks>0,rate:combatRate(s),splitter:s.splitterSeconds,rapid:s.rapidSeconds}:null,
     combat:s.mode==='story'?{...combatHUD(s),...tacticsHUD(s)}:null,
     linChoice:s.mode==='story'&&s.missionIndex===0&&s.leg===3&&!s.linOutcome?(s.divert?'wing':'shield'):null,
     difficulty:s.difficulty,powerups:s.powerups.map(p=>({id:p.id,kind:p.kind,pos:p.pos.toArray()})),weaponBoostSeconds:s.weaponBoostSeconds,
