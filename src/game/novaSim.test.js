@@ -1024,7 +1024,9 @@ test('solo kill slowdown, drifting wreckage and recovery are independent of rend
     const confirmed=owner==='player';
     assert.equal(events.find(e=>e.type==='destroyed').confirmed,confirmed);
     const fx=s.effects.find(e=>e.breakup);
-    assert.equal(Boolean(fx),confirmed);
+    // All destroyed fighters break up. Only a personal kill triggers slow motion.
+    assert.equal(fx?.unitId,victim.id);
+    assert.ok(fx.orientation.equals(victim.q));
     if(confirmed)assert.ok(s.powerups.find(p=>p.id==='salvage-'+victim.id).revealAt>s.time);
     assert.equal(getSnapshot(s).feedback.rate,enabled&&confirmed?.35:1);
     const start=fx?.pos.x;

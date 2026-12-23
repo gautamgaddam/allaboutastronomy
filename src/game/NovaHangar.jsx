@@ -6,7 +6,7 @@ import {sitePath} from '../sitePath.js';
 import {SHIP_CATALOG, getShipSpec} from './novaShips.js';
 import {createShipPreview} from './novaWorld.js';
 import {MISSIONS, SECTORS, SHIP_STATS} from './novaSim.js';
-import {joinRoom} from './novaNetwork.js';
+import {joinRoom,leaveRoom} from './novaNetwork.js';
 import {paintPort} from './novaPort.js';
 import orbit from './art/orbit.webp';
 import elysium from './art/elysium.webp';
@@ -54,12 +54,12 @@ function HangarView({shipId,paint}) {
   </>;
 }
 const missionHooks = {
-  'first-flight':'Two scouts have found the shelter. Stop their broadcast and light the four warning masts.',
+  'first-flight':'Two scouts have found the shelter. Clear three attack waves to save Aurora.',
   invasion:'A transport is stranded beyond the islands. Cover Tal and bring both crews home.',
-  shadows:'Slip past three listening posts without raising the alarm. Sera can use their code to warn the fleet.',
-  'lost-signals':'Two distress calls are coming from one wreck. Brake near the beacon and scan it to separate the signals.',
+  shadows:'Break the blockade in combat or fly the original stealth route to save the access code.',
+  'lost-signals':'Two distress calls are coming from one wreck. Destroy the jammers to reveal both signals.',
   'enemy-lines':'The Leviathan is flying into a trap. Steal the attack coordinates and get them to the carrier.',
-  'great-siege':'The carrier needs three shots to break the blockade. Intercept the torpedoes and recharge its guns.',
+  'great-siege':'The carrier needs three shots to break the blockade. Stop the bombers and intercept incoming torpedoes.',
   'eclipse-rising':'Two generators keep the Eclipse shielded. Cut both links and strike the reactor before Veyr takes the gate.',
   'new-frontier':'Get Tal’s last transport through the gate. Then decide whether to share the route or seal it behind you.',
 };
@@ -134,38 +134,41 @@ function Fleet({dialog, shipId, pilot, select}){
   </dialog>;
 }
 
-export function Menu({save,onLaunch,onExit,pilot,savePilot,last,signalNames}) {
+export function Menu({route,navigate,run,save,onLaunch,onExit,pilot,savePilot,last,signalNames}) {
   const [garage,setGarage]=useState(false),[course,setCourse]=useState(last.course);
-  const [coop,setCoop]=useState(false),[server,setServer]=useState('http://localhost:8787'),[room,setRoom]=useState('frontier'),[pilotName,setPilotName]=useState('Pilot'),[joining,setJoining]=useState(false),[joinError,setJoinError]=useState('');
+  const joinRequest=useRef(null);
+  useEffect(()=>()=>{joinRequest.current=null},[route]);
+  const coop=route==="coop",setCoop=v=>navigate(v?"coop":"free"),[server,setServer]=useState('http://localhost:8787'),[room,setRoom]=useState('frontier'),[pilotName,setPilotName]=useState('Pilot'),[joining,setJoining]=useState(false),[joinError,setJoinError]=useState('');
   useEffect(()=>{
+    if(!coop)setJoining(false);
     if(!garage&&!coop)return;
     const trigger=document.activeElement;
     const dialog=document.querySelector('.nh .nf-modal');
     dialog.querySelector('input,button:not(:disabled)')?.focus();
-    const key=e=>{if(e.key==='Escape'&&!dialog.querySelector('[aria-busy=true]')){setGarage(false);setCoop(false)}};
+    const key=e=>{if(e.key==='Escape'&&!dialog.querySelector('[aria-busy=true]')){if(garage)setGarage(false);else setCoop(false)}};
     window.addEventListener('keydown',key);
     return ()=>{window.removeEventListener('keydown',key);trigger?.focus()};
   },[garage,coop]);
   const [shipId,setShip]=useState(SHIP_CATALOG.some(s=>s.id===save.ship&&s.playable)?save.ship:'spectre');
-  const [mode,setMode]=useState(last.mode==='free'?'free':'story');
+  const mode=route==='story'?'story':route==='free'||coop?'free':'race';
   const [chapter,setChapter]=useState(()=>last.chapter ?? (save.checkpoint
     ? MISSIONS.findIndex(m=>m.id==='lost-signals') : save.unlocked));
   const [difficulty,setDifficulty]=useState(last.difficulty);
-  const [gate,setGate]=useState(last.mode==='race');
+  const gate=route==='gate';
   const fleet=useRef(null);
   const ship=getShipSpec(shipId);
-  const [championship,setChampionship]=useState(false);
+  const championship=route==='cup'||route==='run';
   const hover=mode==='race'&&!gate;
   const [race,setRace]=useState(loadGarage);
   const racer=race.craft;
   const raceButton=useRef(null);
   function exitChampionship(){
     setRace(loadGarage());
-    setChampionship(false);
+    navigate('race');
     requestAnimationFrame(()=>raceButton.current?.focus());
   }
   if(championship)return <React.Suspense fallback={<main className="nh" role="status">Loading Helion Championship…</main>}>
-    <Championship exit={exitChampionship}/>
+    <Championship runTrack={run} navigate={navigate} exit={exitChampionship}/>
   </React.Suspense>;
 
   const story=mode==='story', free=mode==='free';
@@ -174,10 +177,10 @@ export function Menu({save,onLaunch,onExit,pilot,savePilot,last,signalNames}) {
   const heading=story?mission.title:free?SECTORS[0].name:hover?'Helion Cup':PORTS[course].course;
   const exploration=free && explorationGoal(pilot);
   const description=story ? missionHooks[mission.id] || mission.objective :
-    free ? exploration.goal : hover ? championshipGoal(race.tier) :
+    free ? 'Start a three-wave combat patrol or explore. '+exploration.goal : hover ? championshipGoal(race.tier) :
     'Fly through all nine gates in order. Stay ahead of three rivals to take first place.';
   const scene=story?'orbit':free?'elysium':'circuit';
-  const launch=()=>hover?setChampionship(true):onLaunch(shipId,mode,mode==='race'?course:chapter,null,difficulty);
+  const launch=()=>hover?navigate('cup'):onLaunch(shipId,mode,mode==='race'?course:chapter,null,difficulty);
   function cycle(step){
     const index=SHIP_CATALOG.indexOf(ship);
     setShip(SHIP_CATALOG[(index+step+SHIP_CATALOG.length)%SHIP_CATALOG.length].id);
@@ -191,8 +194,8 @@ export function Menu({save,onLaunch,onExit,pilot,savePilot,last,signalNames}) {
           <span>VOIDROIT</span>
         </a>
         <div className="nh-modes" role="group" aria-label="Game mode">
-          {[['story','Story mode'],['free','Free roam']].map(([id,label])=>
-            <button key={id} aria-pressed={mode===id} onClick={()=>setMode(id)}><Icon name={id}/>{label}</button>)}
+          {[['story','Story mode'],['free','Free roam'],['race','Race mode']].map(([id,label])=>
+            <button key={id} aria-pressed={mode===id} onClick={()=>navigate(id)}><Icon name={id}/>{label}</button>)}
         </div>
         <div className="nh-actions">
           {!hover&&<button onClick={()=>setGarage(true)}><Icon name="garage"/>Garage <strong>★ {pilot.stars}</strong></button>}
@@ -202,8 +205,8 @@ export function Menu({save,onLaunch,onExit,pilot,savePilot,last,signalNames}) {
       <div className="nh-stage">
         <section className="nh-launch" aria-label="Launch options">
           {mode==='race'&&<div className="nh-events" role="group" aria-label="Race event">
-            <button aria-pressed={hover} onClick={()=>setGate(false)}>Championship</button>
-            <button aria-pressed={gate} onClick={()=>setGate(true)}>Gate Run</button>
+            <button aria-pressed={hover} onClick={()=>navigate('race')}>Championship</button>
+            <button aria-pressed={gate} onClick={()=>navigate('gate')}>Gate Run</button>
           </div>}
           <div className="nh-context">
             {story?<><Picker name="Chapter" value={chapter} onChange={v=>setChapter(+v)}
@@ -266,7 +269,18 @@ export function Menu({save,onLaunch,onExit,pilot,savePilot,last,signalNames}) {
     {garage&&<Garage pilot={pilot} save={savePilot} close={()=>setGarage(false)}/>}
     {coop&&<div className="nf-modal" role="dialog" aria-modal="true" aria-label="Cooperative patrol"><section><div className="nf-eyebrow">COOPERATIVE PATROL</div><h2>Join a room</h2>
       <p>Enter the address of a running VOIDROIT multiplayer server. All pilots use the same room name.</p>
-      <form aria-busy={joining} className="nf-join-form" onSubmit={async e=>{e.preventDefault();setJoining(true);setJoinError('');try{const session=await joinRoom(server,room,pilotName,shipId);onLaunch(shipId,'multiplayer',0,session)}catch(err){setJoinError(err.message||'Could not connect to server.')}finally{setJoining(false)}}}>
+      <form aria-busy={joining} className="nf-join-form" onSubmit={async e=>{e.preventDefault();
+        const request=Symbol();
+        joinRequest.current=request;
+        setJoining(true);
+        setJoinError('');
+        try{
+          const session=await joinRoom(server,room,pilotName,shipId);
+          if(joinRequest.current!==request){leaveRoom(session);return;}
+          onLaunch(shipId,'multiplayer',0,session);
+        }catch(err){
+          if(joinRequest.current===request)setJoinError(err.message||'Could not connect to server.');
+        }finally{if(joinRequest.current===request)setJoining(false)}}}>
         <label>Server address<input required type="url" value={server} onChange={e=>setServer(e.target.value)}/></label>
         <label>Room name<input required pattern="[a-z0-9-]{1,32}" maxLength={32} value={room} onChange={e=>setRoom(e.target.value.toLowerCase())}/></label>
         <label>Pilot name<input required maxLength={24} value={pilotName} onChange={e=>setPilotName(e.target.value)}/></label>

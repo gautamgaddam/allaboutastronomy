@@ -1,3 +1,4 @@
+import {approachWing,beginWings,updateWings,sorties} from './novaWings.js';
 import {stackWidth,tacticalSites,resetTactics,stepDash,tacticsHUD,gateRim,coverTime,attackWindow,steerAttack,sideOf,segmentSphereT,gateway} from './novaTactics.js';
 // VOIDROIT — independent, deterministic fixed-step gameplay simulation.
 // Positions/speeds/combat values are fictional compressed gameplay units, not real astronomy.
@@ -220,7 +221,7 @@ function refreshTarget(s) {
   const live=s.entities.filter(e=>e.team==='enemy'&&!e.dead&&e.hull>0);
   let old=live.find(e=>e.id===s.targetId);
   const landmark=s.landmarks.find(l=>l.id===s.targetId);
-  const mission=chooseMission(s), purpose=mission?.landmark?s.landmarks.find(l=>l.id===mission.landmark):null;
+  const mission=chooseMission(s), purpose=!s.battle&&mission?.landmark?s.landmarks.find(l=>l.id===mission.landmark):null;
   // Keep the navigation marker visible independently of the weapon lock.
   // A distant generator should not suppress local fighter targeting.
   const nearby=live.filter(e=>e.pos.distanceToSquared(s.pos)<440*440);
@@ -251,6 +252,7 @@ function refreshTarget(s) {
 }
 function setEncounter(s, checkpoint = null) {
   s.signals = null;
+  s.battle=null;
   s.race=null;s.transit=null;s.surface=null;s.chapterStars=0;
   s.port=s.mode==='free'?surfacePort(s.sector):null;
   const moon=s.port?.moon;
@@ -339,6 +341,10 @@ function setEncounter(s, checkpoint = null) {
     }
   }
   startOperation(s,mission,operations);
+  if(s.combatRoute===mission?.id&&sorties[s.combatRoute]?.plan&&!s.signals){
+    beginWings(s,spawnEnemy,s.combatRoute);
+    updateWings(s,0,spawnEnemy,success);
+  }
   refreshTarget(s);
 }
 /**
@@ -361,8 +367,26 @@ export function createGame(shipId='spectre',mode='story',missionIndex=0,storyCho
   return s;
 }
 /** Select an unlocked mission (UI may filter); resets local flight/encounter. */
+export function beginSortie(s,battery='shield'){
+  const id=chooseMission(s)?.id;
+  if(!sorties[id]||s.signals||s.missionElapsed||s.missionStatus!=='active')return false;
+  s.combatRoute=id;
+  s.battery=battery==='wing'?'wing':'shield';
+  setEncounter(s);
+  return true;
+}
+
+export function startPatrol(s){
+  if(s.mode!=='free'||s.universe!==1||s.surface||s.transit||s.missionStatus!=='active'||(s.battle&&!s.battle.done))return false;
+  beginWings(s,spawnEnemy);
+  updateWings(s,0,spawnEnemy,success);
+  refreshTarget(s);
+  return true;
+}
+
 export function selectMission(s,index){
   if(!s||s.mode!=='story')return false;
+  s.combatRoute=null;
   s.missionIndex=quantizeMission(index);
   s.sector=MISSIONS[s.missionIndex].sector;setEncounter(s);return true;
 }
@@ -403,7 +427,9 @@ export function resumeSignalRoute(s, route) {
 export function retryMission(s){
   if(!s)return false;
   // Keep currency, progression and cumulative discoveries; no duplicate mission rewards.
-  setEncounter(s,s.signals?.route);return true;
+  const patrol=s.mode==='free'&&s.battle&&!s.battle.done;
+  setEncounter(s,s.signals?.route);
+  return patrol?startPatrol(s):true;
 }
 export const resetGame=retryMission;
 // Skip only the cinematic. Reuse the crossing exactly once without advancing flight time.
@@ -424,7 +450,9 @@ export function changeShip(s,id){
 }
 export function cycleTarget(s){
   const list=s.entities.filter(e=>e.team==='enemy'&&!e.dead&&e.hull>0);
-  if(s.mode==='story'&&s.missionIndex===3){
+  if(s.battle&&!s.battle.done){
+    if(!list.length)return null;
+  }else if(s.mode==='story'&&s.missionIndex===3){
     if(!s.signals)list.push(s.landmarks.find(l=>l.id==='beacon'));
   }else if(!list.length || s.mode!=='story')list.push(...s.landmarks);
   if(s.signals&&s.signals.ship.team!=='enemy')list.push(s.signals.ship);
@@ -454,10 +482,10 @@ function nearestLandmark(s,kind){
 const scanRange = landmark => landmark.radius + 20;
 function missionScanLandmark(s) {
   const mission = chooseMission(s);
-  if (!s.signals && mission?.kind === 'scan' && !s.scanned.has(mission.landmark)) return s.landmarks.find(l => l.id === mission.landmark);
+  if (!s.battle && !s.signals && mission?.kind === 'scan' && !s.scanned.has(mission.landmark)) return s.landmarks.find(l => l.id === mission.landmark);
 }
 export function scanTarget(s){
-  if(s.signals||s.missionStatus!=='active'||s.hull<=0)return false;
+  if((s.battle&&!s.battle.done)||s.signals||s.missionStatus!=='active'||s.hull<=0)return false;
   const t = missionScanLandmark(s)
     || s.landmarks.find(l => l.id === s.targetId)
     || s.landmarks.find(l => l.id === chooseMission(s)?.landmark)
@@ -592,7 +620,7 @@ function updateShots(s,dt){
       if(t<best){best=t;hit=e;}
     }
     const end=bullet.pos;
-    if(s.mode==='story'){
+    if(s.mode==='story'||s.battle){
       const wall=coverTime(s,bullet.prev,end);
       if(wall<Infinity&&wall<=best){
         effect(s,bullet.prev.clone().lerp(end,wall),'impact',bullet.team,.55,.2);
@@ -674,6 +702,14 @@ function playerControl(s,keys,dt){
     // Assisted target lead only within a tight, visible forward cone.
     const selected=s.entities.find(e=>e.id===s.targetId&&e.team==='enemy'&&e.hull>0&&!e.dead);
     let target=autoTarget||selected;
+    if(s.battle&&!s.manualTarget&&s.assist&&!autoTarget){
+      let best=.955;
+      for(const e of s.entities){
+        if(e.team!=='enemy'||e.dead||e.hull<=0||e.blocked)continue;
+        const dot=dir.copy(e.pos).sub(s.pos).normalize().dot(fireDirection);
+        if(dot>best){best=dot;target=e;}
+      }
+    }
     if(!target){
       let best=.955;
       for(const e of s.entities){
@@ -685,7 +721,7 @@ function playerControl(s,keys,dt){
     if(target&&s.assist){
       const dist=target.pos.distanceTo(s.pos);
       dir.copy(target.pos).sub(s.pos).addScaledVector(target.velocity,leadSeconds(s.mode,dist)).normalize();
-      if(dist<620&&(s.mode!=='story'||coverTime(s,s.pos,target.pos)===Infinity)&&dir.dot(fireDirection)>(s.junior?.5:.945))fireDirection.lerp(dir,s.junior?1:.94).normalize();
+      if(dist<620&&((s.mode!=='story'&&!s.battle)||coverTime(s,s.pos,target.pos)===Infinity)&&dir.dot(fireDirection)>(s.junior?.5:s.battle?.955:.945))fireDirection.lerp(dir,s.junior||s.battle?1:.94).normalize();
     }
     fireVolley(s,fireDirection,startShot);
     emit(s,'fire',{team:'player',ownerId:'player',pattern:s.pattern});
@@ -724,7 +760,7 @@ function updateEntities(s,dt){
         targetV.set(0,0,0);
       }else if(e.guard && (distance>470||e.recallUntil>s.missionElapsed)){
         targetV.copy(e.guard).sub(e.pos).clampLength(0,e.recallUntil>s.missionElapsed?spec.speed:20);
-      }else if(s.mode!=='story'&&distance>420&&e.spawn.distanceTo(s.pos)>465){ // Optional patrols until approached.
+      }else if(!s.battle&&s.mode!=='story'&&distance>420&&e.spawn.distanceTo(s.pos)>465){ // Optional patrols until approached.
         targetV.copy(e.spawn).sub(e.pos).clampLength(0,18);
       } else{
         dir.copy(diff).normalize();
@@ -744,12 +780,13 @@ function updateEntities(s,dt){
         targetV.y+=bank*12;
         targetV.addScaledVector(away.crossVectors(diff,UP).normalize(),bank*14);
       }
-      if(s.mode==='story')steerAttack(s,e,distance,diff,targetV,spec.speed);
+      if(s.mode==='story'||s.battle)steerAttack(s,e,distance,diff,targetV,spec.speed);
+      approachWing(e,dt,targetV);
       e.velocity.add(targetV.sub(e.velocity).clampLength(0,spec.speed*1.35*dt));
       e.velocity.clampLength(0,spec.speed*s.difficultyRules.enemySpeed);e.pos.addScaledVector(e.velocity,dt);
       e.q.rotateTowards(aimQuaternion(e.pos,target.pos,wantedQ),dt*spec.turn).normalize();
       e.cooldown=Math.max(0,e.cooldown-dt);
-      if(s.mode==='story'?attackWindow(s,e,target,dt,emit):e.cooldown<=0&&distance<385&&s.hull>0){
+      if((s.mode==='story'||s.battle)?attackWindow(s,e,target,dt,emit):e.cooldown<=0&&distance<385&&s.hull>0){
         dir.copy(target.pos).sub(e.pos).addScaledVector(target.velocity||V(),distance/370).normalize();
         const forward=local.copy(FORWARD).applyQuaternion(e.q);
         if(forward.dot(dir)>.86){
@@ -824,9 +861,13 @@ function finishEntities(s){
     const confirmed=confirmKill(s,e);
     e.hull=0;e.dead=true;e.disabled=true;
     effect(s,e.pos,'explosion',e.team,e.role==='boss'?5:e.radius/8+.5,1.3);
-    if(confirmed){
+    if(confirmed&&s.battle&&!s.battle.done)s.battle.kills++;
+    if(confirmed||soloFlight(s)&&e.team==='enemy'&&['interceptor','capital','bomber','boss'].includes(e.role)){
       const burst=s.effects.at(-1);
       burst.breakup=true;
+      burst.shipId=e.shipId;
+      burst.orientation=e.q.clone();
+      burst.unitId=e.id;
       burst.drift=e.velocity.clone();
     }
     e.velocity.set(0,0,0);
@@ -883,6 +924,13 @@ const operations={spawnEnemy,createEntity,success,fail};
 function missionUpdate(s,dt){
   if(s.hull<=0){s.hull=0;effect(s,s.pos,'explosion','player',2.5,1.4);fail(s,'Your spacecraft has been disabled. Retry from the mission checkpoint.');return;}
   const m=chooseMission(s);
+  if(s.battle&&!s.battle.done)return updateWings(s,dt,spawnEnemy,success);
+  if(s.battle?.done&&!m){
+    s.battle.summary-=dt;
+    if(s.battle.summary>0)return;
+    s.battle=null;s.objectiveTotal=0;
+    s.objective='Explore the sector or start another patrol';
+  }
   if(!m){s.objectiveProgress=s.discoveries.length;return;}
   if(m.id!=='lost-signals')return updateOperation(s,m,dt,operations);
   if(s.signals)return updateSignals(s,dt,spawnEnemy,fail,success);
@@ -976,6 +1024,7 @@ export function getSnapshot(s){
   }:null;
   const {race,transit,port,surface}=s;
   const activity={
+    battle:s.battle&&{name:s.battle.plan[s.battle.index],wave:Math.min(s.battle.index+1,s.battle.plan.length),total:s.battle.plan.length,kills:s.battle.kills,done:s.battle.done,delay:s.battle.delay},
     race:race&&{countdown:Math.ceil(race.countdown),index:race.index,count:race.gates.length,time:race.elapsed,place:race.place,missed:race.elapsed<race.missedUntil},
     transit:transit&&{kind:transit.kind,progress:transit.elapsed/transit.duration,destination:transit.destination,origin:transit.origin,gateway:transit.gateway,universe:transit.universe,elapsed:transit.elapsed},
     surface:surface&&{...surface},portDistance:port?Math.round(port.pos.distanceTo(s.pos)):null,
@@ -983,8 +1032,9 @@ export function getSnapshot(s){
   };
   return {...activity,universe:s.universe,arrival:s.arrival,guide,signal,shipId:s.shipId,shipName:stats(s.shipId).name,mode:s.mode,sector:s.sector,sectorName:SECTORS[s.sector].name,
     feedback:soloFlight(s)?{kill:s.killTicks>0,hit:s.hitTicks>0,rate:combatRate(s),splitter:s.splitterSeconds,rapid:s.rapidSeconds}:null,
+    patrolThreat:s.mode==='free'&&s.battle&&!s.battle.done?tacticsHUD(s):null,
     combat:s.mode==='story'?{...combatHUD(s),...tacticsHUD(s)}:null,
-    linChoice:s.mode==='story'&&s.missionIndex===0&&s.leg===3&&!s.linOutcome?(s.divert?'wing':'shield'):null,
+    linChoice:!s.battle&&s.mode==='story'&&s.missionIndex===0&&s.leg===3&&!s.linOutcome?(s.divert?'wing':'shield'):null,
     difficulty:s.difficulty,powerups:s.powerups.map(p=>({id:p.id,kind:p.kind,pos:p.pos.toArray()})),weaponBoostSeconds:s.weaponBoostSeconds,
     time:s.time,speed:s.speed,hull:s.hull,shield:s.shield,energy:s.energy,heat:s.heat,boost:s.boost,boosting:s.boosting,boostCooling:s.boostCooling,throttle:s.throttle,assist:s.assist,
     missionIndex:s.missionIndex,missionStatus:s.missionStatus,status:s.missionStatus,mission:m,missionTitle:m?.title||'Free Roam',

@@ -25,6 +25,7 @@ try{
     await page.goto(url.href);
     await use('Mission briefing');
     await use('Pause scene');
+    await button('Play scene').waitFor();
     await shot('scene');
     const line=page.locator('.ns-script p');
     const first=await line.textContent();
@@ -60,7 +61,9 @@ try{
     else {await page.keyboard.press('a');await page.keyboard.press('a');}
     await page.locator('.ns-dash button:disabled').first().waitFor();
     await use('Pause');
+    await use('Settings'); await use('Audio levels');
     for(const name of ['Engines','Weapons'])await page.getByRole('slider',{name}).press('ArrowLeft');
+    await use(/Flight settings/);
     const toggle=button(/Combat slow motion/);
     assert.equal(await toggle.getAttribute('aria-pressed'),String(!phone));
     await toggle.click();

@@ -1,0 +1,613 @@
+/* Pilot controls use a common sight line and two independent thumb zones. */
+.nf-flight.nf-clean {
+  --fd-ink: #071423e8;
+  --fd-line: #b1e1fa80;
+  --fd-blue: #89edff;
+  --fd-gold: #ffc364;
+  --fd-left: max(12px, env(safe-area-inset-left));
+  --fd-right: max(12px, env(safe-area-inset-right));
+  --fd-bottom: max(10px, env(safe-area-inset-bottom));
+}
+.nf-clean .nf-head-actions button:has(svg) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+}
+.fd-tip:not(:empty) {
+  font-size: 12px;
+  color: #fff0b6;
+  margin-top: 3px;
+  line-height: 1.3;
+}
+.nf-flight .nf-fire svg {
+  display: block;
+  margin: auto;
+  width: 28px;
+  height: 28px;
+}
+.nf-flight .nf-engine-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.nf-flight .ns-dash button {
+  display: grid;
+  place-items: center;
+}
+.nf-flight .nf-modal:has(.fd-panel) {
+  background: linear-gradient(125deg, #041124b8, #010917b0);
+  backdrop-filter: blur(10px);
+}
+.nf-flight.nf-clean .nf-modal .fd-panel {
+  background: linear-gradient(120deg, #15293b, #06111f 72%);
+  border: 1px solid #88dff759;
+  border-top: 3px solid var(--fd-blue);
+  border-radius: 0;
+  padding: clamp(14px, 3vmin, 26px);
+  gap: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #52798c transparent;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+}
+.nf-flight .fd-panel h2 {
+  font:
+    italic 800 32px/1 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.fd-actions,
+.fd-pause .nf-settings-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.fd-pause .nf-settings-actions {
+  grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  padding-top: 8px;
+  border-top: 1px solid #ffffff26;
+}
+.nf-flight .fd-panel button,
+.nf-flight .fd-panel .nf-settings-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #20344888;
+  border: 1px solid #93bcd24d;
+  color: #e8f4ff;
+  min-height: 44px;
+  padding: 7px;
+  border-radius: 3px;
+  font-size: 14px !important;
+  line-height: 1.15;
+}
+.nf-flight .fd-panel button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  border-color: var(--fd-blue);
+  color: var(--fd-blue);
+}
+.nf-flight .fd-panel button.nf-launch {
+  grid-column: 1/-1;
+  background: var(--fd-gold);
+  color: #19120b;
+  font-weight: 800;
+  border: none;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+.fd-actions svg {
+  width: 18px;
+  flex: none;
+}
+.nf-flight .fd-panel .fd-current {
+  border-left: 2px solid var(--fd-gold);
+  padding: 4px 10px;
+  color: #fff3cb;
+  font-size: 15px;
+}
+.nf-flight .fd-panel p {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.nf-flight .fd-panel .nf-settings-status {
+  font-size: 12px;
+}
+.nf-flight .fd-current p {
+  margin-top: 4px;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .nf-flight.nf-clean .nf-modal .fd-panel.fd-pause {
+    width: min(740px, 100%);
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 8px;
+  }
+  .fd-pause .fd-actions {
+    grid-area: 1/2/5/3;
+    align-self: start;
+  }
+  .fd-pause .nf-settings-actions,
+  .fd-pause .nf-settings-status {
+    grid-column: 1;
+  }
+}
+@media (max-width: 960px), (pointer: coarse), (max-height: 540px) {
+  .nf-clean.nf-flight .nf-flight-head {
+    padding: 0;
+    left: auto;
+    top: max(10px, env(safe-area-inset-top));
+    right: var(--fd-right);
+    width: auto;
+  }
+  .nf-clean.nf-flight .nf-head-actions {
+    gap: 5px;
+  }
+  .nf-clean.nf-flight .nf-head-actions button {
+    border-radius: 50%;
+    height: 44px;
+    background: #061728a8;
+    box-shadow: none;
+    border: 1px solid var(--fd-line);
+  }
+  .nf-clean.nf-flight .nf-head-actions button:not(:has(svg)),
+  .nf-clean.nf-flight .nf-flight-location {
+    display: none;
+  }
+  .nf-clean.nf-flight .nf-mission-stack {
+    left: var(--fd-left);
+    top: max(10px, env(safe-area-inset-top));
+    width: min(390px, calc(100% - var(--fd-left) - var(--fd-right) - 102px));
+    gap: 5px;
+  }
+  .nf-clean.nf-flight .nf-mission-stack .nf-objective {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    border: none;
+    border-left: 2px solid var(--fd-gold);
+    background: linear-gradient(90deg, #051321ec, #07142399);
+    padding: 6px 10px;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .nf-clean.nf-flight .nf-mission-stack .nf-objective p {
+    font-size: 13px;
+    line-height: 1.24;
+    margin: 2px 0;
+    white-space: normal;
+  }
+  .nf-clean.nf-flight .nf-mission-stack .nf-panel-kicker {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.13em;
+    color: var(--fd-gold);
+  }
+  .nf-clean.nf-flight .nf-link {
+    font-size: 11px;
+    margin-top: 2px;
+  }
+  .nf-clean.nf-flight .nf-comms {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  .nf-flight.nf-clean:not(.nf-detailed) .nf-lock-panel {
+    top: max(60px, calc(env(safe-area-inset-top) + 50px));
+    bottom: auto;
+    right: var(--fd-right);
+    width: 92px;
+    background: linear-gradient(90deg, transparent, #1c1016ab);
+    padding: 3px 6px 3px 0;
+    font-size: 10px;
+    text-shadow: 0 1px 3px black;
+  }
+  .nf-flight .nf-lock-panel span {
+    display: none;
+  }
+  .nf-flight .nf-lock-panel strong {
+    font-size: 10px;
+    margin: 0;
+  }
+  .nf-flight .nf-lock-panel div {
+    line-height: 1.25;
+  }
+  .nf-clean.nf-flight .nf-flight-bottom {
+    bottom: var(--fd-bottom);
+    left: 50%;
+    transform: translateX(-50%);
+    right: auto;
+    gap: 12px;
+    width: min(285px, 94vw);
+    align-items: center;
+    border: none;
+    border-radius: 0;
+    background: linear-gradient(90deg, transparent, #071523e8 9% 91%, transparent);
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 5px 14px;
+  }
+  .nf-clean.nf-flight .nf-flight-bottom .nf-meters {
+    width: 38%;
+    gap: 4px;
+  }
+  .nf-flight .nf-flight-bottom .nf-meter > div {
+    font-size: 10px;
+    line-height: 1.1;
+  }
+  .nf-clean.nf-flight .nf-meter > i {
+    height: 3px;
+    border-radius: 0;
+    margin-top: 2px;
+    mask: repeating-linear-gradient(90deg, #000 0 9%, transparent 9% 10%);
+  }
+  .nf-clean.nf-flight .nf-speed b {
+    font-size: 24px;
+    line-height: 1;
+  }
+  .nf-clean.nf-flight .nf-speed small {
+    font-size: 9px;
+  }
+  .nf-flight.nf-clean .nf-left-controls,
+  .nf-flight.nf-clean .nf-left-controls:has(.nf-armament),
+  .nf-flight.nf-clean .nf-right-steering,
+  .nf-flight.nf-clean .ns-dash {
+    position: absolute;
+    display: block;
+    bottom: calc(var(--fd-bottom) + 58px);
+    left: var(--fd-left);
+    right: auto;
+    transform: none;
+    pointer-events: none;
+  }
+  .nf-flight.nf-clean .nf-right-steering,
+  .nf-flight.nf-clean .ns-dash {
+    left: auto;
+    right: var(--fd-right);
+  }
+  .nf-flight.nf-clean .ns-dash {
+    display: flex;
+    bottom: calc(var(--fd-bottom) + 165px);
+    gap: 8px;
+  }
+  .nf-flight.nf-clean .ns-dash span {
+    display: none;
+  }
+  .nf-flight.nf-clean .nf-stick {
+    width: 100px;
+    height: 100px;
+    border: 1px solid #fff9;
+    background: repeating-conic-gradient(#dcfaff9c 0 1deg, transparent 1deg 15deg), #09182955;
+    box-shadow: inset 0 0 0 7px #12233255;
+  }
+  .nf-flight.nf-clean .nf-stick:before {
+    width: 86%;
+    height: 86%;
+    border-radius: 50%;
+    background: #0815269c;
+    border: 1px solid #adfaff66;
+  }
+  .nf-flight .nf-stick:after,
+  .nf-flight .nf-stick small {
+    display: none;
+  }
+  .nf-flight .nf-stick span {
+    position: relative;
+    background: radial-gradient(circle, #bbf7ff 10%, #264655db 13% 55%, #041326aa 57%);
+    border: 1px solid #91f2ff;
+    box-shadow: 0 0 0 3px #88e8ff26;
+    width: 40px;
+    height: 40px;
+  }
+  .nf-flight.nf-clean :is(.nf-left-controls, .ns-dash) button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+    gap: 2px;
+    font:
+      700 10px/1 'Chakra Petch',
+      sans-serif !important;
+    letter-spacing: 0.035em;
+    text-transform: uppercase;
+    background: linear-gradient(155deg, #20384ee6, #041322c4);
+    border: 1px solid var(--fd-line);
+    box-shadow: inset 0 0 0 3px #07101f6b;
+    color: #ecfcff;
+    padding: 0;
+    min-width: 0;
+    min-height: 44px;
+    border-radius: 16px;
+    touch-action: none;
+  }
+  .nf-flight.nf-clean .ns-dash button {
+    width: 46px;
+    border-radius: 50%;
+    color: var(--fd-blue);
+  }
+  .nf-flight.nf-clean .nf-left-controls .nf-fire {
+    flex-direction: column;
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ad472ac9 0 51%, #2a1016ce 55% 65%, #ffa757 66% 69%, #22111cdb 70%);
+    border: 1px solid #ffd593;
+    color: #fff4d4;
+    box-shadow: 0 2px 8px #0007;
+    gap: 4px;
+  }
+  .nf-flight.nf-clean .nf-fire svg {
+    margin: 0;
+  }
+  .nf-flight.nf-clean .nf-left-controls .nv-go {
+    background: #103749d6;
+    color: var(--fd-blue);
+    border-color: currentColor;
+  }
+  .nf-flight.nf-clean .nf-engine-controls {
+    display: contents;
+  }
+  .nf-flight.nf-clean .nf-engine-controls button {
+    position: absolute;
+    left: 82px;
+    bottom: 0;
+    width: 52px;
+    height: 48px;
+    flex-direction: column;
+  }
+  .nf-flight.nf-clean .nf-engine-controls button:nth-child(2):not(:last-child) {
+    bottom: 54px;
+    color: var(--fd-gold);
+    border-color: currentColor;
+  }
+  .nf-flight.nf-clean .nf-engine-controls button:first-child {
+    bottom: 108px;
+    left: 82px;
+  }
+  .nf-flight.nf-clean.nv-racing .nf-engine-controls button:first-child {
+    bottom: 54px;
+  }
+  .nf-flight.nf-clean .nf-armament {
+    position: absolute;
+    left: 0;
+    bottom: 82px;
+    width: 76px;
+    min-width: 0;
+  }
+  .nf-flight.nf-clean .nf-armament button {
+    width: 100%;
+    height: 44px;
+  }
+  .nf-flight.nf-clean .nf-armament button span {
+    width: 16px;
+  }
+  .nf-flight.nf-clean .nf-armament .nf-meter > div,
+  .nf-flight.nf-clean .nf-armament kbd {
+    display: none;
+  }
+  .nf-flight.nf-clean .nf-armament .nf-cell-times {
+    position: absolute;
+    bottom: calc(100% + 3px);
+    left: 0;
+    top: auto;
+    display: grid;
+    gap: 2px;
+    white-space: nowrap;
+  }
+  .nf-flight.nf-clean .nf-armament .nf-cell-times small {
+    width: 76px;
+    font-size: 9px;
+    padding: 3px 1px;
+    text-align: center;
+    letter-spacing: -0.025em;
+  }
+  .nf-flight.nf-clean :is(.nf-left-controls, .ns-dash) button:is(:active, .active) {
+    color: #041827;
+    background: var(--fd-blue);
+    border-color: #d2ffff;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .nf-clean.nf-flight .nf-mission-stack {
+    width: min(32vw, 265px);
+  }
+  .nf-clean.nf-flight .nf-mission-stack .nf-panel-kicker {
+    display: none;
+  }
+  .nf-clean.nf-flight .nf-mission-stack .nf-objective p,
+  .nf-clean .fd-tip {
+    font-size: 11px;
+  }
+  .nf-flight.nf-clean .nf-left-controls,
+  .nf-flight.nf-clean .nf-left-controls:has(.nf-armament),
+  .nf-flight.nf-clean .nf-right-steering {
+    bottom: var(--fd-bottom);
+  }
+  .nf-flight.nf-clean .ns-dash {
+    bottom: calc(var(--fd-bottom) + 108px);
+  }
+  .nf-flight.nf-clean .nf-flight-bottom {
+    width: min(260px, 40vw);
+    gap: 8px;
+  }
+  .nf-flight.nf-clean .nf-armament .nf-cell-times {
+    position: fixed;
+    left: 36vw;
+    top: max(10px, env(safe-area-inset-top));
+    bottom: auto;
+  }
+  .nf-flight.nf-clean .nf-mission-stack .nf-comms {
+    display: none;
+  }
+}
+@media (max-width: 960px), (pointer: coarse), (max-height: 540px) {
+  .nf-flight.nf-clean .nf-focus span,
+  .nf-flight.nf-clean .nf-kill {
+    top: 33%;
+    font-size: 10px;
+  }
+  .nf-flight.nf-clean:not(.nf-detailed) .nf-lock-panel:has(strong) {
+    padding-right: 5px;
+  }
+  .nf-flight .nf-lock-panel div {
+    font-size: 10px;
+  }
+  .nf-flight.nf-clean .nf-mission-stack .nf-comms {
+    max-width: 100%;
+  }
+}
+@media (orientation: portrait) and (max-height: 710px) {
+  .nf-flight.nf-clean .nf-engine-controls button:first-child {
+    bottom: 102px;
+  }
+  .nf-clean.nf-flight .nf-left-controls,
+  .nf-clean.nf-flight .nf-left-controls:has(.nf-armament),
+  .nf-clean.nf-flight .nf-right-steering {
+    bottom: calc(var(--fd-bottom) + 46px);
+  }
+  .nf-clean.nf-flight .ns-dash {
+    bottom: calc(var(--fd-bottom) + 150px);
+  }
+  .nf-clean.nf-flight .nf-mission-stack .nf-comms {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .nf-flight.nf-clean .nf-engine-controls button:first-child {
+    bottom: 54px;
+  }
+  .nf-flight.nf-clean .nf-engine-controls button:nth-child(2):not(:last-child) {
+    bottom: 0;
+    left: 138px;
+  }
+  .nf-flight.nf-clean .nf-armament {
+    bottom: 76px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .nf-flight.nf-clean .ns-warning {
+    left: 65%;
+    top: 21%;
+  }
+  .nf-flight.nf-clean .nf-mission-stack .nf-objective:has(.nf-survey) p {
+    display: none;
+  }
+  .nf-flight.nf-clean .nf-mission-stack .nf-survey {
+    margin-top: 0;
+    font-size: 11px;
+  }
+}
+.nf-flight.nf-clean .nf-engine-controls button.active {
+  font-size: 9px !important;
+}
+.nf-flight .nf-armament button span {
+  flex: none;
+}
+.fd-path{display:flex;gap:6px}
+.fd-path button,.nv-travel-actions button.fd-patrol {
+  flex:1;min-height:44px;padding:6px 10px;
+  font-weight:700;border:1px solid #86c2da88;background:#0b2134;border-radius:4px
+}
+.fd-path button[aria-pressed=true],.nv-travel-actions button.fd-patrol{background:#ffbf55;color:#161d29;border-color:#ffd085}
+.nf-flight .nv-travel-actions{flex-wrap:wrap;justify-content:start;gap:5px}
+.nf-flight .nv-travel-actions button{min-height:44px;font-size:12px;white-space:nowrap;padding:5px 9px}
+
+/* Combat keeps a single line at the edge. Pause holds the full briefing. */
+.nf-flight.fd-sortie .nf-flight-location,
+.nf-flight.fd-sortie .nf-focus span,
+.nf-flight.fd-sortie .nv-tip {
+  display: none;
+}
+.nf-flight.fd-sortie .nf-flight-head { justify-content: flex-end; }
+.nf-flight.fd-sortie .nf-mission-stack {
+  top: max(14px, env(safe-area-inset-top));
+  left: var(--fd-left);
+  width: min(325px, calc(100% - var(--fd-left) - var(--fd-right) - 108px));
+}
+.nf-flight.fd-sortie .nf-mission-stack .nf-objective.fd-strip {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 9px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 10px;
+  min-height: 32px;
+  background: linear-gradient(105deg, #061424ed, #071829ba);
+  border: 0;
+  border-left: 2px solid var(--fd-gold);
+  border-radius: 0 8px 8px 0;
+  color: #fff;
+  font: 600 13px/1.15 'Chakra Petch', sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+  white-space: nowrap;
+}
+.fd-strip span { overflow: hidden; text-overflow: ellipsis; }
+.fd-strip b { color: var(--fd-gold); font: bold 12px monospace; }
+.nf-flight .fd-strip small { color: var(--fd-blue); font-size: 11px; }
+.fd-strip button {
+  pointer-events: auto;
+  background: none;
+  color: var(--fd-gold);
+  border: none;
+  min-height: 44px;
+  font: inherit;
+  cursor: pointer;
+}
+.nf-flight.fd-sortie .nf-kill,
+.nf-flight.fd-sortie .nf-notice {
+  top: max(64px, calc(env(safe-area-inset-top) + 50px));
+  left: var(--fd-left);
+  bottom: auto;
+  transform: none;
+  padding: 3px 8px;
+  font-size: 10px;
+}
+@media (max-width: 960px), (pointer: coarse), (max-height: 540px) {
+  .nf-flight.fd-sortie:not(.nf-detailed) .nf-lock-panel { display: none; }
+  .nf-flight.fd-sortie .nf-left-controls .nf-engine-controls button {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: #06182ca8;
+    font-size: 0 !important;
+    gap: 0;
+  }
+  .nf-flight.fd-sortie .nf-left-controls .nf-engine-controls button.active {
+    background: #095464;
+    border-color: var(--fd-blue);
+  }
+  .nf-flight.fd-sortie .nf-left-controls .nf-fire {
+    width: 68px;
+    height: 68px;
+    font-size: 0 !important;
+    gap: 0;
+  }
+  .nf-flight.fd-sortie .nf-fire svg { width: 30px; height: 30px; }
+  .nf-flight.fd-sortie .nf-armament { bottom: 73px; width: 72px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .nf-flight.fd-sortie .nf-mission-stack { max-width: 32vw; }
+}
+
+/* Keep the reticle clear even when locks and kills happen together. */
+.nf-flight.fd-sortie .ns-warning,
+.nf-flight.fd-sortie .nf-resource-warning {
+  top: max(64px, calc(env(safe-area-inset-top) + 50px));
+  left: var(--fd-left);
+  bottom: auto;
+  transform: none;
+  padding: 3px 7px;
+  font-size: 10px;
+  line-height: 14px;
+}
+.nf-flight.fd-sortie:has(.ns-warning) .nf-resource-warning {
+  top: max(88px, calc(env(safe-area-inset-top) + 74px));
+}
+.nf-flight.fd-sortie:has(.ns-warning, .nf-resource-warning) :is(.nf-kill, .nf-notice) {
+  visibility: hidden;
+}

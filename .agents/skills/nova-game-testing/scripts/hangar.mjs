@@ -25,7 +25,7 @@ try {
     await page.goto(url.href);
     await button('Mission briefing').waitFor();
     const modes = page.getByRole('group',{name:'Game mode'}).getByRole('button');
-    assert.deepEqual(await modes.allTextContents(), ['Story mode','Free roam' ]);
+    assert.deepEqual(await modes.allTextContents(), ['Story mode','Free roam','Race mode']);
     assert.equal(await page.getByText('Scrapjaw arcade',{exact:false}).count(),0);
     assert.equal(await button('Gate Run').count(),0);
     const title=()=>page.locator('.nh-brief h1').textContent();
@@ -60,7 +60,13 @@ try {
     await page.keyboard.press('Escape');
     await press('Free roam');
     assert.equal(await title(),'Elysium');
+    assert.equal(new URL(page.url()).searchParams.get('mode'),'free');
+    await page.goBack();
+    await button('Mission briefing').waitFor();
+    await page.goForward();
+    await button('Enter free roam').waitFor();
     await press('Join cooperative patrol');
+    assert.equal(new URL(page.url()).searchParams.get('screen'),'coop');
     await press('Cancel');
     if (!phone) {
       const before = await page.evaluate(()=>localStorage.getItem('nova-frontier-progress-v1'));
@@ -70,12 +76,40 @@ try {
       await button('Enter free roam').waitFor();
       assert.equal(await page.evaluate(()=>localStorage.getItem('nova-frontier-progress-v1')),before);
     }
-    assert.equal(await button('Race mode').count(),0);
     assert.equal(await button('Open championship').count(),0);
     await press('Enter free roam');
+    await button('Pause').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('screen'),'flight');
+    await page.goBack();
+    await button('Enter free roam').waitFor();
+    await page.goForward();
+    await press('Pause');
+    await press('How to play');
+    await page.getByText(/Each new crystal/).waitFor();
+    await press('Back to pause');
+    await press('Resume flight');
     await press('Pause');
     await press('Return to hangar');
     await button('Enter free roam').waitFor();
+    await press('Race mode');
+    assert.equal(await page.getByRole('group',{name:'Fleet filter'}).count(),0);
+    assert.equal(await title(),'Helion Cup');
+    await press('Open championship');
+    await press(/^Race Elysium Coast/);
+    await press('Switch race camera');
+    await press('Pause race');
+    await press('Racing garage');
+    await press('Hangar');
+    await press('Gate Run');
+    assert.equal(new URL(page.url()).searchParams.get('event'),'gate');
+    await page.getByLabel('Course',{exact:true}).selectOption('2');
+    assert.equal(await title(),'Solar Slalom');
+    await press('Start Gate Run');
+    await page.getByText(/Solar Slalom/).first().waitFor();
+    await press('Pause');
+    await press('Return to hangar');
+    await button('Start Gate Run').waitFor();
+    assert.equal(await page.getByLabel('Course',{exact:true}).inputValue(),'2');
     if(phone){
       await page.setViewportSize({width:844,height:390});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

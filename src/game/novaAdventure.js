@@ -43,7 +43,7 @@ export function surfacePort(sector) {
 }
 const identity=new Quaternion(),zero=new Vector3(),up=new Vector3(0,1,0),matrix=new Matrix4(),rotation=new Quaternion(),delta=new Vector3();
 export function land(s){
-  if(!s.port||s.mode!=='free'||s.transit||s.race||s.missionStatus!=='active')return false;
+  if((s.battle&&!s.battle.done)||!s.port||s.mode!=='free'||s.transit||s.race||s.missionStatus!=='active')return false;
   const leaving=!!s.surface;
   if(!leaving&&s.pos.distanceTo(s.port.pos)>650)return false;
   const target=leaving?new Vector3(0,0,95):s.port.pos.clone().add(new Vector3(0,s.ship.radius*.48+1,0));

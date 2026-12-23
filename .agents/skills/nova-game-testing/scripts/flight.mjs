@@ -39,6 +39,7 @@ async function flight(browser, touch) {
   await press('Mission briefing');
   await press('Skip scene');
   assert.equal(await page.locator('.nf-route li').count(),3);
+  await press('Original route');
   await press('Begin mission');
   await page.locator('.nf-nav-mark.mission-mark i').waitFor();
   await capture('beacon');
@@ -103,6 +104,7 @@ async function flight(browser, touch) {
     await page.waitForTimeout(150);
   }
   await press('Pause');
+  await press('Settings');
   const zoom=page.locator('.nf-volume output').first();
   if(!touch)assert.ok(parseInt(await zoom.innerText(),10)<100);
   for(const [name,value] of [['Close','122%'],['Far','68%'],['Standard','100%']]){

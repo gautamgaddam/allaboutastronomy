@@ -58,7 +58,7 @@ export function model(id, livery = CRAFT[id].color) {
         [-0.46, -1],
         [-0.82, -0.72],
         [-1, 0.25],
-      ].map(([dx, dy]) => v(x + w * dx, y + h * dy, z))
+      ].map(([dx, dy]) => v(x + w * dx, y + h * dy, z)),
     );
     for (let j = 0; j < loops.length; j++) {
       const a = loops[j],
@@ -81,7 +81,7 @@ export function model(id, livery = CRAFT[id].color) {
       [0.6, 1.18, 0.56],
       [2.86, 0.74, 0.39],
     ],
-    silver
+    silver,
   );
   shell(
     0,
@@ -92,7 +92,7 @@ export function model(id, livery = CRAFT[id].color) {
       [0.74, 0.72, 0.55],
       [1.62, 0.58, 0.16],
     ],
-    '#214468'
+    '#214468',
   );
   shell(
     0,
@@ -102,7 +102,7 @@ export function model(id, livery = CRAFT[id].color) {
       [1.38, 0.84, 0.41],
       [2.8, 0.6, 0.07],
     ],
-    livery
+    livery,
   );
   box(0, 0.96, 0.43, 0.078, 0.08, 0.56, silver);
   box(0, 0.24, 2.9, 1.18, 0.17, 0.12, black);
@@ -123,7 +123,7 @@ export function model(id, livery = CRAFT[id].color) {
         [1.9, 0.57, 0.53],
         [2.78, 0.47, 0.47],
       ],
-      livery
+      livery,
     );
     shell(
       x,
@@ -133,7 +133,7 @@ export function model(id, livery = CRAFT[id].color) {
         [2.94, 0.52, 0.48],
         [3.19, 0.43, 0.39],
       ],
-      black
+      black,
     );
     shell(
       x,
@@ -142,7 +142,7 @@ export function model(id, livery = CRAFT[id].color) {
         [3.19, 0.41, 0.37],
         [3.29, 0.41, 0.37],
       ],
-      '#00bfff'
+      '#00bfff',
     );
     shell(
       x,
@@ -151,12 +151,26 @@ export function model(id, livery = CRAFT[id].color) {
         [3.29, 0.29, 0.26],
         [3.305, 0.29, 0.26],
       ],
-      light
+      light,
     );
     box(x, 0.48, 1.15, 0.41, 0.07, 1.02, black);
     for (let i = 0; i < 5; i++) box(x, 0.538, 0.78 + i * 0.19, 0.4, 0.05, 0.074, metal);
     box(x, 0.4, -0.42, 0.17, 0.05, 1.2, silver);
     box(x + s * 0.5, 0.03, 1.49, 0.036, 0.09, 1.18, light);
+    // Chevron identification bands and inset running lights on the nacelles.
+    for (let j = 0; j < 3; j++) {
+      const z = -0.86 + j * 0.22;
+      const y = 0.373 + (z + 1.1) * 0.05;
+      quad(
+        v(x + s * 0.14, y, z),
+        v(x + s * 0.274, y + 0.008, z + 0.13),
+        v(x + s * 0.274, y + 0.012, z + 0.21),
+        v(x + s * 0.14, y + 0.004, z + 0.08),
+        black,
+      );
+    }
+    box(x + s * 0.49, 0.04, 0.17, 0.05, 0.16, 1.58, black);
+    box(x + s * 0.522, 0.045, 0.2, 0.025, 0.055, 1.22, light);
     const fin = v(x + s * (id === 1 ? 0.9 : 0.38), id === 2 ? 1.62 : 1.13, 2.85);
     tri(v(x, 0.3, 0.9), fin, v(x, 0.22, 2.66), silver);
     tri(v(x, 0.3, 1.41), fin, v(x + s * 0.14, 0.38, 2.56), livery);
@@ -186,7 +200,7 @@ export function model(id, livery = CRAFT[id].color) {
           [-2.2, 0.31, 0.32],
           [-0.4, 0.27, 0.23],
         ],
-        black
+        black,
       );
       box(s * 0.82, 0.44, -2.23, 0.22, 0.045, 0.36, light);
     }
@@ -196,7 +210,7 @@ export function model(id, livery = CRAFT[id].color) {
       v(0.51 * s, 0.935, -0.4),
       v(0.37 * s, 0.693, -1.19),
       v(0.12 * s, 0.67, -1.37),
-      '#6fdbfb'
+      '#6fdbfb',
     );
   }
   return geometry();

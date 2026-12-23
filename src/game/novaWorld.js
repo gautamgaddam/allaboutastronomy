@@ -1,3 +1,4 @@
+import {splitHull} from './novaWreck.js';
 import {twinSky} from './jump/routes.js';
 import {stackWidth,tacticalSites} from './novaTactics.js';
 import {CELLS} from './novaCombat.js';
@@ -571,12 +572,13 @@ function effectsBatch(scene){
  }),count);
  const rings=luminous(new THREE.RingGeometry(.967,1,64),MAX_FX);
  const sparks=luminous(new THREE.BoxGeometry(1,1,1),MAX_FX*24);
+ const fire=luminous(new THREE.IcosahedronGeometry(1,1),MAX_FX*9);
  const chip=new THREE.Object3D(),axis=new THREE.Vector3(0,0,1),dir=new THREE.Vector3(),tint=new THREE.Color();
- for(const batch of [chips,rings,sparks]){
+ for(const batch of [chips,rings,sparks,fire]){
   batch.frustumCulled=false;batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(batch);
  }
  return list=>{
-  let n=0,nRing=0,nSpark=0;
+  let n=0,nRing=0,nSpark=0,nFire=0;
   const start=Math.max(0,list.length-items.length);
   for(let i=0;i<items.length;i++){
    const o=items[i],fx=list[start+i];o.visible=!!fx;if(!fx)continue;
@@ -586,13 +588,39 @@ function effectsBatch(scene){
    o.material.color.set(shield?0x5ce8ff:fx.kind==='scan'||fx.kind==='warp'?0x79f0ff:burst?0xffa448:factionColor(fx.team));
    o.material.opacity=(1-t)**1.6*(burst?.92:shield?.52:.68);
    o.scale.set(scale,scale,1);o.position.copy(fx.pos);
-   if(!burst)continue;
+   if(!burst){
+    if(fx.kind==='impact'||shield){
+     for(let k=0;k<6;k++){
+      const a=k*2.4;
+      dir.set(Math.cos(a),Math.sin(a),k*.32-1).normalize();
+      chip.position.copy(fx.pos).addScaledVector(dir,1+7*t);
+      chip.quaternion.setFromUnitVectors(axis,dir);
+      chip.scale.set(.13,.13,2.4).multiplyScalar(1-t);chip.updateMatrix();
+      sparks.setMatrixAt(nSpark,chip.matrix);
+      sparks.setColorAt(nSpark++,tint.setHex(shield?0x75eeff:0xffbd5a).multiplyScalar(1-t));
+     }
+    }
+    continue;
+   }
    if(fx.breakup){
+    // Short white ignition, orange fuel burn and a fading trail of embers.
+    o.material.color.setHex(t<.075?0xfff6cf:t<.27?0xff962c:0xff4f15);
+    o.material.opacity=Math.max(0,1-t*1.65);
+    o.scale.setScalar(size*(9+18*Math.sin(Math.min(1,t*3)*Math.PI/2)));
     // The wave loses speed while fragments coast away from the moving hull.
-    chip.position.copy(fx.pos);chip.rotation.set(.45,0,.3);
+    chip.position.copy(fx.pos);chip.quaternion.copy(fx.orientation);chip.rotateX(.65);
     chip.scale.setScalar(size*(3+16*(1-(1-t)**3)));chip.updateMatrix();
     rings.setMatrixAt(nRing,chip.matrix);
     rings.setColorAt(nRing++,tint.setHex(0xffb562).multiplyScalar((1-t)**3));
+    for(let k=0;k<9;k++){
+     const age=(t-k*.031)*2.6;
+     if(age<0||age>=1)continue;
+     dir.set(Math.sin(k*2.4),Math.cos(k*2.4),k*.25-1).normalize().applyQuaternion(fx.orientation);
+     chip.position.copy(fx.pos).addScaledVector(dir,size*(1+age*6));
+     chip.scale.setScalar(size*(1.8+2*Math.sin(age*Math.PI))*(1-age));chip.updateMatrix();
+     fire.setMatrixAt(nFire,chip.matrix);
+     fire.setColorAt(nFire++,tint.setHex(age<.13?0xffe8a0:age<.38?0xff961a:0xd33509).multiplyScalar((1-age)**2));
+    }
     for(let k=0;k<24;k++){
      const a=k*2.4,z=(k+.5)/12-1,r=Math.sqrt(1-z*z);
      dir.set(Math.sin(a)*r,Math.cos(a)*r,z);
@@ -611,8 +639,8 @@ function effectsBatch(scene){
     chip.updateMatrix();chips.setMatrixAt(n++,chip.matrix);
    }
   }
-  chips.count=n;rings.count=nRing;sparks.count=nSpark;
-  for(const batch of [chips,rings,sparks])if(batch.count){
+  fire.count=nFire;chips.count=n;rings.count=nRing;sparks.count=nSpark;
+  for(const batch of [chips,rings,sparks,fire])if(batch.count){
    batch.instanceMatrix.needsUpdate=true;
    if(batch.instanceColor)batch.instanceColor.needsUpdate=true;
   }
@@ -750,8 +778,19 @@ export function createWorld(canvas){
   }
   const activeIds=new Set();for(const e of state.entities||[]){
    if(!e||e.id===undefined||e.id==='player'||e.hull<=0)continue;activeIds.add(e.id);
-   let item=models.get(e.id);if(!item||item.shipId!==e.shipId||item.team!==e.team){if(item){entityRoot.remove(item.model);cleanObject(item.model);}item=['torpedo','generator'].includes(e.role)?missionObject(e):newShipVisual(e.shipId,e.team);models.set(e.id,item);entityRoot.add(item.model);}
+   let item=models.get(e.id);if(!item||item.breakApart||item.shipId!==e.shipId||item.team!==e.team){if(item){entityRoot.remove(item.model);cleanObject(item.model);}item=['torpedo','generator'].includes(e.role)?missionObject(e):newShipVisual(e.shipId,e.team);models.set(e.id,item);entityRoot.add(item.model);}
    item.model.position.copy(e.pos);item.model.quaternion.copy(e.q);setJetPower(item.jets,clamp(e.velocity.length()/52,.04,1),time);
+  }
+  // Keep the actual ship in the scene as five freely tumbling rigid sections.
+  for(const fx of state.effects||[]){
+   if(!fx.breakup)continue;
+   const item=models.get(fx.unitId);
+   if(!item)continue;
+   activeIds.add(fx.unitId);
+   item.breakApart??=splitHull(item.model);
+   item.model.position.copy(fx.pos);
+   item.model.quaternion.copy(fx.orientation);
+   item.breakApart(1-fx.life/fx.maxLife);
   }
   for(const [id,item] of models)if(!activeIds.has(id)){entityRoot.remove(item.model);cleanObject(item.model);models.delete(id);}
   const activePickups=new Set();for(const pickup of state.powerups||[]){

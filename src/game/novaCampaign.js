@@ -262,15 +262,20 @@ function siege(s,dt,ops) {
     const action=threat?'Shoot down torpedoes':attacker?'Intercept bombers':'Torpedoes in '+Math.max(0,Math.ceil(10-s.legTime))+'s';
     setGuide(s,threat||attacker||carrier,action+' · wave '+(s.leg+1)+'/3 · hull '+Math.ceil(100*carrier.hull/carrier.maxHull)+'%');
     if(s.salvo&&!threat&&!attacker){
-      moveOn(s,['Vale: The first shot cracked their line. Bring your ship alongside to recharge us.',
+      const automatic=s.combatRoute==='great-siege';
+      moveOn(s,automatic?'Carrier charging. Stay on guard.':[
+        'Vale: The first shot cracked their line. Bring your ship alongside to recharge us.',
         'Iona: The coupling is melting. Stay inside the marker while I bridge it.',
         'Vale: Last volley. Give me five seconds of power and I can open the corridor.'][s.leg]);
+      if(automatic&&s.leg===3)return ops.success(s);
       s.recharging=true;
       s.objectiveProgress=s.leg*2-1;
     }
     if(!s.recharging)return;
   }
-  if(rendezvous(s,carrierService(s,carrier),dt,5,'Transfer power to the Leviathan')){
+  const automatic=s.combatRoute==='great-siege';
+  if(automatic)setGuide(s,carrier,'Next wave in '+Math.ceil(3-s.legTime)+'s');
+  if(automatic?s.legTime>=3:rendezvous(s,carrierService(s,carrier),dt,5,'Transfer power to the Leviathan')){
     if(s.leg===3)return ops.success(s);
     s.recharging=false;s.salvo=false;s.legTime=0;
     s.objectiveProgress=s.leg*2;

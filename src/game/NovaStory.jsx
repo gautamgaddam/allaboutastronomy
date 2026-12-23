@@ -25,7 +25,7 @@ function script(index,c){
   return [
     [['lin','East saddle to Aurora. The children are in the tunnels. Did anyone hear the siren?'],
      ['iona','The masts went dark together. Someone cut the network.'],
-     ['vale','Two scouts are broadcasting the shelter coordinates. Cut them off, pilot. Then wake the ridge.']],
+     ['vale','Two scouts are broadcasting the shelter coordinates. Take them down, then stop the bomber wing.']],
     [wing?['lin','That battery you brought me? It got me here. Tal, I have your left wing.']:
       ['tal',c['first-flight']==='shield'?'Lin sent her last cell to the convoy. We’re carrying an extra layer of shields.':'We have everyone from the ridge. One ship is still missing.'],
      ['tal','I promised Haven we’d wait. They’ve got eighty people aboard and one working engine.'],
@@ -35,7 +35,7 @@ function script(index,c){
      ['iona','Vesper is full of listening posts. Keep the engines quiet and we might learn who else heard her.']],
     [['sera','Our recorder survived the breakup. Two ships are using the same distress frequency.'],
      ['nia','My passengers can see your lights. We can’t hold pressure much longer.'],
-     ['sera','That second signal is moving away. Scan the wreck. We have time to follow one of them.']],
+     ['sera','That second signal is moving away. We have time to follow one of them.']],
     [['kade','I installed the relay. I know the code that opens it. I also know what they’ll do if they see my ship.'],
      ['sera',c.shadows==='ghost'?'We slipped past every receiver. I can hide our first transmission.':'Once we start transmitting, the fleet can trace us.'],
      ['vale','Get those coordinates to the Leviathan. Decide whether to jam the relay or let Kade fly cover.']],

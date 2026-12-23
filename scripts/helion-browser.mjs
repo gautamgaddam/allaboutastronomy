@@ -26,7 +26,7 @@ try {
         /export function advanceRace\(race, elapsed, input\) \{/,
         (match) =>
           match +
-          ' window.testRace=race;window.testDrive=(stop)=>{while(!race.done && race.racers[0].s<stop && race.tick<30000){const p=race.racers[0];stepRace(race,raceLine(race,p))}};'
+          ' window.testRace=race;window.testDrive=(stop)=>{while(!race.done && race.racers[0].s<stop && race.tick<30000){const p=race.racers[0];stepRace(race,raceLine(race,p))}};if(window.inspectPickup)return;'
       );
       await route.fulfill({response, body});
     });
@@ -41,6 +41,13 @@ try {
     const ready = () => page.waitForFunction(() => window.testRace?.tick < 0);
     const shot = (name) => page.screenshot({path: '/tmp/helion-' + name + '.png'});
     await launch();
+    const beforePreview = await storage();
+    await press(/Preview all tracks/);
+    await press('Previous track');
+    await page.getByText('Helion Night GP',{exact:true}).waitFor();
+    await press('Switch race camera');
+    await press('Exit preview');
+    assert.deepEqual(await storage(),beforePreview,'preview never changes garage records or unlocks');
     await press('Extra Hard');
     await press('Grand Prix');
     await shot(touch ? 'phone' : 'garage');
@@ -52,7 +59,7 @@ try {
     await shot(touch ? 'portrait' : 'grid');
     if (touch) {
       await page.setViewportSize({width: 844, height: 390});
-      await press('Auto off');
+      await press('Pause race'); await button('Auto on').waitFor(); await press('Resume race');
       await shot('landscape');
       const session = await page.context().newCDPSession(page);
       const stick = await page.locator('.hr-stick').boundingBox();
@@ -87,10 +94,17 @@ try {
     await press('Restart race');
     await ready();
     // Drive the actual race to the first pickup, then exercise the real item input.
-    await page.evaluate(() => window.testDrive(window.testRace.track.pickups[0].s - 66));
+    // Keep the screenshot from letting the unattended craft coast across the pickup.
+    await page.evaluate(() => {
+      window.inspectPickup = true;
+      window.testDrive(window.testRace.track.pickups[0].s - 66);
+    });
     await page.locator('.hr-count').waitFor({state: 'hidden'});
     await shot(touch ? 'item-phone' : 'item');
-    await page.evaluate(() => window.testDrive(window.testRace.track.pickups[0].s + 3));
+    await page.evaluate(() => {
+      window.testDrive(window.testRace.track.pickups[0].s);
+      window.inspectPickup = false;
+    });
     const item = await page.evaluate(() => window.testRace.racers[0].item);
     assert.ok(item, 'expected first pickup');
     if (touch) await press('Use');

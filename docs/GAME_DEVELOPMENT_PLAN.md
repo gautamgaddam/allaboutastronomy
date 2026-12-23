@@ -10,7 +10,7 @@ Milestone 1 is implemented: Kade's route is saved and restored, co-op hits use s
 
 ## Hangar
 
-Show two choices while racing is on hold. Story mode launches campaign chapters. Free roam groups solo exploration, cooperative patrol and Scrapjaw. Keep the Helion Championship and Gate Run hidden and preserve race saves. Keep setup and return navigation specific to the chosen activity. See the [design review](NOVA_DESIGN_REVIEW.md).
+Show three launch choices. Story mode launches campaign chapters. Free roam groups solo exploration, cooperative patrol and Scrapjaw. Race mode groups Helion Championship and Gate Run. Preview laps are isolated from race saves. Keep setup and return navigation specific to the chosen activity. See the [design review](NOVA_DESIGN_REVIEW.md).
 
 ## Solo combat feedback
 

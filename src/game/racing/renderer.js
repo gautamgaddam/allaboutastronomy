@@ -1,3 +1,4 @@
+import {engineGlow, roadPaint} from './materials.js';
 import * as T from 'three';
 import {model, engineOffset, v} from './models.js';
 import {palette, scenery, skyline, pickupMesh, cargoMesh} from './scenery.js';
@@ -57,7 +58,13 @@ function painter(canvas) {
           }
           pts = clipped;
         }
-        faces.push({pts, depth, background, fill: shades[j / 3] || obj.material.color.getStyle(), alpha: obj.material.opacity});
+        faces.push({
+          pts,
+          depth,
+          background,
+          fill: shades[j / 3] || obj.material.color.getStyle(),
+          alpha: obj.material.opacity,
+        });
       }
     });
     faces.sort((a, b) => Number(b.background) - Number(a.background) || b.depth - a.depth);
@@ -127,31 +134,71 @@ function stage(canvas) {
 }
 export function preview(canvas, id, reduced) {
   const env = stage(canvas);
-  const vehicle = env.mesh(model(id));
-  let yaw = -0.88,
-    drag = null,
+  const body = model(id);
+  body.computeVertexNormals();
+  const vehicle = env.compat
+    ? env.mesh(body)
+    : env.mesh(
+        body,
+        new T.MeshPhongMaterial({
+          vertexColors: true,
+          side: T.DoubleSide,
+          shininess: 32,
+          specular: 0x586179,
+        }),
+      );
+  if (!env.compat) {
+    const key = new T.DirectionalLight(0xffedcd, 2.3);
+    key.position.set(-5, 8, -5);
+    const rim = new T.DirectionalLight(0x8bcfff, 3.3);
+    rim.position.set(3, 3, 4);
+    env.scene.add(key, rim, new T.HemisphereLight(0xf1fcff, 0x9388ac, 1.45));
+  }
+  const pointers = new Map();
+  let distance = 1,
+    yaw = -0.88,
     frame;
+  function adjustZoom(delta) {
+    distance = T.MathUtils.clamp(distance + delta, 0.78, 1.38);
+  }
+  function magnify(event) {
+    event.preventDefault();
+    adjustZoom(event.deltaY * 0.001);
+  }
+  function keydown(event) {
+    if (event.key === 'ArrowLeft') yaw -= 0.2;
+    else if (event.key === 'ArrowRight') yaw += 0.2;
+    else if (event.key === '+' || event.key === '=') adjustZoom(-0.08);
+    else if (event.key === '-') adjustZoom(0.08);
+    else return;
+    event.preventDefault();
+  }
+  canvas.addEventListener('keydown', keydown);
+  canvas.addEventListener('wheel', magnify, {passive: false});
   const down = (e) => {
-    drag = e.clientX;
+    pointers.set(e.pointerId, e);
     canvas.setPointerCapture(e.pointerId);
   };
   const move = (e) => {
-    if (drag !== null) {
-      yaw += (e.clientX - drag) * 0.013;
-      drag = e.clientX;
+    const prior = pointers.get(e.pointerId);
+    if (!prior) return;
+    if (pointers.size === 1) yaw += (e.clientX - prior.clientX) * 0.013;
+    if (pointers.size === 2) {
+      const other = [...pointers.values()].find((p) => p.pointerId !== e.pointerId);
+      const gap = (p) => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY);
+      adjustZoom((gap(prior) - gap(e)) * 0.003);
     }
+    pointers.set(e.pointerId, e);
   };
-  const up = () => {
-    drag = null;
-  };
+  const up = (e) => pointers.delete(e.pointerId);
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('lostpointercapture', up);
   function draw(t) {
-    const zoom = Math.max(1, 1.96 / env.camera.aspect);
-    env.camera.position.set(0, 5.1 * zoom, -11.2 * zoom);
+    const zoom = distance * Math.max(0.92, 1.72 / env.camera.aspect);
+    env.camera.position.set(0, 4.2 * zoom, -11.2 * zoom);
     env.camera.lookAt(0, 0, 0);
-    vehicle.rotation.y = yaw + (reduced || drag !== null ? 0 : Math.sin(t * 0.00042) * 0.17);
+    vehicle.rotation.y = yaw + (reduced || pointers.size ? 0 : Math.sin(t * 0.00042) * 0.17);
     vehicle.position.y = reduced ? 0 : Math.sin(t * 0.0019) * 0.12;
     env.render(28);
     frame = requestAnimationFrame(draw);
@@ -160,6 +207,8 @@ export function preview(canvas, id, reduced) {
   return () => {
     cancelAnimationFrame(frame);
     env.dispose();
+    canvas.removeEventListener('keydown', keydown);
+    canvas.removeEventListener('wheel', magnify);
     canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointermove', move);
     canvas.removeEventListener('lostpointercapture', up);
@@ -170,24 +219,29 @@ export function raceWorld(canvas, sky, race) {
   const env = stage(canvas),
     {camera, scene, mesh} = env,
     {track} = race;
-  const pal = palette(track.theme);
-  skyline(sky, track.theme);
+  const pal = palette(track.id);
+  const road = env.compat ? undefined : roadPaint();
+  const glow = env.compat ? null : engineGlow();
+  skyline(sky, track.id);
+  sky.style.objectPosition = [65, 34, 60, 37, 67, 40][track.id] + '% 40%';
   scene.fog = new T.Fog(pal.fog, 160, 760);
   const ground = mesh(new T.PlaneGeometry(5000, 5000), new T.MeshBasicMaterial({color: pal.base}));
   ground.rotation.x = -Math.PI / 2;
   const course = scenery(track).map((g) =>
     mesh(
       g,
-      g.userData.glass
-        ? new T.MeshBasicMaterial({
-            transparent: true,
-            opacity: 0.48,
-            vertexColors: true,
-            side: T.DoubleSide,
-            depthWrite: false,
-          })
-        : undefined
-    )
+      g.attributes.uv
+        ? road
+        : g.userData.glass
+          ? new T.MeshBasicMaterial({
+              transparent: true,
+              opacity: 0.48,
+              vertexColors: true,
+              side: T.DoubleSide,
+              depthWrite: false,
+            })
+          : undefined,
+    ),
   );
   function marker(geometry, s, x) {
     const obj = mesh(geometry),
@@ -197,7 +251,7 @@ export function raceWorld(canvas, sky, race) {
     return obj;
   }
   const pickups = track.pickups.flatMap((zone) =>
-    zone.lanes.map((lane) => ({zone, obj: marker(pickupMesh(lane.item), zone.s, lane.x)}))
+    zone.lanes.map((lane) => ({zone, obj: marker(pickupMesh(lane.item), zone.s, lane.x)})),
   );
   const cargo = track.obstacles.find((o) => o.cargo);
   const lift = marker(cargoMesh(), cargo.s, cargo.x);
@@ -217,6 +271,12 @@ export function raceWorld(canvas, sky, race) {
     shadow.scale.set(2.36, 3.95, 1);
     const flames = [-1, 1].map((sign) => {
       const f = mesh(new T.ConeGeometry(0.33, 1, 8), exhaustMat, ship);
+      if (glow) {
+        const flare = new T.Sprite(glow);
+        flare.position.set(sign * engineOffset(r.craft), 0, 3.44);
+        ship.add(flare);
+        f.userData.flare = flare;
+      }
       f.rotation.x = Math.PI / 2;
       f.position.set(sign * engineOffset(r.craft), 0, 3.4);
       return f;
@@ -252,11 +312,12 @@ export function raceWorld(canvas, sky, race) {
         r.air ? Math.atan2(r.vy, r.v) : pitch,
         -f.yaw - r.steer * (r.drift ? 0.41 : 0.15),
         Math.atan(f.bank) + r.roll,
-        'YXZ'
+        'YXZ',
       );
       for (const f of flames) {
         f.scale.y = (r.boost ? 4.1 : 0.32 + r.v * 0.01) * (1 + 0.12 * Math.sin(race.tick * 2));
         f.position.z = 3.31 + f.scale.y / 2;
+        f.userData.flare?.scale.setScalar(1.8 + 0.62 * f.scale.y);
       }
     }
     const water = field(track, p.s) === 'water';
@@ -293,6 +354,9 @@ export function raceWorld(canvas, sky, race) {
     compat: env.compat,
     dispose() {
       env.dispose();
+      road?.map.dispose();
+      glow?.map.dispose();
+      glow?.dispose();
       sparks.dispose();
       spray.dispose();
       dust.dispose();

@@ -56,6 +56,7 @@ export function createRadar(layer, renderer) {
     const width=layer.clientWidth,height=layer.clientHeight;
     const pointAt=pos=>markerPoint(renderer.project(pos),width,height);
     const current=game.guide;
+    const fighting=game.battle&&!game.battle.done;
     const ship=game.signals?.ship;
     const lock=game.entities.find(e=>e.id===game.targetId && !e.dead);
     for (const e of game.entities){
@@ -70,7 +71,7 @@ export function createRadar(layer, renderer) {
       if(selected)style+=' locked';
       if(mission)style+=' mission-mark';
       const name=e.role==='racer'?e.name:e.revealed?'Bomber':mission||details?e.name||e.shipId:'';
-      mark(e.id,point,style,point.edge?'':name);
+      mark(e.id,point,style,point.edge||(fighting&&!details)?'':name);
       if(selected && enemy && !point.edge && near && (game.mode!=='story'||coverTime(game,game.pos,e.pos)===Infinity)){
         lead.copy(e.pos).addScaledVector(e.velocity,leadSeconds(game.mode,e.pos.distanceTo(game.pos)));
         const aim=pointAt(lead);
@@ -85,7 +86,7 @@ export function createRadar(layer, renderer) {
       const point=pointAt(l.pos);
       if(point && (!point.edge||mission||selected))mark(l.id,point,'nf-nav-mark'+(mission?' mission-mark':'')+(selected?' locked':''),point.edge?'':l.name);
     }
-    if(game.port&&!game.transit){
+    if(game.port&&!game.transit&&!fighting){
       const point=pointAt(game.port.pos);
       if(point)mark('pad',point,'nf-nav-mark mission-mark nv-pad',point.edge||point.top>height-125?'':game.port.name);
     }
@@ -100,8 +101,9 @@ export function createRadar(layer, renderer) {
       if(!point||point.edge)continue;
       const type=CELLS[cell.kind];
       const near=(game.mode==='story'||game.mode==='free')&&cell.pos.distanceToSquared(game.pos)<145**2;
+      if(fighting&&!details&&(!near||game.killTicks>0))continue;
       const clear=!captions.some(p=>Math.abs(p.left-point.left)<130&&Math.abs(p.top-point.top)<26);
-      const caption=clear&&(details||near);
+      const caption=clear&&(details||(!fighting&&near));
       if(caption)captions.push(point);
       mark(cell.id,point,'powerup',caption?type.name+' · '+Math.ceil(cell.pos.distanceTo(game.pos))+' u':'');
       nodes.get(cell.id).style.color=type.color;

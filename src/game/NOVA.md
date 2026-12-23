@@ -4,13 +4,26 @@ An original space-opera game integrated at `/game`. The game uses Three.js for i
 
 ## Launch screen
 
-The hangar offers **Story mode** and **Free roam**. Race mode is temporarily hidden. Select **Mission briefing** to watch the chapter introduction. Each scene has three illustrated dialogue beats with a score. Pause, advance or skip at any time. Once seen, it opens straight to the briefing. Use **Replay scene** to watch again. Scene history is local to this browser under `nova-frontier-scenes-v1`. A saved Lost Signals route takes priority over later unlocks on reload. Use the chapter number to switch chapters. Free roam offers solo flight, cooperative patrol and the standalone Scrapjaw arcade. Only flight activities use the fleet and ship garage. See the [design review](../../docs/NOVA_DESIGN_REVIEW.md).
+The hangar offers **Story mode**, **Free roam** and **Race mode**. Select **Mission briefing** to watch the chapter introduction. Each scene has three illustrated dialogue beats with a score. Pause, advance or skip at any time. Once seen, it opens straight to the briefing. Use **Replay scene** to watch again. Scene history is local to this browser under `nova-frontier-scenes-v1`. A saved Lost Signals route takes priority over later unlocks on reload. Use the chapter number to switch chapters. Free roam offers solo flight, cooperative patrol and the standalone Scrapjaw arcade. Only flight activities use the fleet and ship garage. See the [design review](../../docs/NOVA_DESIGN_REVIEW.md).
+
+## Combat routes and patrols
+
+**Story** advances through eight chapters. Chapters 1 and 6 are combat only. Chapters 3, 4 and 5 default to **Combat** with an optional **Original route** for survey and infiltration. Pause for detailed instructions.
+
+- In chapter 1, destroy two scouts, a V of three interceptors and a bomber with two escorts. Choose Lin or convoy shields before launch. The last kill completes the chapter.
+- In chapter 3, fighting through the blockade alerts the enemy. Use the original route to try for the stealth code.
+- In chapter 4, destroy the jammers, then choose a distress signal. The selected rescue or pursuit still needs to be completed.
+- In chapter 5, clear the guards and bomber wing. The stealth code lets you skip the diamond formation.
+
+- In chapter 6, defend the carrier against bombers and torpedoes. It recharges automatically between waves.
+
+**Free roam** is open exploration. In Universe 1, choose **Combat patrol** for three waves in the current sector. A chevron approaches first, followed by a diamond and two pairs that split wide. Turn toward the red markers and hold Fire. Release to cool the guns between waves. Each personal kill earns one star on clearing the patrol, up to three stars. Repeat the patrol, land to collect crystals or jump to another sector. Jumping during combat abandons the patrol.
 
 ## Solo combat
 
 The sight shows boost on the left and heat on the right. A white cross marks a hit and gold marks a ship kill. Fly within 28 flight units of a cell to collect it. Splitter adds two bolts for 25 seconds, Rapid increases fire rate for 20 seconds and Overcharge multiplies damage by 1.6 for 30 seconds. These timers use simulation time.
 
-A player kill briefly slows action to 35% speed. Pause to toggle combat slow motion. Reduced motion starts with it off. The race instructions below are for future testing while both race events are hidden.
+A player kill briefly slows action to 35% speed. Pause to toggle combat slow motion. Reduced motion starts with it off.
 
 ## Solo adventures
 
@@ -21,9 +34,11 @@ A player kill briefly slows action to 35% speed. Pause to toggle combat slow mot
 
 ## Race mode · Helion Championship
 
-Select **Race mode → Championship → Open championship**. Choose your difficulty and press **Race Elysium Coast**. Steer through three laps against seven rivals. A top-three finish on the Coast opens Vesper Canyon and the Vortex. A podium in the Canyon opens Helion Circuit and the Striker. Finish in the top three there to earn the boost core. Win the final to claim the Helion Cup, the Zenith and the championship chassis.
+Open the garage directly at `/game/?mode=race` or select **Race mode → Championship → Open championship**. Use **Preview all tracks** to watch an AI driver run one lap of each layout, including locked circuits. Use the arrows to skip between circuits, Z to change camera, or Exit preview to return. Preview settings are temporary. Demos never record finishes or award unlocks.
 
-- Hold W or ↑ to accelerate. Steer with A/D or ←/→. Hold Space while turning to drift. Brake with S or ↓. On touchscreens, drag the steering pad, hold Gas or enable Auto for continuous throttle.
+For a scored race, select an open layout. Choose your difficulty and press **Race Elysium Coast**. Steer through three laps against seven rivals. A top-three finish on the Coast opens Vesper Canyon and the Vortex. A podium in the Canyon opens Helion Circuit and the Striker. Finish in the top three there to earn the boost core. Win the final to claim the Helion Cup, the Zenith and the championship chassis.
+
+- Hold W or ↑ to accelerate. Steer with A/D or ←/→. Hold Space while turning to drift. Brake with S or ↓. On touchscreens, drag the steering pad. Auto throttle starts on. Disable it in Pause to hold Gas manually.
 - Shift boosts speed by up to 35%. At full heat the boost cuts out until heat falls to 40%. The Coast’s blue sections double cooling. Dodge striped mine barriers in the Canyon. On Helion, prepare for heat fields and launch ramps.
 - Try the narrow left passage before the first gate. It rejoins the main road. Scraping a rail bleeds speed. R returns you to the last checkpoint with a two-second delay.
 - **Extra Hard** gives all eight racers your craft and parts. Rivals plan braking and boost around the next bends and traffic. Release boost before full heat. Cooling starts after 0.35 seconds and a locked engine drops to 74% base speed until heat reaches 40. Use the distance boards and avoid holding the rail.
@@ -55,7 +70,7 @@ Use the arrows by the selected ship or open **Change ship** to compare speed and
 - Scroll, pinch or use + and − to zoom. Press 0 to reset. Pause offers Close, Standard and Far. Chase zoom changes camera distance and cockpit zoom changes field of view.
 - Red brackets mark enemy craft. The larger lock has a target readout. Aim for the white lead dot when an enemy crosses your view. Blue rings mark allies, amber diamonds mark navigation objectives, and arrows indicate off-screen contacts.
 - Drag the flight view to steer. Hold F or the left Fire button to fire. Steering does not fire weapons.
-- T cycles targets, X scans a nearby landmark, C docks at the outpost at low speed.
+- T cycles targets. Outside combat patrols in Free roam, X scans a nearby landmark and C docks at the outpost at low speed.
 - Fly through a cyan overcharge cell to increase blaster damage for 30 seconds. The flight HUD shows the remaining duration. The pickup and timer reset on retry.
 - Press 1 for north-up overhead, 2 for chase or 3 for the cockpit. Top or O toggles overhead. Z switches between chase and cockpit. P or Escape pauses. Additional actions and audio settings are in Pause. Details expands the compact HUD.
 - Touch flight uses a right steering stick and left Fire button. Cruise toggles forward thrust. Holding Boost includes thrust, and Brake cancels cruise.
@@ -63,9 +78,9 @@ Use the arrows by the selected ship or open **Change ship** to compare speed and
 
 The eight-chapter campaign follows Captain Mira Vale, Iona Kest, Tal Renn, Dr. Sera Quill, and Dominion defector Kade Rusk against Commander Veyr. Follow the three stages in each briefing and the changing task in the upper left during flight. A combat lock can point to a nearby fighter while your navigation marker remains on the mission destination.
 
-- **First Flight and The Invasion.** Silence the scouts, restart the first three warning masts, fly through the West saddle uplink and transmit the evacuation order. After the second mast, choose **Divert to Lin’s fighter** and hold within 85 units for five seconds to bring Lin Orra back as a wingmate. Alternatively continue to Storm mast to give each transport 65 additional shield points. You can reroute until a transfer completes. This decision returns in the final convoy. Guard Tal and the Haven transport on their return to Aurora.
-- **Into the Shadows and Lost Signals.** Keep speed at or below 100 within 500 units of each receiver to avoid an ambush. No alarms preserves an access code that skips the first upload patrol in Behind Enemy Lines. Clear the Ravager and reach the beacon. Scan the wreck to choose a rescue or pursuit.
-- **Behind Enemy Lines and The Great Siege.** Jam the relay for a quieter approach or trust Kade to get a wingmate and an extra enemy fighter. Send three packets before the trace finishes. In the siege, stop bombers and torpedoes, then recharge the carrier after each wave. Kade returns if you trusted him.
+- **First Flight and The Invasion.** Destroy the scouts, interceptors and bomber group. The battery decision affects the convoy here and in the final chapter. Guard Tal and Haven on their return to Aurora.
+- **Into the Shadows and Lost Signals.** Fight through the blockade or use the original stealth route to keep an access code. Destroy both jammers or scan the wreck on the original route to choose a rescue or pursuit.
+- **Behind Enemy Lines and The Great Siege.** Jam the relay or trust Kade to get a wingmate and an extra enemy fighter. Clear the airspace or send three packets on the original route. In the siege, stop bombers and torpedoes. Kade returns if you trusted him.
 - **Eclipse Rising and A New Frontier.** Fight the escorts, cut both generator links and attack the flagship. Escort Tal across the gate. Your last choice sends you to a public transmitter or a quarantine switch. Follow Gate approach, then cross the center of the ring toward the far side within 90 seconds. Approaching the rim or crossing backward won’t finish the chapter.
 
 Free roam offers three sectors and optional patrols, surveys and docking. Chapter progress, completed story choices, the receiver alarm outcome and the Lost Signals checkpoint survive a reload in the same browser.
@@ -74,7 +89,7 @@ The large structures are navigation landmarks: Aurora Outpost is a docking and r
 
 ## Chapter 4 · Lost Signals
 
-Approach the distress beacon within 125 units and press X or tap Scan. After 1.6 seconds, flight pauses for a choice.
+Clear the jammers for an immediate choice. On the original route, approach the distress beacon within 125 units and press X or tap Scan. After 1.6 seconds, flight pauses for a choice.
 
 - **Rescue the shuttle.** Stay within 125 units for 12 seconds to power Nia’s drive. Keep within 350 units to escort her and shoot the bombers. Transfer power again at the turnaround. Nia flies with Aurora in Chapter 6 if she survives.
 - **Pursue the courier.** Track three transmissions. Spend at least 18 seconds within 400 units during each pair of legs. Losing the target beyond 950 units fails the pursuit. Once the mask drops, disable the courier before it jumps and fly within 85 units of its recorder. Intel reveals both siege bombers and delays their opening fire by eight seconds.
@@ -133,3 +148,9 @@ Pop three mines or rocks to earn a star. The guns cool automatically. Easy fligh
 Open **Galaxy map** with G. Choose Universe 01 for normal patrols or Universe 02 for a quiet twin-moon survey, then select a sector. Sector travel takes five seconds and crossing universes takes twelve. Skip with Space or **Skip jump**. P or Escape pauses. **Radio volume** adjusts Flight, Computer and Science separately from engines and music. Captions remain visible when muted. Reduced motion removes moving stars and the expanding rim.
 
 Both universes share the three landing sites and nine saved crystals. Each universe has separate in-flight landmark surveys. New flights start in Universe 01. Transit is a fictional guided cutscene using the fixed simulation clock, with movement and combat suspended. No physical light-speed travel is modeled. The jump camera pulls back from the cockpit, tracks the selected hull and paint through acceleration, then restores your flight view. Reduced motion keeps the stationary cockpit. Original synthetic English lines use Kokoro voices bm_george, bf_emma and af_heart, mixed locally with FFmpeg. Audio and artwork ship with the game.
+
+## Mode navigation and field guide
+
+The hangar has bookmarkable routes for Story (`?mode=story`), Free roam (`?mode=free`), cooperative setup (`?mode=free&screen=coop`), race selection (`?mode=race&screen=hangar`), Gate Run (`?mode=race&event=gate`) and the racing garage (`?mode=race`). Scrapjaw retains its standalone page and Free roam return link. Browser Back leaves the current activity. Forward within the same session starts a fresh attempt with the launch selection. Reloading an active flight opens its mode selection and keeps earned progress. Room credentials stay out of history.
+
+During flight use Pause → How to play for the current objective, inputs and rewards. Pause → Settings contains camera, control and audio options. On touch screens, tap Cruise to sustain thrust, drag the right stick to turn and hold Fire with the left thumb. Brake cancels Cruise. In Championship, steer with the left pad. Touch acceleration starts automatically. Turn Auto off in Pause for manual Gas. Use appears after collecting a pickup.

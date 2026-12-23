@@ -1,3 +1,4 @@
+import {drawWreck} from './novaWreck.js';
 import {twinSky} from './jump/routes.js';
 import {tacticalSites} from './novaTactics.js';
 import {CELLS} from './novaCombat.js';
@@ -360,8 +361,17 @@ export function createCompatibilityWorld(canvas){
  function drawShot(shot){const p=screen(shot.pos),b=screen(shot.prev||shot.pos);if(!p||!b)return;const col=shot.color||TEAM[shot.team]||TEAM.player;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=col+'64';ctx.lineWidth=shot.kind==='plasma'?7:4;ctx.stroke();ctx.strokeStyle=col;ctx.lineWidth=shot.kind==='plasma'?3:1.5;ctx.stroke();}
  function drawEffect(e){const p=screen(e.pos);if(!p)return;const t=clamp(1-e.life/Math.max(.01,e.maxLife)),r=Math.min(width*.6,Math.max(2,(e.size||3)*(1+3*t)*focal/p.z));const color=e.kind==='explosion'?'#ffa25e':e.kind==='shield'||e.kind==='scan'||e.kind==='warp'?'#64e8ff':TEAM[e.team]||TEAM.enemy;ctx.globalAlpha=(1-t)*.82;glow(p.x,p.y,r,color+'99',.95);ctx.globalAlpha=1;
   if(!e.breakup)return;
+  drawWreck(simplifiedShip(e.shipId),e,t,getShipSpec(e.shipId).size,drawMesh);
   const size=Math.min(width/32,e.size*focal/p.z),wave=size*(3+16*(1-(1-t)**3));
-  ctx.save();ctx.translate(p.x,p.y);ctx.globalAlpha=(1-t)**3;
+  ctx.save();ctx.translate(p.x,p.y);
+  for(let i=0;i<9;i++){
+   const age=(t-i*.031)*2.6;
+   if(age<0||age>=1)continue;
+   const d=size*(1+age*6),a=i*2.4;
+   ctx.globalAlpha=(1-age)**2;
+   glow(Math.cos(a)*d,Math.sin(a)*d,size*(5+4*Math.sin(Math.PI*age)),age<.15?'#ffde85':'#ff671a');
+  }
+  ctx.globalAlpha=(1-t)**3;
   ctx.lineWidth=Math.max(1,wave*.033);ctx.strokeStyle='#ffbb6c';
   ctx.beginPath();ctx.ellipse(0,0,wave,wave*.9,.3,0,Math.PI*2);ctx.stroke();
   ctx.globalAlpha=1-t;ctx.lineWidth=Math.max(1,size*.23*(1-t));

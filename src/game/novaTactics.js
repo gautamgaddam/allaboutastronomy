@@ -120,7 +120,7 @@ export function steerAttack(s,e,distance,diff,desired,speed){
     if(fighter)desired.addScaledVector(diff.normalize(),-speed*.45);
   }else{
     e.maneuver=e.lockTime?'attack':'flank';
-    if(fighter&&s.missionIndex!==0){
+    if(fighter&&(s.missionIndex!==0||s.battle?.index>0)){
       desired.addScaledVector(axis.crossVectors(diff,up).normalize(),speed*.68*side);
       desired.y+=side*speed*.24;
     }

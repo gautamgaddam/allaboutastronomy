@@ -1,9 +1,9 @@
+import {Float32BufferAttribute} from 'three';
 import {panels, v} from './models.js';
 import {FORK, MERGE, HALF, field, GATES, point, sample} from './tracks.js';
 
 const palettes = [
   {
-    sky: ['#295ab2', '#76d8fc', '#fff1c9'],
     fog: '#a1e6fb',
     road: '#42526b',
     edge: '#00ffe1',
@@ -11,7 +11,6 @@ const palettes = [
     base: '#06a4ba',
   },
   {
-    sky: ['#543276', '#ff8260', '#ffe2a4'],
     fog: '#ffbd83',
     road: '#503947',
     edge: '#ffad37',
@@ -19,66 +18,30 @@ const palettes = [
     base: '#cd7047',
   },
   {
-    sky: ['#0b072c', '#31227b', '#ed619c'],
     fog: '#8b529c',
     road: '#261d48',
     edge: '#49eeff',
     stripe: '#ff3f97',
     base: '#221d47',
   },
+  {fog: '#efaa98', road: '#403b58', edge: '#90fff7', stripe: '#ff784a', base: '#195e78'},
+  {fog: '#b88595', road: '#424861', edge: '#fd7257', stripe: '#ffd999', base: '#904552'},
+  {fog: '#604fb9', road: '#292756', edge: '#a278ff', stripe: '#6dffff', base: '#19133e'},
 ];
 export const palette = (id) => palettes[id];
-export function skyline(canvas, id) {
-  const c = canvas.getContext('2d'),
-    w = (canvas.width = 1600),
-    h = (canvas.height = 900);
-  const sky = palette(id).sky,
-    g = c.createLinearGradient(0, 0, 0, h * 0.56);
-  sky.forEach((s, i) => g.addColorStop(i / 2, s));
-  c.fillStyle = g;
-  c.fillRect(0, 0, w, h);
-  for (let i = 0; i < 350; i++) {
-    c.fillStyle = i % 3 ? '#ffffff80' : '#fff';
-    c.fillRect((i * 971) % w, (i * i * 337) % 440, i % 4 ? 1 : 2, 2);
-  }
-  c.save();
-  c.translate(id === 1 ? 440 : 1140, 238);
-  c.rotate(-0.23);
-  const disc = c.createLinearGradient(0, -152, 0, 152);
-  disc.addColorStop(0, '#fff7ca');
-  disc.addColorStop(1, ['#ff9175', '#ff8145', '#ec46e3'][id]);
-  c.beginPath();
-  c.arc(0, 0, 152, 0, Math.PI * 2);
-  c.fillStyle = disc;
-  c.fill();
-  c.save();
-  c.clip();
-  for (let i = 0; i < 21; i++) {
-    c.fillStyle = '#ffffff36';
-    c.fillRect(-156, Math.cos(4 * i) * 148, 312, 2 + (i % 7));
-  }
-  c.restore();
-  c.strokeStyle = '#fff6d399';
-  c.lineWidth = 8;
-  c.beginPath();
-  c.ellipse(0, 0, 271, 26, 0, 0, Math.PI);
-  c.stroke();
-  c.restore();
-  for (let i = 0; i < 70; i++) {
-    c.fillStyle = id === 2 ? '#f4a3ff2a' : '#fff9e844';
-    c.fillRect(((761 * i) % 1800) - 180, 120 + ((i * 69) % 335), 44 + ((i * 73) % 260), 2 + (i % 8));
-  }
-}
+export {skyline} from './horizon.js';
 // All road faces and obstacles use the same frames and distances as the sim.
 export function scenery(track) {
   const {theme: id, length} = track,
-    p = palette(id),
+    p = palette(track.id),
     sections = [];
   let seed = 713 + id;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   for (let start = 0; start < length; start += 160) {
     const {quad, tri, box, geometry} = panels();
-    const glass = panels();
+    const glass = panels(),
+      surface = panels(),
+      uv = [];
     const end = Math.min(start + 160, length);
     function beam(f, x1, x2, y1, y2, color, offset = 0) {
       if (offset) f = {...f, x: f.x - Math.sin(f.yaw) * offset, z: f.z + Math.cos(f.yaw) * offset};
@@ -96,7 +59,19 @@ export function scenery(track) {
         glass.quad(point(a, a.left), point(a, a.right), point(b, b.right), point(b, b.left), '#7358d6');
         quad(point(a, -21, -0.18), point(a, 21, -0.18), point(a, 21, 0.03), point(a, -21, 0.03), p.edge);
         for (const x of [-15, -5, 5, 15]) lane(x, x, 0.28, -0.06, p.edge);
-      } else quad(point(a, a.left), point(a, a.right), point(b, b.right), point(b, b.left), tone, s % 32 ? 0.98 : 0.84);
+      } else {
+        surface.quad(
+          point(a, a.left),
+          point(a, a.right),
+          point(b, b.right),
+          point(b, b.left),
+          tone,
+          s % 32 ? 0.98 : 0.89,
+        );
+        const from = a.s / 20,
+          to = (b.s < a.s ? length : b.s) / 20;
+        uv.push(0, from, 1, from, 1, to, 0, from, 1, to, 0, to);
+      }
       if (!express) {
         for (const x of [-5, 5]) lane(x, x, 0.12, 0.035, '#242838');
         if (s % 24 === 0) lane(-0.11, -0.11, 0.22, 0.05, '#fff4c1');
@@ -109,7 +84,7 @@ export function scenery(track) {
             point(a, mid + sign * 4.7, 0.08),
             point(b, mid, 0.08),
             point(b, mid + sign * 1.3, 0.08),
-            zone ? '#fff6ba' : '#98ff79'
+            zone ? '#fff6ba' : '#98ff79',
           );
       }
       for (const sign of [-1, 1]) {
@@ -133,7 +108,7 @@ export function scenery(track) {
           point(b, b.left, h),
           point(b, b.right, h),
           point(a, a.right, h),
-          id === 0 ? '#35434b' : '#17132b'
+          id === 0 ? '#35434b' : '#17132b',
         );
         for (const x of [a.left, a.right]) {
           quad(
@@ -142,7 +117,7 @@ export function scenery(track) {
             point(b, x, h),
             point(a, x, h),
             id === 0 ? '#45dcee' : '#292135',
-            s % 24 ? 1 : 0.62
+            s % 24 ? 1 : 0.62,
           );
           if (s % 16 === 0) beam(a, x - 0.14, x + 0.14, 0, h, id === 0 ? '#e4ffff' : p.stripe);
         }
@@ -173,7 +148,7 @@ export function scenery(track) {
             stone(b, i + 1),
             stone(a, i + 1),
             i >= 5 ? '#3a995f' : '#59444d',
-            0.58 + 0.06 * i
+            0.58 + 0.06 * i,
           );
           for (const f of [a, b])
             tri(stone(f, i), stone(f, i + 1), point(f, sign * 28, 23), i >= 5 ? '#339765' : '#8a6055', 0.68 + 0.05 * i);
@@ -221,41 +196,56 @@ export function scenery(track) {
         const x = side * (HALF + 31 + random() * 45),
           loc = point(a, x);
         const {x: X, z: Z} = loc;
-        if (id === 2) {
+        if (id === 2 || track.id === 3) {
           const h = 30 + random() ** 3 * 174;
           box(X, h / 2 - 12, Z, 19, h, 19, s % 96 ? '#251e51' : '#51337b');
           for (let j = 0; j < 6; j++) box(X, h - 13 - j * 3, Z, 19.2, 0.53, 19.2, s % 64 ? p.edge : p.stripe);
           box(X, h - 8, Z, 1, 13, 1, p.edge);
+          // Vertical light rails and inset window bands on the skyline.
+          for (const sign of [-1, 1]) {
+            box(X + sign * 9.55, h * 0.43 - 9, Z + sign * 6, 0.25, h * 0.8, 0.65, p.edge);
+            if (h > 64) box(X - sign * 5, h * 0.43 - 9, Z + sign * 9.55, 1.6, h * 0.77, 0.28, p.stripe);
+          }
         } else {
           const height = id === 0 ? 19 + random() ** 3 * 110 : 60 + random() * 88;
           const radius = id === 0 ? 13 + random() * 20 : 23;
-          for (let j = 0; j < 7; j++) {
-            const hill = (k, scale, y) =>
-              v(
-                X + Math.sin((k * 2 * Math.PI) / 7) * radius * scale,
-                y,
-                Z + Math.cos((k * 2 * Math.PI) / 7) * radius * scale
+          // Irregular ledges share vertices between strata. Stay inside the
+          // original rock footprint, away from the playable surface.
+          const cliff =
+            id === 0
+              ? ['#3a555c', '#61818a', '#405a5d', '#394747', '#287768', '#71b763']
+              : track.id === 4
+                ? ['#342b45', '#70445a', '#4d344f', '#966066', '#774158', '#e38163']
+                : ['#963c39', '#d8673c', '#b14a32', '#ea8650', '#c35b37', '#ffb060'];
+          const ledges = [
+            [1, -8],
+            [0.9, 0.39 * height],
+            [0.88, 0.48 * height],
+            [0.7, 0.62 * height],
+            [0.75, 0.68 * height],
+            [0.55, 0.86 * height],
+            [0.5, height],
+          ];
+          const layers = ledges.map(([scale, y], l) =>
+            Array.from({length: 8}, (_, k) => {
+              const theta = (k * Math.PI) / 4 + s * 0.011;
+              const size = radius * scale * (0.84 + 0.15 * Math.sin(k * 31 + s + 0.38 * l));
+              return v(
+                X + Math.sin(theta) * size,
+                y + (l ? height * 0.078 * Math.sin(theta * 3 + l * 0.34) : 0),
+                Z + Math.cos(theta) * size,
               );
-            const shade = 0.54 + (1 + Math.sin(j)) * 0.23;
-            const base = id === 0 ? '#87605b' : '#a53e36';
-            const cap = id === 0 ? '#43a46d' : '#fd9552';
-            quad(
-              hill(j, 1, -8),
-              hill(j + 1, 1, -8),
-              hill(j + 1, 0.76, height * 0.7),
-              hill(j, 0.76, height * 0.7),
-              base,
-              shade
-            );
-            quad(
-              hill(j, 0.76, height * 0.7),
-              hill(j + 1, 0.76, height * 0.7),
-              hill(j + 1, 0.73, height * 0.78),
-              hill(j, 0.73, height * 0.78),
-              id ? '#e46c39' : '#15525b',
-              shade
-            );
-            tri(hill(j, 0.73, height * 0.78), hill(j + 1, 0.73, height * 0.78), v(X, height, Z), cap, shade);
+            }),
+          );
+          for (let j = 0; j < 8; j++) {
+            const next = (j + 1) % 8;
+            const shade = 0.72 + 0.25 * Math.sin((j * Math.PI) / 4 + s * 0.011);
+            for (let l = 0; l < cliff.length; l++) {
+              const lo = layers[l],
+                hi = layers[l + 1];
+              quad(lo[j], lo[next], hi[next], hi[j], cliff[l], shade);
+            }
+            tri(layers[6][j], layers[6][next], v(X, height * 1.03, Z), cliff[5], shade);
           }
           if (!id) {
             const beach = point(a, side * 58);
@@ -302,8 +292,9 @@ export function scenery(track) {
                 z = seat * 2.2;
               const banner = (y, w, height, color) =>
                 quad(stand(x, y, z), stand(x, y, z + w), stand(x, y + height, z + w), stand(x, y + height, z), color);
-              banner(h, 1.5, 1.6, [p.edge, p.stripe, '#fff', '#ff456e', '#7482ff'][(seat + row + s / 16) % 5]);
-              banner(h + 1.6, 0.85, 0.85, '#ffdfbd');
+              const height = 1.2 + 0.32 * Math.sin(seat * 7 + row + s);
+              banner(h, 1.25, height, [p.edge, p.stripe, '#889fbc', '#232443', '#405180'][(seat + row + s / 16) % 5]);
+              banner(h + height, 0.74, 0.68, '#a19a9c');
             }
           if (s % 64 === 0) {
             beam(a, side * 24, side * 24 + 0.4, 0, 22, '#1c2640');
@@ -377,7 +368,7 @@ export function scenery(track) {
               point(c, i, 0.1),
               point(c, i + 1, 0.1),
               point(b, i + 1, 0.1),
-              (i + j) % 2 ? '#fff' : '#151631'
+              (i + j) % 2 ? '#fff' : '#151631',
             );
           }
       } else for (let i = -12; i <= 12; i += 6) beam(f, i - 1, i + 1, 13, 14, p.stripe, 0.12);
@@ -392,6 +383,11 @@ export function scenery(track) {
         quad(point(a, o.x - 5, 6), point(b, o.x - 5, 6), point(b, o.x + 5, 6), point(a, o.x + 5, 6), '#ffb023');
       }
     sections.push(geometry());
+    if (uv.length) {
+      const deck = surface.geometry();
+      deck.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+      sections.push(deck);
+    }
     if (id === 2) {
       const pane = glass.geometry();
       if (pane.attributes.position.count) {
@@ -421,7 +417,7 @@ export function pickupMesh(item) {
       v(u + dx, 3 + w + dy, 0.1),
       v(u - dx, 3 + w - dy, 0.1),
       v(x - dx, 3 + y - dy, 0.1),
-      color
+      color,
     );
   };
   if (ice)
