@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sky Design"
+  short_description: "Check sky positions, motion and theme contrast"
+  default_prompt: "Use $sky-design to verify the sky and atlas interfaces."

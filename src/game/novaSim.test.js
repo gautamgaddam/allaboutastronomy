@@ -382,6 +382,8 @@ function flyChapter(state, policy='open') {
       state.q.setFromRotationMatrix(look.lookAt(state.pos,intercept,up));
       selectTarget(state,target.id);
       keys.push('fire',range>240?'w':' ');
+      if(state.loadout.system==='Barrier'&&state.shield<65)state.arsenal.activate=true;
+      if(state.difficulty==='extreme'&&state.arsenal.locks.length&&!state.arsenal.reload&&i%2===0)keys.push('m');
     }else if(guide){
       const distance=guide.pos.distanceTo(state.pos);
       state.q.setFromRotationMatrix(look.lookAt(state.pos,guide.pos,up));
@@ -954,10 +956,11 @@ test('quiet passage across all three receivers bypasses only the first relay pat
   }
 });
 
-for(const [difficulty,route,policy] of [['easy','rescue','open'],['hard','pursuit','seal']]){
+for(const [difficulty,route,policy] of [['easy','rescue','open'],['hard','pursuit','seal'],['extreme','pursuit','seal']]){
   test('all eight chapters on '+difficulty+' with '+route+' and '+policy,()=>{
-    const s=createGame('spectre','story',0,{},difficulty);
+    const s=createGame(difficulty==='extreme'?'titan':'spectre','story',0,{},difficulty);
     for(const mission of MISSIONS){
+      if(difficulty==='extreme'&&s.missionIndex>0)s.loadout.system='Barrier';
       flyChapter(s,policy);
       if(s.missionStatus==='decision')flySignals(s,route);
       assert.equal(s.missionStatus,'success',mission.title+' · '+s.objective+' · '+s.message);
@@ -968,3 +971,9 @@ for(const [difficulty,route,policy] of [['easy','rescue','open'],['hard','pursui
     assert.equal(s.storyChoices.gateway,policy);
   });
 }
+
+test('fresh pilots begin on Extreme and existing difficulty choices survive',()=>{
+  assert.equal(normalizeProgress(null).difficulty,'extreme');
+  for(const difficulty of ['easy','medium','hard','extreme'])
+    assert.equal(normalizeProgress({difficulty}).difficulty,difficulty);
+});

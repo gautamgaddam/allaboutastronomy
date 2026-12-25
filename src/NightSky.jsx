@@ -202,14 +202,14 @@ export default function NightSky({
       0,
       daylight > 0.3
         ? `rgb(${Math.round(7 + daylight * 14)},${Math.round(13 + daylight * 35)},${Math.round(24 + daylight * 62)})`
-        : "#040915",
+        : "#020516",
     );
-    sky.addColorStop(1, daylight > 0.3 ? "#416575" : "#101e2b");
+    sky.addColorStop(1, daylight > 0.3 ? "#416575" : "#142d47");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
     if (surveyBackdrop) {
       ctx.save();
-      ctx.globalAlpha = 0.3 * (1 - daylight);
+      ctx.globalAlpha = 0.56 * (1 - daylight);
       ctx.globalCompositeOperation = "screen";
       ctx.drawImage(surveyBackdrop, 0, 0, width, height);
       ctx.restore();
@@ -292,25 +292,28 @@ export default function NightSky({
             line.map(([ra, dec]) =>
               horizontalCoordinates((ra + 360) % 360, dec, matrix),
             ),
-            `rgba(112,161,200,${0.32 * (1 - daylight * 0.85)})`,
+            `rgba(128,196,238,${0.46 * (1 - daylight * 0.85)})`,
             1,
           );
         }
       }
     }
+    const names = [];
     if (layers.constellations && layers.labels) {
-      ctx.font = "10px system-ui";
-      ctx.fillStyle = `rgba(137,157,179,${0.5 * (1 - daylight)})`;
-      ctx.textAlign = "center";
       for (const con of constellationNames) {
-        const [ra, dec] = con.geometry.coordinates,
-          h = horizontalCoordinates((ra + 360) % 360, dec, matrix);
-        if (layers.ground && h.alt < 0) continue;
+        if (width / view.fov < 5 && Number(con.properties.rank) > 1) continue;
+        const [ra, dec] = con.geometry.coordinates;
+        const h = horizontalCoordinates((ra + 360) % 360, dec, matrix);
+        if (layers.ground && h.alt < 4) continue;
         const p = project(h.az, h.alt);
         if (inside(p))
-          ctx.fillText(con.properties.name.toUpperCase(), p.x, p.y);
+          names.push({
+            ...p,
+            text: con.properties.name.toUpperCase(),
+            constellation: true,
+            color: `rgba(171,214,241,${0.8 * (1 - daylight)})`,
+          });
       }
-      ctx.textAlign = "left";
     }
     const labels = [],
       clickable = [];
@@ -409,10 +412,13 @@ export default function NightSky({
         ctx.fill();
       }
       clickable.push({ ...p, object: body });
-      labels.push({ ...p, text: body.name, color: body.color });
+      labels.unshift({ ...p, text: body.name, color: body.color });
     }
     if (layers.ground) {
-      ctx.fillStyle = "#080e10";
+      const ground = ctx.createLinearGradient(0, 0, 0, height);
+      ground.addColorStop(0, "#14263b");
+      ground.addColorStop(1, "#040812");
+      ctx.fillStyle = ground;
       for (let x = 0; x < width; x += 2) {
         const top = inverseHorizontal(x, 0, view, width, height).alt,
           bottom = inverseHorizontal(x, height, view, width, height).alt;
@@ -433,34 +439,70 @@ export default function NightSky({
         ctx.fillRect(x, top < 0 ? 0 : y, 2.5, top < 0 ? y : height - y);
       }
 
-      curve(
-        Array.from({ length: 361 }, (_, i) => ({ az: i, alt: 0 })),
-        "#77948f88",
-        1.3,
-      );
+      const horizon = Array.from({ length: 361 }, (_, az) => ({ az, alt: 0 }));
+      ctx.save();
+      ctx.shadowColor = "#5ebdff";
+      ctx.shadowBlur = 24;
+      curve(horizon, "#79caff55", 5);
+      ctx.restore();
+      curve(horizon, "#ade3ffab", 1);
+      ctx.strokeStyle = "#abcfe799";
+      ctx.beginPath();
+      for (let az = 0; az < 360; az += 5) {
+        const p = project(az, 0);
+        if (!inside(p)) continue;
+        ctx.moveTo(p.x, p.y + 3);
+        ctx.lineTo(p.x, p.y + (az % 15 === 0 ? 12 : 7));
+      }
+      ctx.stroke();
       for (const [az, name] of [
         [0, "N"],
+        [45, "NE"],
         [90, "E"],
+        [135, "SE"],
         [180, "S"],
+        [225, "SW"],
         [270, "W"],
+        [315, "NW"],
       ]) {
         const p = project(az, 0);
         if (inside(p)) {
           ctx.fillStyle = "#b7c9c1";
-          ctx.font = "600 16px system-ui";
+          ctx.font =
+            name.length === 1 ? "600 16px system-ui" : "500 11px system-ui";
           ctx.fillText(name, p.x - 5, p.y - 10);
         }
       }
     }
     const occupied = [];
-    ctx.font = "12px system-ui";
-    for (const label of labels) {
+    if (selected && Number.isFinite(selected.ra)) {
+      const target = horizontalCoordinates(selected.ra, selected.dec, matrix);
+      const p = project(target.az, target.alt);
+      if (inside(p) && (!layers.ground || target.alt >= 0))
+        labels.unshift({ ...p, text: selected.name, color: "#ffdb9b" });
+    }
+    // Reserve space for the title and tool rail. Object names take priority.
+    for (const label of [...labels, ...names]) {
+      ctx.font = label.constellation ? "500 11px system-ui" : "12px system-ui";
       const w = ctx.measureText(label.text).width,
-        x = label.x + 9,
-        y = label.y - 8;
+        right = label.y < 345 ? width - (width < 800 ? 78 : 110) : width - 5,
+        x = label.constellation
+          ? label.x - w / 2
+          : label.x + w + 10 > right
+            ? label.x - w - 10
+            : label.x + 9,
+        y = label.constellation ? label.y : label.y - 8;
+      if (
+        x < 4 ||
+        x + w > right ||
+        y < 15 ||
+        y > height - 8 ||
+        (x < (width < 800 ? 180 : 265) && y < (width < 800 ? 100 : 140))
+      )
+        continue;
       if (
         occupied.some(
-          (p) => Math.abs(p.x - x) < Math.max(w, p.w) && Math.abs(p.y - y) < 16,
+          (p) => x < p.x + p.w + 8 && p.x < x + w + 8 && Math.abs(p.y - y) < 20,
         )
       )
         continue;
@@ -657,7 +699,7 @@ export default function NightSky({
       />
       <div className="night-hover">
         {hover
-          ? `${hover.name} · ${hover.magnitude?.toFixed(1) || ""} mag`
+          ? `${hover.name} · ${hover.magnitude == null ? "—" : Number(hover.magnitude).toFixed(1)} mag`
           : ""}
       </div>
       <div className="night-fov">{view.fov.toFixed(0)}° field of view</div>

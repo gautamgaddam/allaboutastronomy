@@ -65,7 +65,7 @@ export function fireVolley(s,aim,launch){
   const pattern=patterns[s.pattern];
   const rapid=s.rapidSeconds>0;
   const gun=s.loadout?.gun||'Pulse', [,power,cycle,tint]=guns[gun];
-  const count=gun==='Scatter'?pattern.bolts+3:pattern.bolts;
+  const count=gun==='Trident'?pattern.bolts+2:gun==='Scatter'?pattern.bolts+3:pattern.bolts;
   const burst=gun==='Rotary'||gun==='Laser';
   s.port=-(s.port||1);
   right.set(1,0,0).applyQuaternion(s.q);
@@ -73,7 +73,7 @@ export function fireVolley(s,aim,launch){
   const color=s.splitterSeconds>0?CELLS.splitter.color:s.rapidSeconds>0?CELLS.rapid.color:null;
   for(let i=0;i<count;i++){
     const lane=i-(count-1)*.5;
-    bolt.copy(aim).addScaledVector(right,lane*(gun==="Scatter"?.042:pattern.spread)).normalize();
+    bolt.copy(aim).addScaledVector(right,lane*(gun==='Trident'?(pattern.spread||-.02):gun==='Scatter'?.042:pattern.spread)).normalize();
     const shot=launch(s,s,bolt,'player',pattern.damage*power,right,
       count===1&&gun!=='Pulse'?s.port*2.65:lane*4,color||tint);
     if(shot){

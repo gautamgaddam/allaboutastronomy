@@ -144,3 +144,9 @@ Sound generated the Afterburn instrumental and the Switch cockpit click. The gam
 Flight-Control.mp3 contains eight British mission orders followed by eight tactical calls. Keep the offsets in novaRadio.js aligned with the master. Orders start during flight and remain silent on late checkpoint loads. Pause stops a call. Radio has its own volume and lowers the score during speech. Junior objectives remain visible.
 
 Pulse fires a straight central tracer. Standard pilot and hostile shots travel at 330 and 240 units/s respectively. Lead prediction shares the speeds in novaBallistics.js. Tracer tails are visual only. Spread upgrades, special weapons and guided missiles retain separate patterns.
+
+### Extreme campaign
+
+New pilots start on Extreme. Existing difficulty choices carry over. Change difficulty in the hangar. Junior Pilot still uses Easy. Extreme allows four simultaneous attackers, a half-second standard warning and two to four extra enemies per command formation. Compared with Medium, enemies deal 60% more damage and have 32% more hull. Titan armor, missile locks and timely Barrier use can keep a pilot alive.
+
+Trident converges three standard bolts around 200 units ahead. Skylance climbs before diving toward one lock. Chapter 2 unlocks Breaker for exposed hull. Chapter 3 unlocks Barrage for eight missiles divided across up to three visible targets.

@@ -11,7 +11,7 @@
     "build": "vite build",
     "build:pages": "node scripts/build-pages.mjs",
     "preview": "vite preview",
-    "test": "node --test src/sky-observer.test.js src/game/*.test.js"
+    "test": "node --test src/anatomy/library.test.js src/sky-observer.test.js src/game/*.test.js"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",

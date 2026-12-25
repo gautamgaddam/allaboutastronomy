@@ -4,6 +4,8 @@ import {equipment,equip} from './novaArsenal.js';
 import {modules} from './novaSalvage.js';
 const labels={gun:'Primary',rack:'Missiles',system:'Support'};
 const tips={
+  Trident:'Converging bolts · focus at 200 units',Breaker:'2.4× damage to exposed hull',
+  Skylance:'Three diving missiles · one target',Barrage:'Eight missiles · up to three targets',
   Pulse:'Accurate single bolts',Rotary:'Rapid alternating tracers',Plasma:'Burn through shields',
   Autocannon:'Heavy alternating rounds',Scatter:'Close-range spread',Arc:'Chains to two nearby ships',
   Flak:'Area bursts',Laser:'Sustained rapid fire',Railgun:'Heavy piercing shots',

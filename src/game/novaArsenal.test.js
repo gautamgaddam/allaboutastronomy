@@ -181,3 +181,32 @@ test('assisted cruise gears increase speed without instantly teleporting velocit
   });
   assert.ok(speeds[0]<speeds[1]&&speeds[1]<speeds[2]);
 });
+
+test('Extreme adds four dock escorts, two more reinforcements and resets on retry',()=>{
+  function ambush(level){
+    const s=createGame('spectre','story',0,{},level);
+    s.leg=5;s.entities[0].id='dock-raider';stepGame(s,[]);
+    return s;
+  }
+  const hard=ambush('hard'),extreme=ambush('extreme');
+  assert.equal(extreme.entities.length,hard.entities.length+4);
+  const n=extreme.entities.length;
+  extreme.entities.find(e=>e.command).shield=0;
+  stepGame(extreme,[]);stepGame(extreme,[]);
+  assert.equal(extreme.entities.length,n+5);
+  retryMission(extreme);
+  assert.equal(extreme.difficulty,'extreme');
+  assert.equal(extreme.fleetStage,0);
+});
+
+test('Trident converges and Skylance climbs above the line of fire',()=>{
+  const s=range();equip(s,{gun:'Trident',rack:'Skylance'},1);
+  stepGame(s,['f']);
+  assert.equal(s.shots.length,3);
+  const [left,center,right]=s.shots;
+  assert.ok(left.velocity.x>center.velocity.x&&right.velocity.x<center.velocity.x);
+  s.arsenal.launch=true;stepGame(s,[]);
+  const rockets=s.shots.filter(b=>b.rack==='Skylance');
+  assert.equal(rockets.length,3);
+  assert.ok(rockets.every(b=>b.velocity.y>100));
+});

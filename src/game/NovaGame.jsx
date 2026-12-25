@@ -614,7 +614,7 @@ function Flight({game,save,onSave,onMenu,savePilot}) {
     </>}
     {view!=='overhead'&&<div className="nf-reticle" data-impact={impact}><i/><b/>
       {game.loadout.rack!=='Rockets'&&<span className="vx-tracks" aria-hidden="true">
-        {Array.from({length:game.loadout.rack==='Salvo'?3:game.loadout.rack==='Pincer'?2:1},(_,i)=><em key={i} data-lit={game.arsenal.locks.length>i}/>)}
+        {Array.from({length:['Salvo','Barrage'].includes(game.loadout.rack)?3:game.loadout.rack==='Pincer'?2:1},(_,i)=><em key={i} data-lit={game.arsenal.locks.length>i}/>)}
       </span>}
     </div>}
     {!touch&&<><div ref={instruments} className="nf-flight-bottom"><div className="nf-speed"><b>{display(hud.speed??game.speed)}</b><small>SPEED</small></div><div className="nf-meters nf-secondary-meters"><Meter label={details||hud.combat?'Energy':'Heat'} value={details||hud.combat?(hud.energy??game.energy):(hud.heat??game.heat)} tone={details||hud.combat?'energy':'heat'}/><Meter label={hud.boostCooling?<span className="nf-recharge" aria-label="Boost recharging">Boost ↻</span>:'Boost'} value={hud.boost??game.boost} tone="boost"/></div></div>

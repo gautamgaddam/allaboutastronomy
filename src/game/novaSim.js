@@ -93,6 +93,7 @@ const ENEMY_STATS = {
 export const DIFFICULTY = Object.freeze({
   easy:Object.freeze({enemyHull:.8,enemyDamage:.7,enemySpeed:.85,enemyCooldown:1.25}),
   medium:Object.freeze({enemyHull:1,enemyDamage:1,enemySpeed:1,enemyCooldown:1}),
+  extreme:Object.freeze({enemyHull:1.32,enemyDamage:1.6,enemySpeed:1.18,enemyCooldown:.68}),
   hard:Object.freeze({enemyHull:1.2,enemyDamage:1.3,enemySpeed:1.12,enemyCooldown:.8}),
 });
 const WEAPON_BOOST_MULTIPLIER=1.6;
@@ -637,7 +638,7 @@ function updateShots(s,dt){
     if(hit){
       const point=bullet.prev.clone().lerp(bullet.pos,best);
       if(hit===s)hurtPlayer(s,bullet.damage,point);
-      else hurtEntity(s,hit,bullet.damage*(bullet.gun==='Plasma'&&hit.shield>0?1.45:1),point,bullet.ownerId);
+      else hurtEntity(s,hit,bullet.damage*(bullet.gun==='Plasma'&&hit.shield>0?1.45:bullet.gun==='Breaker'&&hit.shield<=0?2.4:1),point,bullet.ownerId);
       if(bullet.kind==='missile'||bullet.gun)impact(s,bullet,hit,point,operations);
       if(bullet.penetrations&&hit.shield===0&&hit.role!=='generator'){
         bullet.pierced=hit.id;bullet.penetrations--;bullet.damage*=.6;bullet.pos.copy(point);continue;

@@ -6,6 +6,8 @@ const classes=['drone','lancer','battery','bulwark','tender','jammer','sniper','
 const alive=e=>e.team==='enemy'&&!e.dead&&e.hull>0;
 const offset=new Vector3();
 function formation(s,ops,anchor,count){
+  // Reinforcements arrive in staggered pairs, including on the last boss phase.
+  if(s.difficulty==='extreme')count+=count>=6?4:2;
   for(let i=0;i<count;i++){
     const variant=classes[i%classes.length],side=i%2?1:-1;
     const pos=anchor.clone().add(new Vector3(side*(65+37*Math.floor(i/2)),32+33*(i%3),-75-(i%4)*58));

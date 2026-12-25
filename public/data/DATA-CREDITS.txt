@@ -36,3 +36,11 @@ Featured galaxy photographs: NASA / JPL / ESA and partner credits are linked ind
 
 LOCATION
 Preset cities and manually entered coordinates are used directly for calculations in the browser. No GeoNames, CLDR or OpenStreetMap dataset is bundled.
+
+LUNAR OBSERVATORY
+NASA's Scientific Visualization Studio, CGI Moon Kit, Ernie Wright
+https://science.nasa.gov/svs/cgi-moon-kit/
+lunar-relief.webp encodes a north-up orthographic projection of the LROC
+lroc_color_poles_4k.tif reflectance and east-west slope from LOLA
+ldem_16_uint.tif. The lighting is illustrative and omits libration.
+Phase, illuminated fraction and geocentric distance use Astronomy Engine.

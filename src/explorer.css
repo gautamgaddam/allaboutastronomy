@@ -1947,3 +1947,126 @@
 .explorer-learning-guide summary { cursor: pointer; color: #ead19a; min-height: 24px; }
 .explorer-learning-guide p { margin: 8px 0; max-width: 850px; line-height: 1.5; }
 @media(max-width: 700px) { .explorer-learning-guide { font-size: 12px; padding: 7px 10px; max-height: 28vh; overflow: auto; } }
+.immersive .anatomy-link { display:block; color:#92e4ff; margin-bottom:14px; font-size:14px; }
+
+/* Observing field guide */
+.immersive .map-workspace {
+  --glass: #091322ed;
+  --ice: #a3def6;
+  --edge: #a8d5ff35;
+}
+.night-vision .map-workspace { --glass:#1c0d0dfa; --ice:#f39b85; --edge:#d46f6744 }
+.immersive .viewport-header { height:auto; right:22px; text-shadow:0 2px 8px #010409 }
+.immersive [data-mode=planetarium] .viewport-header strong {
+  font: normal clamp(26px,3vw,42px)/1.1 Georgia,serif;
+  letter-spacing:-.04em; color:#fff7e7;
+}
+.immersive .viewport-header span {font-size:12px;color:#c4d4e5}
+.immersive .explorer-learning-guide {
+  position:absolute; top:79px; left:28px; z-index:5; border:none;
+  background:transparent; padding:0; max-width:min(355px,calc(100% - 110px));
+}
+.immersive [data-mode=planetarium] .explorer-learning-guide {top:100px}
+.immersive .explorer-learning-guide summary {font-size:12px; padding:8px 0}
+.immersive .explorer-learning-guide[open] {padding:6px 15px 12px; background:var(--glass);border-radius:12px; border:1px solid var(--edge);max-height:50%; overflow:auto}
+.immersive .survey-state {top:118px;left:24px; font-size:11px}
+.immersive .sky-tools,.immersive .sky-navigation,.immersive .layer-controls {
+  border-radius:14px; border-color:var(--edge); background:var(--glass);
+}
+.immersive .sky-tools button {font-size:10px;color:#c3d3e5;border-radius:9px}
+.immersive .sky-tools button:is([aria-pressed=true],[aria-expanded=true]) {background:#82cfff18;color:var(--ice)}
+.immersive .global-search {border-radius:20px;height:38px}
+.immersive .night-hover {bottom:7px;left:28px;font-size:11px}
+.sky-trails,.trail-story,.immersive .trail-toggle,.immersive .trail-return {
+  position:absolute; z-index:3; left:28px; bottom:30px;
+  max-width:calc(100% - 160px);
+}
+.sky-trails>div,.trail-actions {display:flex;align-items:center;gap:8px}
+.sky-trails>div:first-child {justify-content:space-between;margin-bottom:6px}
+.immersive .sky-trails>div:first-child button,.trail-story>span {
+  font:600 11px/1.3 system-ui; text-transform:uppercase; letter-spacing:.14em;
+  color:var(--obs-accent);padding:7px 0;text-shadow:0 1px 5px #000
+}
+.sky-trails a,.trail-story a {color:var(--ice);font-size:13px;text-decoration:none}
+.sky-trails a:hover,.trail-story a:hover {text-decoration:underline}
+.immersive .sky-trails>div+div button,.immersive .trail-toggle,.immersive .trail-return,.trail-story {
+  background:linear-gradient(125deg,#53749534,transparent),var(--glass);
+  border:1px solid var(--edge); border-radius:12px; padding:12px 16px;
+  display:flex; gap:10px;align-items:center;font-size:13px;color:#f5f7fc;
+}
+.sky-trails svg {color:var(--ice);flex-shrink:0}
+.sky-trails button:nth-child(3) svg {color:#e7abde}
+.sky-trails button:nth-child(4) svg {color:#bfb5ff}
+.sky-trails button:last-child svg {color:var(--obs-accent)}
+.immersive .sky-trails>div+div button:hover,.immersive .trail-toggle:hover,.immersive .trail-return:hover {border-color:var(--ice);background:#183047}
+.immersive .trail-return {bottom:175px}
+.trail-story {display:block;width:440px;padding:14px 18px}
+.trail-story>span {float:right}
+.immersive .trail-story button {color:var(--ice);font-size:13px;min-height:32px}
+.trail-story strong {display:inline-block;font:24px Georgia,serif; margin:4px 10px 0 0}
+.trail-story small {color:var(--obs-accent);font-size:12px}
+.trail-story p {line-height:1.45;color:#d8e4ef;margin:8px 0}
+.trail-actions {gap:16px}
+.immersive .trail-actions button:last-child {margin-left:auto;color:#0b1725;background:var(--obs-accent);padding:6px 12px;border-radius:8px}
+@media(max-width:1000px){
+  .immersive .sky-trails>div+div button {flex-direction:column;gap:5px;font-size:12px;padding:10px}
+}
+@media(max-width:800px){
+  .immersive .viewport-header {top:16px;left:15px;right:14px}
+  .immersive .viewport-header span {font-size:10px}
+  .immersive .viewport-header strong {max-width:38vw}
+  .immersive [data-mode=planetarium] .viewport-header strong {max-width:none}
+  .immersive .explorer-learning-guide {left:15px;top:53px}
+  .immersive [data-mode=planetarium] .explorer-learning-guide {top:65px}
+  .immersive .survey-state {top:93px;left:12px}
+  .immersive .sky-tools button {font-size:9px}
+  .sky-trails,.trail-story,.immersive .trail-toggle,.immersive .trail-return {left:14px;max-width:calc(100% - 84px);bottom:40px}
+  .sky-trails {width:440px}
+  .sky-trails>div+div {display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+  .immersive .sky-trails>div+div button {grid-column:span 2;font-size:11px;min-width:0;padding:7px 2px;min-height:54px}
+  .immersive .sky-trails>div+div button:nth-child(n+4) {grid-column:span 3;flex-direction:row;min-height:42px}
+  .sky-trails svg {width:20px;height:20px}
+  .trail-story {padding:9px 12px;font-size:12px}
+  .trail-story strong {font-size:20px}
+  .trail-story>span {font-size:9px}
+  .trail-actions {gap:8px;flex-wrap:wrap}
+  .immersive .trail-story button,.trail-story a {font-size:11px}
+  .immersive .trail-return {bottom:166px}
+  .immersive .observation-dock:has(.time-readout) {grid-template-columns:repeat(4,1fr);min-height:98px}
+  .immersive .observation-dock:has(.time-readout) button {grid-area:auto;min-height:42px;justify-content:center;font-size:11px;gap:5px;padding:4px}
+  .immersive .observation-dock .location-readout {grid-area:1/1/2/3 !important}
+  .immersive .observation-dock .time-readout {grid-area:1/3/2/5 !important}
+  .immersive .observation-dock button small {font-size:9px}
+  .immersive .observation-dock:has(.time-readout) button:not(.location-readout,.time-readout) {flex-direction:column}
+  .immersive .observation-dock .credits-trigger {align-self:stretch}
+}
+@media(max-height:650px) and (min-width:550px){
+  .immersive .sky-tools {flex-direction:row;top:8px;right:8px}
+  .immersive .sky-tools button {min-height:38px;width:42px}
+  .immersive .sky-tools button span {position:absolute;clip-path:inset(100%)}
+  .trail-story,.sky-trails {max-height:45%; overflow:auto}
+}
+.immersive .solar-dust-toggle,.immersive .orbit-data-panel {top:119px; left:26px;max-height:calc(100% - 130px);overflow:auto}
+.immersive .sky-trails>div+div button {justify-content:center}
+.sky-trails>div:first-child a {padding:6px 10px;background:var(--glass);border-radius:8px}
+.immersive .sky-tools button {padding:3px}
+@media(max-width:800px) {
+  .immersive .solar-dust-toggle,.immersive .orbit-data-panel {top:92px;left:12px;max-height:calc(100% - 98px)}
+  .immersive .viewport-header>div:first-child {min-width:0}
+  .immersive .viewport-header strong {max-width:100%}
+  .immersive [data-mode=solar] .viewport-header {right:224px}
+  .immersive .trail-actions {gap:6px}
+  .immersive .trail-actions button {padding:4px}
+}
+@media(max-width:370px) {
+  .immersive [data-mode=solar] .viewport-header {display:none}
+  .immersive .trail-story {max-height:40%;overflow:auto}
+  .immersive .sky-trails>div+div button {font-size:10px}
+}
+@media(max-height:650px) and (max-width:549px) {
+  .immersive .sky-tools {top:9px}
+  .immersive .sky-tools button {min-height:32px;width:36px}
+  .immersive .sky-tools button span {position:absolute;clip-path:inset(100%)}
+  .immersive .trail-story {max-height:39%;overflow:auto}
+  .immersive .sky-navigation button {width:36px;height:34px}
+}

@@ -103,7 +103,7 @@ export function resetTactics(s){
   s.attackSlots=0;s.lockBrokenUntil=0;s.covered=false;
 }
 const tactics={
-  easy:{warning:1.25,slots:1},medium:{warning:.85,slots:2},hard:{warning:.62,slots:3}
+  easy:{warning:1.25,slots:1},medium:{warning:.85,slots:2},hard:{warning:.62,slots:3},extreme:{warning:.5,slots:4}
 };
 export function steerAttack(s,e,distance,diff,desired,speed){
   if(e.role==='generator'||e.role==='boss'&&s.bossPhase===1)return;

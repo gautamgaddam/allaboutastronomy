@@ -5,7 +5,7 @@ const shots={
   launch:[2,1.94,.52,.12],
   blast:[4.5,2.35,.57,.22],
 };
-const pitch={Rotary:1.34,Plasma:.84,Autocannon:.91,Scatter:.76,Arc:1.15,Flak:.72,Laser:1.29,Railgun:.64};
+const pitch={Trident:.86,Breaker:.71,Rotary:1.34,Plasma:.84,Autocannon:.91,Scatter:.76,Arc:1.15,Flak:.72,Laser:1.29,Railgun:.64};
 export function createBroadside(context,output,buffer){
   const active=new Set(),last=new Map();
   let cycle=0;

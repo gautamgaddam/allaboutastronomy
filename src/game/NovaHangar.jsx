@@ -195,7 +195,7 @@ export function Menu({save,onLaunch,onExit,pilot,savePilot,last,signalNames}) {
             {pilot.junior?<span>Auto fire · Damage protection</span>:
               <Picker name="Difficulty" value={difficulty} onChange={setDifficulty}
                 label={<><Icon name="difficulty"/>Difficulty <b>{difficulty}</b></>}>
-                <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
+                <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="extreme">Extreme</option>
               </Picker>}
             <button role="switch" aria-checked={pilot.junior} onClick={()=>savePilot({...pilot,junior:!pilot.junior})}>Junior Pilot <i/></button>
           </div>

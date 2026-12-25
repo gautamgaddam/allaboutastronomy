@@ -4,6 +4,7 @@ import {coverTime} from './novaTactics.js';
 // [unlock chapter, damage multiplier, cycle multiplier, tracer]
 export const guns={
   Pulse:[1,1,1,'#80eeff'], Rotary:[1,.38,.34,'#ffcc74'], Plasma:[1,1,1.12,'#8eafff'],
+  Trident:[1,.56,1.45,'#fbd161'], Breaker:[2,.94,1.38,'#ff6747'],
   Autocannon:[2,1.45,1.35,'#ffe0aa'], Scatter:[3,.46,1.3,'#ff9966'],
   Arc:[4,.9,1.18,'#6dffff'], Flak:[5,.82,1.27,'#fbdd8c'],
   Laser:[6,.28,.26,'#9effea'], Railgun:[7,4,3.2,'#d4beff']
@@ -11,6 +12,7 @@ export const guns={
 // [unlock chapter, rounds per salvo, damage per round, recycle seconds, speed]
 export const racks={
   Seeker:[1,1,65,3,275], Salvo:[1,3,36,4.2,255], Pincer:[1,4,33,5,275], Helix:[2,6,25,5.6,270], Rockets:[2,5,28,3,385],
+  Skylance:[1,3,43,5,310], Barrage:[3,8,20,6.8,255],
   Swarm:[3,6,22,6,245], EMP:[4,1,22,5,290], Cluster:[5,1,52,6,265], Torpedo:[6,1,175,8,165]
 };
 export const systems={Flares:[1],Barrier:[2],Overdrive:[3],Drones:[4],Jammer:[5],Squadron:[6],Strike:[8]};
@@ -53,7 +55,7 @@ function acquire(s,capacity){
 function rackLocks(s){
   const rack=s.loadout.rack;
   if(rack==='Rockets')return [];
-  return acquire(s,rack==='Salvo'?3:rack==='Pincer'?2:1);
+  return acquire(s,rack==='Salvo'||rack==='Barrage'?3:rack==='Pincer'?2:1);
 }
 
 const up=new Vector3();
@@ -73,6 +75,8 @@ function launchRack(s,ops){
     const spread=rack==='Rockets'?.024:.32;
     const dir=nose.clone().addScaledVector(right,lane*spread);
     if(rack==='Swarm'||rack==='Salvo')dir.addScaledVector(up,(i%3-1)*.24);
+    if(rack==='Skylance')dir.copy(nose).addScaledVector(up,.75+.22*i).addScaledVector(right,(i-1)*.24);
+    if(rack==='Barrage')dir.copy(nose).addScaledVector(right,side*.46).addScaledVector(up,(Math.floor(i/2)-1.5)*.32);
     if(rack==='Pincer')dir.copy(nose).addScaledVector(right,side*.74).addScaledVector(up,i<2?.23:-.23);
     const phase=i*2*Math.PI/count;
     if(rack==='Helix')dir.copy(nose).addScaledVector(right,.44*Math.cos(phase)).addScaledVector(up,.44*Math.sin(phase));
@@ -162,7 +166,7 @@ export function guideShot(s,b,dt){
         offset.addScaledVector(b.launchRight,Math.cos(angle)*arc).addScaledVector(b.launchUp,Math.sin(angle)*arc);
       }
       const response=target===s?2.3:b.rack==='Torpedo'?4:b.rack==='Helix'?19:
-        b.rack==='Pincer'&&age<.16&&time>.36?3:10;
+        b.rack==='Skylance'&&age<.19&&time>.32?2:b.rack==='Pincer'&&age<.16&&time>.36?3:10;
       b.velocity.lerp(offset,dt*response).setLength(speed);
     }
   }
