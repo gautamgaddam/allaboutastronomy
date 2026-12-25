@@ -1,25 +1,29 @@
+import {hostileShotSpeed,playerShotSpeed,leadSeconds} from './novaBallistics.js';
+import {awardSalvage} from './novaSalvage.js';
+import {stepFleet} from './novaFleet.js';
+import {resetArsenal,stepArsenal,guideShot,impact} from './novaArsenal.js';
+import {yardBodies,dockPlates,slabHit,wreckHeight} from './novaYard.js';
 import {stackWidth,tacticalSites,resetTactics,stepDash,tacticsHUD,gateRim,coverTime,attackWindow,steerAttack,sideOf,segmentSphereT,gateway} from './novaTactics.js';
 // VOIDROIT — independent, deterministic fixed-step gameplay simulation.
 // Positions/speeds/combat values are fictional compressed gameplay units, not real astronomy.
 import {Vector3, Quaternion, Matrix4} from 'three';
 import {ridgeSites,ridgeHeight,islandHeight,islandSurfaceAt,ISLAND_RADIUS,ISLAND_LEVEL} from './novaTerrain.js';
 
-import {pilotProfile,equippedStats,surfacePort,advanceTransit,moveRover,prepareRace,guideRace,scoreRace} from './novaAdventure.js';
+import {pilotProfile,equippedStats} from './novaAdventure.js';
 import {collectCells,combatHUD,dropCell,fireVolley,resetCombat,updateFocus} from './novaCombat.js';
 import {startOperation,updateOperation} from './novaCampaign.js';
 import {rotateShip, thrustShip, steerTo} from './novaMotion.js';
 import {signalRoute, startSignals, moveSignalShip, updateSignals} from './novaSignals.js';
 
-export const FIXED_STEP = 1 / 60;
-export const playerShotSpeed = mode => mode==='multiplayer' ? 260 : 440;
-export const leadSeconds = (mode, distance) => distance / playerShotSpeed(mode);
+export const FIXED_STEP = 1 / 120;
+export {playerShotSpeed,leadSeconds};
 export const SECTORS = [
   {id:'elysium',name:'Elysium',description:'Aurora homeworld and orbital evacuation corridor.'},
   {id:'vesper',name:'Vesper Reach',description:'Asteroid passages, research signals and a Dominion relay.'},
   {id:'helion',name:'Helion Gateway',description:'Deep-space fleet theater and the ancient transit gate.'},
 ];
 export const STORY_CAST = Object.freeze({
-  lin:{name:'Lin Orra',role:'Ridge rescue pilot',color:'#ffc976',bio:'Grounded at East saddle with the last charged flight battery.'},
+  lin:{name:'Lin Orra',role:'Ridge rescue pilot',color:'#ffc976',bio:'Grounded at East saddle. Your salvage tug carries the only spare cell.'},
   vale:{name:'Captain Mira Vale',role:'Aurora fleet commander',color:'#79dfe3',bio:'Keeps the scattered defense fleet together.'},
   tal:{name:'Tal Renn',role:'Evacuation pilot',color:'#f5bb83',bio:'Flies civilians through the blockade.'},
   iona:{name:'Iona Kest',role:'Engineer and wingmate',color:'#a7d5ff',bio:'Knows every weak seam in a starship.'},
@@ -28,17 +32,17 @@ export const STORY_CAST = Object.freeze({
   veyr:{name:'Commander Veyr',role:'Dominion fleet leader',color:'#ff8d78',bio:'Intends to control every passage through Helion.'},
 });
 export const MISSIONS = [
-  {id:'first-flight',title:'First Flight',kind:'combat',sector:0,reward:200,voices:['vale','iona','lin'],
+  {id:'first-flight',title:'The Breaker Yard',kind:'combat',sector:0,reward:200,voices:['vale','iona','lin'],
     stages:['Stop scouts', 'Restore 4 masts', 'Save Aurora'],
-    description:'Two scouts are mapping the shelter on Elysium. Lin Orra took off to warn the families. Only her distress signal came back.',
-    briefing:'Vale: “Follow the red brackets and hold Fire. Then take the ridge route to wake the alarm masts. The colonies need time to run.”',
-    objective:'Stop both scouts before they expose the shelter',outcome:'The warning reaches four settlements. Tal is waiting for you at the launch field.'},
-  {id:'invasion',title:'The Invasion',kind:'escort',sector:0,reward:300,voices:['tal','vale'],
+    description:'Your salvage crew found a gateway chart in a wreck. Two Dominion scouts are transmitting the location of the yard shelters.',
+    briefing:'Vale: “Steer between the amber lights. Hold Fire on the red brackets. Brake at each mast so we can warn the crews.”',
+    objective:'Stop both scouts before they expose the shelter',outcome:'Four settlements answer the alarm. Tal has the yard crew aboard, but Haven is still out there.'},
+  {id:'invasion',title:'Burning Skies',kind:'escort',sector:0,reward:300,voices:['tal','vale'],
     stages:['Cover Tal', 'Collect Haven', 'Escort both home'],
     description:'A second transport is stranded beyond the islands. Tal will lead you to it.',
     briefing:'Tal: “Stay within 420 units. Kill the bombers first. If either transport goes down, the families aboard go with it.”',
     objective:'Protect Tal on the way to Haven',outcome:'Both crews reach Aurora. A survivor identifies a listening post behind the Vesper blockade.'},
-  {id:'shadows',title:'Into the Shadows',kind:'breakthrough',sector:1,reward:400,landmark:'beacon',voices:['iona','vale'],
+  {id:'shadows',title:'Frostline',kind:'breakthrough',sector:1,reward:400,landmark:'beacon',voices:['iona','vale'],
     stages:['Loop 3 sensors', 'Stop Ravager', 'Reach beacon'],
     description:'The blockade is listening for engines. Slip past all three receivers undetected and Sera can reuse their access code during the siege upload.',
     briefing:'Iona: “Slow to 100 or less before you come within 500 units of each receiver. One alarm burns the code. Take out the blockade lead.”',
@@ -48,9 +52,9 @@ export const MISSIONS = [
     description:'The research vessel is wrecked. Its recorder holds two distress signatures on the same frequency.',
     briefing:'Sera: “Brake near the distress beacon and scan it. If we can separate those signals, we might still reach the survivors.”',
     objective:'Scan the wreck’s distress beacon',outcome:'Sera isolates the Dominion’s command frequency. Only a defector knows the relay codes.'},
-  {id:'enemy-lines',title:'Behind Enemy Lines',kind:'scan',sector:1,reward:550,landmark:'relay',voices:['kade','iona','sera'],
+  {id:'enemy-lines',title:'Eclipse Forge',kind:'scan',sector:1,reward:550,landmark:'relay',voices:['kade','iona','sera'],
     stages:['Choose cover', 'Scan relay', 'Upload 3 packets'],
-    description:'The Leviathan is flying into an ambush. Steal the attack coordinates and send them back through three uplinks.',
+    description:'A weapons foundry hides the Dominion’s relay. Send the coordinates through three uplinks before the Leviathan flies into the ambush.',
     briefing:'Kade: “Scan the relay and the clock starts. Jam it to hide your approach or let me fly cover. They’ll recognize my ship.”',
     objective:'Scan the relay for the attack coordinates',outcome:'The Leviathan turns to face the first attack. You arrive just ahead of the bombers.'},
   {id:'great-siege',title:'The Great Siege',kind:'defend',sector:2,reward:700,voices:['vale','tal','iona'],
@@ -183,9 +187,18 @@ function effect(s,pos,kind,team,size=1,life=.65){
   if(s.effects.length>=120)s.effects.shift();
   s.effects.push({id:'fx'+(++s.objectId),pos:pos.clone(),kind,team,size,life,maxLife:life});
 }
+const slabNormal=V();
+function separate(body,p,r,n){
+  const a=n.x?'x':n.y?'y':'z';
+  body.pos[a]=p.pos[a]+n[a]*(p.half[a]+r+.15);
+  const speed=Math.min(0,body.velocity.dot(n));
+  body.velocity.addScaledVector(n,-1.08*speed);
+  return -speed;
+}
 function clearRidges(s,e){
+  for(const p of s.plates)if(slabHit(p,e.pos,e.pos,e.radius,slabNormal)===0)separate(e,p,e.radius,slabNormal);
   if(s.mode==='story')for(const c of s.bodies){
-    if(c.kind!=='rim'&&c.kind!=='spire')continue;
+    if(c.kind!=='rim'&&c.kind!=='spire'&&c.kind!=='yard')continue;
     const margin=e.radius+c.radius;
     if(e.pos.distanceToSquared(c.pos)>=margin*margin)continue;
     const normal=center.subVectors(e.pos,c.pos).normalize();
@@ -193,7 +206,7 @@ function clearRidges(s,e){
     e.pos.copy(c.pos).addScaledVector(normal,margin);
     e.velocity.addScaledVector(normal,-Math.min(0,e.velocity.dot(normal)));
   }
-  if(!s.sector||s.mode==='multiplayer')return;
+  if(!s.sector)return;
   const ground=ridgeHeight(s.sector,e.pos.x,e.pos.z)+e.radius+2;
   if(e.pos.y<ground){
     e.pos.y=ground;
@@ -251,15 +264,16 @@ function refreshTarget(s) {
 }
 function setEncounter(s, checkpoint = null) {
   s.signals = null;
-  s.race=null;s.transit=null;s.surface=null;s.chapterStars=0;
-  s.port=s.mode==='free'?surfacePort(s.sector):null;
-  const moon=s.port?.moon;
-  s.bodies=moon?[...STATIC_COLLIDERS[s.sector],{pos:moon.pos,radius:moon.r,kind:'planet'}]:STATIC_COLLIDERS[s.sector];
+  s.chapterStars=0;
+
+  s.plates=s.mode==='story'?dockPlates(s.missionIndex):[];
+  s.bodies=STATIC_COLLIDERS[s.sector];
   s.ship=equippedStats(stats(s.shipId),s.pilot);
   s.bank=0;s.spool=0;s.angularVelocity=V();s.aimOffset=V();s.thrustAxes=V();
   const mission=chooseMission(s);
   s.entities=[];s.shots=[];s.effects=[];s.landmarks=LANDMARK_DATA[s.sector].map(l=>({...l,pos:V(...l.pos)}));
   s.scanned=new Set();s.scanning=false;s.scanProgress=0;s.scanId=null;
+  s.salvage=null;
   s.missionKills=0;s.bossPhase=1;s.targetId=null;s.target=null;s.targetName='';s.manualTarget=false;
   s.objectiveProgress=0;s.objectiveTotal=0;s.status='active';s.missionStatus='active';
   s.missionElapsed=0;s.missionRewarded=false;s.docked=false;s.paused=false;
@@ -268,29 +282,23 @@ function setEncounter(s, checkpoint = null) {
   s.cooldown=0;s.lastHit=-100;s.boost=100;s.boosting=false;s.boostCooling=false;s.throttle=0;s.speed=0;
   s.focusEnabled??=s.mode==='story';
   s.flightBudget=0;
-  resetCombat(s);
+  resetCombat(s);resetArsenal(s);s.links=[];s.fleetStage=0;
   resetTactics(s);
   if(mission){
-    s.bodies=[...s.bodies];
+    s.bodies=[...s.bodies,...yardBodies(s.missionIndex)];
     if(mission.kind==='arrival')s.bodies.push(...gateRim());
     addSiteBodies(s.bodies,s.sector,tacticalSites(s.sector));
     s.previousPosition=s.pos.clone();
   }
   s.velocity.set(0,0,0);s.pos.set(0,0,95);s.q.identity();
   s._acc=0;s.rng=(0xDEADBEEF^((s.sector+1)*10037)^((s.missionIndex+1)*11771))>>>0;
-  if(s.mode==='race'){
-    prepareRace(s,createEntity);
-    return;
-  }
-  if(s.mode==='free'&&s.universe===2){
-    s.objective='Survey the quiet sector or land to collect samples';
-    s.message='Universe 02 · No patrols detected.';
-  }else if(!mission){
+
+  if(!mission){
     createEntity(s,'horizon','ally',[-115,-16,-140],'patrol');
     createEntity(s,'spectre','ally',[125,20,-170],'patrol');
     squad(s,[['wraith',-200,70,-540],['wraith',190,-40,-650]]);
-    s.objective='Explore the sector, scan landmarks or engage optional patrols';
-    s.message='Free flight. Survey nearby coordinates or engage Dominion patrols.';
+    s.objective='';
+    s.message='';
   } else {
     s.objective=mission.objective;s.message=mission.briefing;
     switch(mission.kind){
@@ -343,17 +351,17 @@ function setEncounter(s, checkpoint = null) {
 }
 /**
  * Create local game state. Mutable Three.Vector3/Quaternion objects.
- * shipId is a SHIP_STATS key. Race uses the chapter argument as a course index.
+ * shipId is a SHIP_STATS key.
  * Forward is local -Z. sector indices 0..2. HUD hull/shield/energy/heat 0..100.
  */
 export function createGame(shipId='spectre',mode='story',missionIndex=0,storyChoices={},difficulty='medium',profile={}){
   if(!SHIP_STATS[shipId])shipId='spectre';
   difficulty=DIFFICULTY[difficulty]?difficulty:'medium';
-  const index=quantizeMission(missionIndex),story=mode==='story';
-  const pilot=pilotProfile(mode==='multiplayer'?{}:profile);
+  const index=quantizeMission(missionIndex),story=mode!=='test';
+  const pilot=pilotProfile(profile);
   if(pilot.junior)difficulty='easy';
-  const s={shipId,pilot,junior:pilot.junior,mode:story?'story':mode==='race'?'race':mode==='multiplayer'?'multiplayer':'free',
-    universe:1,arrival:0,missionIndex:index,sector:story?MISSIONS[index].sector:mode==='race'?sectorIndex(missionIndex):0,time:0,tick:0,credits:0,kills:0,
+  const s={shipId,pilot,autoGuns:pilot.autoGuns,junior:pilot.junior,mode:story?'story':'test',
+    missionIndex:index,sector:story?MISSIONS[index].sector:0,time:0,tick:0,credits:0,kills:0,
     discoveries:[],completedMissions:[],pos:V(),q:new Quaternion(),velocity:V(),speed:0,
     objectId:0,eventId:0,rng:1,_acc:0,_events:[],assist:true,ship:stats(shipId),difficulty,difficultyRules:DIFFICULTY[difficulty],storyChoices:story?normalizeStoryChoices(storyChoices):{}};
   Object.defineProperty(s,'vel',{get(){return this.velocity;},enumerable:false});
@@ -406,16 +414,10 @@ export function retryMission(s){
   setEncounter(s,s.signals?.route);return true;
 }
 export const resetGame=retryMission;
-// Skip only the cinematic. Reuse the crossing exactly once without advancing flight time.
-export function skipJump(s){
-  if(s.mode!=='free'||s.transit?.kind!=='jump')return false;
-  advanceTransit(s,s.transit.duration-s.transit.elapsed,selectSector);
-  s.arrival=0;
-  return true;
-}
+
 export function selectSector(s,index){
-  if(s.mode==='story'&&s.missionStatus!=='complete')return false;
-  if(s.mode==='story')s.mode='free';
+  if(s.mode!=='test')return false;
+
   s.sector=sectorIndex(index);setEncounter(s);s.message='Sector reached. Flight systems online.';return true;
 }
 export function changeShip(s,id){
@@ -486,14 +488,15 @@ function startShot(s,owner,targetDir,team,damageScale=1,lateral=null,offset=0,co
   if(lateral)origin.addScaledVector(lateral,offset);
   if(s.mode==='story'&&coverTime(s,owner.pos,origin)<Infinity)return;
   const shot={color,id:'shot-'+(++s.objectId),team,ownerId:player?'player':owner.id,pos:origin,
-    prev:origin.clone(),velocity:targetDir.clone().multiplyScalar(player?playerShotSpeed(s.mode):320),
+    prev:origin.clone(),velocity:targetDir.clone().multiplyScalar(player?playerShotSpeed(s.mode,s.loadout?.gun):team==='enemy'?hostileShotSpeed(owner):320),
     kind:team==='enemy'?'plasma':'bolt',damage:spec.damage*damageScale*(player?(s.weaponBoostSeconds>0?WEAPON_BOOST_MULTIPLIER:1):team==='enemy'?s.difficultyRules.enemyDamage:1),life:2.9};
   if(s.shots.length>=200)s.shots.shift();
   if(s.mode==='story')effect(s,origin,'muzzle',team,2,.09);
   s.shots.push(shot);if(!player)emit(s,'fire',{team,ownerId:shot.ownerId,side:sideOf(s,owner)});
+  return shot;
 }
 function hurtPlayer(s,amount,pos){
-  if(s.junior||s.race)return;
+  if(s.junior||s.arsenal?.barrier>0)return;
   let damage=amount/stats(s.shipId).armor;
   const absorb=Math.min(s.shield,damage);s.shield-=absorb;damage-=absorb;
   s.hull=clamp(s.hull-damage,0,100);s.lastHit=s.time;
@@ -511,16 +514,20 @@ function hurtEntity(s,e,amount,hitPos,ownerId){
   effect(s,hitPos,absorb>0?'shield':'impact',e.team,1,.42);
   if(s.mode==='story'&&s.missionIndex>0&&e.role==='interceptor'&&e.shield===0&&!e.evadeUntil)e.evadeUntil=s.missionElapsed+.85;
   e.hitBy=ownerId;
-  emit(s,'hit',{targetId:e.id,damage:amount,shield:absorb>0});
+  emit(s,'hit',{targetId:e.id,ownerId,damage:amount,shield:absorb>0});
 }
 // Retract the camera boom at intervening rocks and planet shells. Raise it
 // over nearby structures when a ship is within their navigation radius.
 export function cameraClearance(s, position) {
+  for(const p of s.plates||[]){
+    const hit=slabHit(p,s.pos,position,2);
+    if(hit<1)position.lerp(s.pos,1-hit);
+  }
   for(const body of s.bodies||STATIC_COLLIDERS[s.sector]){
     const t=segmentSphereT(s.pos,position,body.pos,body.radius+2);
     if(t<1)position.lerp(s.pos,1-t);
   }
-  if(s.sector>0&&s.mode!=='multiplayer')
+  if(s.sector>0)
     position.y=Math.max(position.y,ridgeHeight(s.sector,position.x,position.z)+5);
   for(const point of s.landmarks){
     const radius=point.kind==='station'?38:point.kind==='gateway'?0:16;
@@ -540,7 +547,20 @@ function collideWorld(s,previous){
     const t=segmentSphereT(previous,s.pos,c.pos,c.radius+radius);
     if(t<best){best=t;first=c;}
   }
+  for(const p of s.plates){
+    const t=slabHit(p,previous,s.pos,radius,slabNormal);
+    if(t<best){best=t;first=p;away.copy(slabNormal)}
+  }
   if(!first)return;
+  if(first.half){
+    s.pos.lerp(previous,1-best);
+    const speed=separate(s,first,radius,away);
+    if(speed>14){
+      hurtPlayer(s,Math.min(22,speed*.22),s.pos);
+      emit(s,'collision',{kind:'dock'});s.message='Dock impact. Steer along the lit channel.';
+    }
+    return;
+  }
   const contact=previous.clone().lerp(s.pos,best);
   away.copy(contact).sub(first.pos);
   if(away.lengthSq()<.00001)away.set(0,1,0);else away.normalize();
@@ -548,8 +568,8 @@ function collideWorld(s,previous){
   const inward=s.velocity.dot(away);
   if(inward<0){
     s.velocity.addScaledVector(away,-inward*1.16);
-    if(inward< -2){hurtPlayer(s,Math.min(first.kind==='planet'?26:17,2-inward*.22),contact);
-      emit(s,'collision',{kind:first.kind});s.message=first.kind==='rim'?'Gate impact. Line up with the center.':first.kind==='spire'?'Structure collision. Steer toward the valley.':first.kind==='planet'?'Surface proximity warning. Maneuver upward.':'Asteroid collision — hull and shields stressed.';}
+    if(inward< -14){hurtPlayer(s,Math.min(first.kind==='planet'?26:17,2-inward*.22),contact);
+      emit(s,'collision',{kind:first.kind});s.message=first.kind==='rim'?'Gate impact. Line up with the center.':first.kind==='yard'?'Gantry strike. Steer between the light strips.':first.kind==='spire'?'Structure collision. Steer toward the valley.':first.kind==='planet'?'Surface proximity warning. Maneuver upward.':'Asteroid collision — hull and shields stressed.';}
   }
 }
 function collideTerrain(s){
@@ -566,7 +586,7 @@ function collideTerrain(s){
     s.velocity.addScaledVector(away,-inward*1.16);
     // Keep resolving the surface every tick. A continuous scrape should not
     // charge the initial impact damage again on every solver correction.
-    if(inward< -2&&s.time>=s.nextGroundHit){
+    if(inward< -14&&s.time>=s.nextGroundHit){
       s.nextGroundHit=s.time+.6;
       hurtPlayer(s,Math.min(26,2-inward*.22),s.pos);
       emit(s,'collision',{kind:'terrain'});s.message='Terrain collision — gain altitude.';
@@ -577,6 +597,7 @@ function updateShots(s,dt){
   for(let i=s.shots.length-1;i>=0;i--){
     const bullet=s.shots[i];bullet.life-=dt;
     if(bullet.life<=0){s.shots.splice(i,1);continue;}
+    if(bullet.kind==="missile")guideShot(s,bullet,dt);
     bullet.prev.copy(bullet.pos);bullet.pos.addScaledVector(bullet.velocity,dt);
     let hit=null,best=Infinity;
     const friendly=bullet.team!=='enemy';
@@ -585,9 +606,10 @@ function updateShots(s,dt){
       if(t<best){best=t;hit=s;}
     }
     for(const e of s.entities){
-      if(e.dead||e.hull<=0||e.team==='neutral'||e.id===bullet.ownerId)continue;
+      if(e.dead||e.hull<=0||e.team==='neutral'||e.id===bullet.ownerId||e.id===bullet.pierced)continue;
       if(friendly?e.team!=='enemy':e.team!=='ally')continue;
-      const t=segmentSphereT(bullet.prev,bullet.pos,e.pos,e.radius+1.2);
+      const t=segmentSphereT(bullet.prev,bullet.pos,e.pos,e.radius+(bullet.gun==='Flak'?7:1.2));
+      if(bullet.gun==='Flak'&&t<best&&coverTime(s,bullet.prev.clone().lerp(bullet.pos,t),e.pos)<Infinity)continue;
       if(t<best){best=t;hit=e;}
     }
     const end=bullet.pos;
@@ -605,27 +627,37 @@ function updateShots(s,dt){
     if(!friendly&&!hit&&s.mode==='story'&&!bullet.passed){
       const distance=end.distanceToSquared(s.pos);
       if(distance<(s.ship.radius+16)**2&&distance>bullet.prev.distanceToSquared(s.pos)){
+        if(s.dash?.ticks&&!s.arsenal.perfect){
+          s.arsenal.perfect=1.4;s.heat=Math.max(0,s.heat-30);s.boost=Math.min(100,s.boost+12);
+          emit(s,'break-lock');
+        }
         bullet.passed=true;emit(s,'near-miss',{side:sideOf(s,bullet)});
       }
     }
     if(hit){
       const point=bullet.prev.clone().lerp(bullet.pos,best);
       if(hit===s)hurtPlayer(s,bullet.damage,point);
-      else hurtEntity(s,hit,bullet.damage,point,bullet.ownerId);
+      else hurtEntity(s,hit,bullet.damage*(bullet.gun==='Plasma'&&hit.shield>0?1.45:1),point,bullet.ownerId);
+      if(bullet.kind==='missile'||bullet.gun)impact(s,bullet,hit,point,operations);
+      if(bullet.penetrations&&hit.shield===0&&hit.role!=='generator'){
+        bullet.pierced=hit.id;bullet.penetrations--;bullet.damage*=.6;bullet.pos.copy(point);continue;
+      }
       s.shots.splice(i,1);
     }
   }
 }
 function playerControl(s,keys,dt){
   const spec=s.ship;
-  const f=axis(keys,'w','s'),strafe=axis(keys,'d','a'),lift=axis(keys,'r','v');
+  const cruise=key(keys,'cruise')&&!key(keys,'w','s')&&s.assist;
+  const f=cruise?1:axis(keys,'w','s'),strafe=axis(keys,'d','a'),lift=axis(keys,'r','v');
   const pitch=axis(keys,'arrowup','arrowdown'),yaw=axis(keys,'arrowleft','arrowright'),roll=axis(keys,'q','e');
   const brake=key(keys,' ','space','spacebar');
-  let firing=key(keys,'fire','f','mouse0');
+  const trigger=key(keys,'fire','f','mouse0');
+  let firing=trigger;
   let autoTarget=null;
-  if(s.junior&&!s.race&&!s.docked){
+  if((s.junior||(!trigger&&s.autoGuns))&&!s.docked){
     const forward=local.copy(FORWARD).applyQuaternion(s.q);
-    let best=.72;
+    let best=s.junior ? .72 : .96;
     for(const e of s.entities){
       if(e.team!=='enemy'||e.dead||e.hull<=0||e.pos.distanceToSquared(s.pos)>550*550)continue;
       const alignment=dir.copy(e.pos).sub(s.pos).normalize().dot(forward);
@@ -644,7 +676,18 @@ function playerControl(s,keys,dt){
   rotateShip(s,pitch,yaw,roll,dt);
   if(s.docked&&(f||strafe||lift||pitch||yaw||roll||firing)){s.docked=false;s.message='Departure cleared.';}
   if(!s.docked) {
-    thrustShip(s,f,strafe,lift,brake,dt);
+    if(cruise&&!brake){
+      // Chase a moving nose-relative velocity. Counterthrust is bounded so
+      // rolling still carries the hull sideways through the turn.
+      const speed=spec.speed*(s.gear===0?.38:s.gear===2?.92:.69);
+      const goal=dir.set(strafe,lift,-1).normalize().applyQuaternion(s.q).multiplyScalar(speed);
+      if(s.pilot.clearance){
+        const x=s.pos.x+goal.x*.6,z=s.pos.z+goal.z*.6;
+        const floor=s.sector?ridgeHeight(s.sector,x,z):islandSurfaceAt(x,z)?.y;
+        if(Number.isFinite(floor))goal.y=Math.max(goal.y,Math.min(speed,(floor+spec.radius+16-s.pos.y)/.6));
+      }
+      s.velocity.add(goal.sub(s.velocity).clampLength(0,spec.thrust*(s.dash.ticks ? .55 : 2.2)*dt));
+    }else thrustShip(s,f,strafe,lift,brake,dt);
     if(s.mode==='story')stepDash(s,brake,emit);
     if(s.sector===0){
       const ocean=STATIC_COLLIDERS[0][0],height=s.pos.distanceTo(ocean.pos)-ocean.radius;
@@ -668,26 +711,35 @@ function playerControl(s,keys,dt){
   s.heat=clamp(s.heat+(boost?12:-9)*dt,0,100);
   s.energy=clamp(s.energy+(boost?-10:13)*dt,0,100);
   s.boost=clamp(s.boost+(boost?-19:11)*dt,0,100);
+  if(s.mode==='story')stepArsenal(s,keys,dt,operations);
+  if(s.loadout.gun==='Railgun'){
+    s.arsenal.windup=firing&&s.cooldown<=0?(s.arsenal.windup||0)+dt:0;
+    firing=s.arsenal.windup>=.38;
+  }
   if(firing&&s.cooldown<=0&&s.energy>=5&&s.heat<96&&!s.docked){
     let fireDirection=FORWARD.clone().applyQuaternion(s.q).normalize();
-    // Assisted target lead only within a tight, visible forward cone.
-    const selected=s.entities.find(e=>e.id===s.targetId&&e.team==='enemy'&&e.hull>0&&!e.dead);
-    let target=autoTarget||selected;
-    if(!target){
-      let best=.955;
+    if(s.assist){
+      const alignment=s.junior?.5:.925;
+      let best=-Infinity;
+      const intercept=new Vector3();
       for(const e of s.entities){
-        if(e.team!=='enemy'||e.dead||e.hull<=0||e.pos.distanceToSquared(s.pos)>430*430)continue;
-        const dot=dir.copy(e.pos).sub(s.pos).normalize().dot(fireDirection);
-        if(dot>best){best=dot;target=e;}
+        if(e.team!=='enemy'||e.dead||e.hull<=0)continue;
+        const distance=e.pos.distanceTo(s.pos);
+        if(distance>620)continue;
+        const lead=leadSeconds(s.mode,distance,s.loadout.gun);
+        dir.copy(e.pos).sub(s.pos).addScaledVector(e.velocity,lead).normalize();
+        const dot=dir.dot(fireDirection);
+        if(dot<alignment)continue;
+        const priority=(e===autoTarget||e.id===s.targetId) ? .08 : 0;
+        if(dot+priority<=best)continue;
+        if(s.mode==='story'&&coverTime(s,s.pos,e.pos)!==Infinity)continue;
+        best=dot+priority;
+        intercept.copy(dir);
       }
-    }
-    if(target&&s.assist){
-      const dist=target.pos.distanceTo(s.pos);
-      dir.copy(target.pos).sub(s.pos).addScaledVector(target.velocity,leadSeconds(s.mode,dist)).normalize();
-      if(dist<620&&(s.mode!=='story'||coverTime(s,s.pos,target.pos)===Infinity)&&dir.dot(fireDirection)>(s.junior?.5:.945))fireDirection.lerp(dir,s.junior?1:.94).normalize();
+      if(best>-Infinity)fireDirection.lerp(intercept,s.junior?1:.97).normalize();
     }
     fireVolley(s,fireDirection,startShot);
-    emit(s,'fire',{team:'player',ownerId:'player',pattern:s.pattern});
+    emit(s,'fire',{team:'player',ownerId:'player',pattern:s.pattern,gun:s.loadout.gun});
   }
   if(s.time-s.lastHit>4.5&&s.shield<100)s.shield=Math.min(100,s.shield+spec.shieldRegen*dt);
   if(key(keys,'x','scan')&&!s.scanning)scanTarget(s);
@@ -695,6 +747,10 @@ function playerControl(s,keys,dt){
 }
 function updateEntities(s,dt){
   s.attackSlots=0;s.covered=false;
+  for(let i=s.entities.length-1;i>=0;i--){
+    const e=s.entities[i];
+    if(e.role==='support'&&(e.dead||e.expires<=s.time))s.entities.splice(i,1);
+  }
   if(s.signals)moveSignalShip(s,dt);
   for(const e of s.entities) {
     if(e.dead||e.hull<=0)continue;
@@ -728,9 +784,10 @@ function updateEntities(s,dt){
       } else{
         dir.copy(diff).normalize();
         const lateral=away.crossVectors(dir,UP).normalize();
-        const response=clamp((distance-spec.preferred)*.75,-24,spec.speed*s.difficultyRules.enemySpeed);
+        const standOff=({drone:60,lancer:90,battery:295,sniper:335,bulwark:130,tender:275,warden:250,jammer:195})[e.variant]||spec.preferred;
+        const response=clamp((distance-standOff)*.75,-24,spec.speed*s.difficultyRules.enemySpeed);
         targetV.copy(dir).multiplyScalar(response)
-          .addScaledVector(lateral,Math.sin(s.missionElapsed*.75+e.spawn.x*.02)*Math.min(spec.speed*.20,12));
+          .addScaledVector(lateral,Math.sin(s.missionElapsed*.75+e.spawn.x*.02)*(e.variant==="lancer"?42:Math.min(spec.speed*.20,12)));
         for(const other of s.entities){
           if(other===e||other.dead||other.hull<=0)continue;
           center.copy(e.pos).sub(other.pos);const d=center.length(),safe=e.radius+other.radius+13;
@@ -749,17 +806,25 @@ function updateEntities(s,dt){
       e.q.rotateTowards(aimQuaternion(e.pos,target.pos,wantedQ),dt*spec.turn).normalize();
       e.cooldown=Math.max(0,e.cooldown-dt);
       if(s.mode==='story'?attackWindow(s,e,target,dt,emit):e.cooldown<=0&&distance<385&&s.hull>0){
-        dir.copy(target.pos).sub(e.pos).addScaledVector(target.velocity||V(),distance/370).normalize();
+        dir.copy(target.pos).sub(e.pos).addScaledVector(target.velocity||V(),distance/hostileShotSpeed(e)).normalize();
         const forward=local.copy(FORWARD).applyQuaternion(e.q);
         if(forward.dot(dir)>.86){
           // Telegraph cadence and slight spread: pilots can evade rather than be perfect targets.
           dir.add(V((rand(s)-.5)*.12,(rand(s)-.5)*.12,(rand(s)-.5)*.04)).normalize();
-          if(s.mode==='story'&&['capital','boss'].includes(e.role)){
+          if((e.variant==='battery'||e.command&&e.phase>=2)&&target===s){
+            const rocket=startShot(s,e,dir,'enemy',1.4,null,0,'#ff5b36');
+            if(rocket){
+              Object.assign(rocket,{kind:'missile',seek:'player',trail:[]});
+              rocket.velocity.setLength(172);emit(s,'lock');
+            }
+          }else if(s.mode==='story'&&['capital','boss'].includes(e.role)){
             const across=away.crossVectors(dir,UP).normalize();
             const phase=e.role==='boss'?Math.sin(s.missionElapsed*1.6)*.11:0;
             for(const lane of [-1,0,1])startShot(s,e,center.copy(dir).addScaledVector(across,phase+.09*lane).normalize(),'enemy',.55);
-          }else startShot(s,e,dir,'enemy');
-          e.cooldown=spec.cooldown*s.difficultyRules.enemyCooldown*(e.role==='boss'&&s.bossPhase===3?.66:1)*(0.85+rand(s)*.3);
+          }else if(e.variant==='sniper'){
+            startShot(s,e,dir,'enemy',1.6,null,0,'#ff89cc');
+          }else startShot(s,e,dir,'enemy',e.variant==='drone' ? .45 : e.variant ? .75 : 1);
+          e.cooldown=spec.cooldown*(e.variant==='sniper'?2:e.command&&e.phase===3?.65:1)*s.difficultyRules.enemyCooldown*(e.role==='boss'&&s.bossPhase===3?.66:1)*(0.85+rand(s)*.3);
         }
       }
     } else if(e.role==='escort'&&!e.arrived){
@@ -769,6 +834,10 @@ function updateEntities(s,dt){
         e.velocity.set(0,0,0);
         emit(s,'escort-arrived');
       }
+    } else if(e.role==='support'){
+      if(s.time>=e.expires){e.dead=true;continue;}
+      center.set(e.side*26,4,9).applyQuaternion(s.q).add(s.pos);
+      steerTo(e,center,Math.min(195,center.distanceTo(e.pos)*3+s.velocity.length()),dt,200);
     } else if(e.role==='wingmate'){
       const leader=s.entities.find(a=>a.role==='escort');
       if(leader)steerTo(e,center.copy(leader.pos).add(wingOffset),60,dt);
@@ -783,7 +852,7 @@ function updateEntities(s,dt){
       for(const h of s.entities){const d=e.pos.distanceToSquared(h.pos);if(h.team==='enemy'&&h.role!=='torpedo'&&!h.dead&&h.hull>0&&d<best){hostile=h;best=d;}}
       if(hostile&&e.cooldown<=0){
         dir.copy(hostile.pos).sub(e.pos).normalize();
-        e.q.slerp(aimQuaternion(e.pos,hostile.pos,wantedQ),Math.min(1,dt*2.0));startShot(s,e,dir,'ally');e.cooldown=2.5+rand(s)*1.5;
+        e.q.slerp(aimQuaternion(e.pos,hostile.pos,wantedQ),Math.min(1,dt*2.0));startShot(s,e,dir,'ally');e.cooldown=e.role==='support'?1.55:2.5+rand(s)*1.5;
       }
     }
     // Resolve player-ship contact. Only one contact damage pulse until separated.
@@ -821,8 +890,8 @@ function finishEntities(s){
   for(const e of s.entities){
     if(e.dead||e.hull>0)continue;
     e.hull=0;e.dead=true;e.disabled=true;e.velocity.set(0,0,0);
-    effect(s,e.pos,'explosion',e.team,e.role==='boss'?5:e.radius/8+.5,1.3);
-    emit(s,'destroyed',{side:sideOf(s,e),targetId:e.id,shipId:e.shipId,team:e.team});
+    effect(s,e.pos,'explosion',e.team,e.role==='boss'?5:e.radius/8+.78,1.3);
+    emit(s,'destroyed',{side:sideOf(s,e),targetId:e.id,shipId:e.shipId,team:e.team,ownerId:e.hitBy});
     if(e.role==='generator'){
       const other=s.entities.find(unit=>unit.role==='generator'&&unit.hull>0);
       if(other){
@@ -833,6 +902,7 @@ function finishEntities(s){
     }
     if(e.team==='enemy'){
       s.kills++;s.missionKills++;
+      awardSalvage(s,e);
       dropCell(s,e);
       if(s.mode!=='story'){s.credits+=35;s.message='Hostile defeated. +35 credits.';}
     }
@@ -846,7 +916,7 @@ function updateScan(s,dt){
   s.scanProgress=clamp(s.scanProgress+dt/1.6,0,1);
   if(s.scanProgress>=1-1e-8){
     s.scanProgress=1;s.scanning=false;s.scanned.add(t.id);
-    const discovery=(s.universe===2?"u2:":"")+SECTORS[s.sector].id+':'+t.id;
+    const discovery=SECTORS[s.sector].id+':'+t.id;
     if(!s.discoveries.includes(discovery)){s.discoveries.push(discovery);if(s.mode!=='story')s.credits+=85;}
     s.message=t.name+' survey complete.';s.manualTarget=false;
     effect(s,t.pos,'scan','ally',4,1.2);emit(s,'scan',{landmarkId:t.id});
@@ -871,7 +941,7 @@ function success(s){
   s.message=s.missionIndex===MISSIONS.length-1?'Helion Gateway liberated. Campaign complete.':'Mission accomplished. Return to command to continue.';
   emit(s,'mission-success',{missionId:mission.id,reward:s.missionRewarded?mission.reward:0,chapter:mission.chapter});
 }
-const operations={spawnEnemy,createEntity,success,fail};
+const operations={spawnEnemy,createEntity,success,fail,effect,emit,startShot,hurtEntity};
 function missionUpdate(s,dt){
   if(s.hull<=0){s.hull=0;effect(s,s.pos,'explosion','player',2.5,1.4);fail(s,'Your spacecraft has been disabled. Retry from the mission checkpoint.');return;}
   const m=chooseMission(s);
@@ -892,30 +962,31 @@ function onCell(s,pickup,cell){
 }
 function tickGame(s,keys,dt){
   s.tick++;s.time+=dt;
-  if(s.arrival)s.arrival=Math.max(0,s.arrival-dt);
-  if(s.transit){advanceTransit(s,dt,selectSector);return;}
-  if(s.surface){moveRover(s,keys,dt);return;}
-  if(s.race){
-    const race=s.race;
-    if(race.countdown>0){
-      const before=Math.ceil(race.countdown);
-      race.countdown=Math.max(0,race.countdown-dt);
-      if(Math.ceil(race.countdown)!==before)emit(s,race.countdown?'ui':'dock');
-      return;
-    }
-    race.elapsed+=dt;
-    guideRace(s,keys,dt);
-    playerControl(s,keys,dt);
-    scoreRace(s,oldPos);
-    return;
-  }
+
+  if(!s.arsenal)resetArsenal(s);
+  s.links??=[];
+  for(let i=s.links.length-1;i>=0;i--)if((s.links[i].life-=dt)<=0)s.links.splice(i,1);
   collectCells(s,dt,onCell);
   for(let i=s.effects.length-1;i>=0;i--){s.effects[i].life-=dt;if(s.effects[i].life<=0)s.effects.splice(i,1);}
   if(s.hull<=0&&s.missionStatus==='active')missionUpdate(s,dt);
   if(s.missionStatus!=='active')return;
   s.missionElapsed+=dt;
+  if(s.missionIndex===0&&s.leg===7){
+    // The suspended wreck drops across the exit. Its time and collision
+    // shell come from the same fixed clock in every graphics setting.
+    const wreck=s.plates.find(p=>p.finish==='wreck');
+    if(wreck){
+      wreck.pos.y=wreckHeight(s.legTime);
+      if(Math.floor(s.legTime*2)!==Math.floor((s.legTime+dt)*2)){
+        const spark=wreck.pos.clone();
+        spark.x+=Math.sin(s.legTime*13)*110;spark.y-=17;
+        effect(s,spark,'explosion','enemy',3,1);
+        emit(s,'collision',{kind:'collapse'});
+      }
+    }
+  }
   s.previousPosition?.copy(s.pos);
-  if(s.hull>0){playerControl(s,keys,dt);updateEntities(s,dt);updateShots(s,dt);updateBoss(s);finishEntities(s);updateScan(s,dt);}
+  if(s.hull>0){if(s.mode==='story')stepFleet(s,operations);playerControl(s,keys,dt);updateEntities(s,dt);updateShots(s,dt);updateBoss(s);finishEntities(s);updateScan(s,dt);}
   missionUpdate(s,dt);refreshTarget(s);
   updateFocus(s);
   s.speed=s.velocity.length();
@@ -932,7 +1003,7 @@ export function stepGame(s,input,dt=FIXED_STEP){
   const keys=normalizedKeys(input);
   s._acc+=clamp(finite(Number(dt),FIXED_STEP),0,.2);
   let n=0;
-  while(s._acc>=FIXED_STEP-1e-10&&n<12&&s.missionStatus==='active'){
+  while(s._acc>=FIXED_STEP-1e-10&&n<24&&s.missionStatus==='active'){
     s._acc=Math.max(0,s._acc-FIXED_STEP);tickGame(s,keys,FIXED_STEP);n++;
   }
   return s._events;
@@ -958,19 +1029,13 @@ export function getSnapshot(s){
     name:s.guide.name||stats(s.guide.shipId).name,
     distance:Math.ceil(s.guide.pos.distanceTo(s.pos))
   }:null;
-  const {race,transit,port,surface}=s;
-  const activity={
-    race:race&&{countdown:Math.ceil(race.countdown),index:race.index,count:race.gates.length,time:race.elapsed,place:race.place,missed:race.elapsed<race.missedUntil},
-    transit:transit&&{kind:transit.kind,progress:transit.elapsed/transit.duration,destination:transit.destination,origin:transit.origin,gateway:transit.gateway,universe:transit.universe,elapsed:transit.elapsed},
-    surface:surface&&{...surface},portDistance:port?Math.round(port.pos.distanceTo(s.pos)):null,
-    stars:s.pilot.stars,samples:s.pilot.samples
-  };
-  return {...activity,universe:s.universe,arrival:s.arrival,guide,signal,shipId:s.shipId,shipName:stats(s.shipId).name,mode:s.mode,sector:s.sector,sectorName:SECTORS[s.sector].name,
+
+  return {guide,signal,shipId:s.shipId,shipName:stats(s.shipId).name,mode:s.mode,sector:s.sector,sectorName:SECTORS[s.sector].name,
     combat:s.mode==='story'?{...combatHUD(s),...tacticsHUD(s)}:null,
     linChoice:s.mode==='story'&&s.missionIndex===0&&s.leg===3&&!s.linOutcome?(s.divert?'wing':'shield'):null,
     difficulty:s.difficulty,powerups:s.powerups.map(p=>({id:p.id,kind:p.kind,pos:p.pos.toArray()})),weaponBoostSeconds:s.weaponBoostSeconds,
     time:s.time,speed:s.speed,hull:s.hull,shield:s.shield,energy:s.energy,heat:s.heat,boost:s.boost,boosting:s.boosting,boostCooling:s.boostCooling,throttle:s.throttle,assist:s.assist,
-    missionIndex:s.missionIndex,missionStatus:s.missionStatus,status:s.missionStatus,mission:m,missionTitle:m?.title||'Free Roam',
+    missionIndex:s.missionIndex,missionStatus:s.missionStatus,status:s.missionStatus,mission:m,missionTitle:m?.title||'',
     objective:s.objective,objectiveProgress:s.objectiveProgress,objectiveTotal:s.objectiveTotal,message:s.message,
     targetId:s.targetId,targetName:s.targetName,targetDistance:s.target?s.pos.distanceTo(s.target):null,
     distance:s.target?s.pos.distanceTo(s.target):null,enemyCount:s.entities.filter(e=>e.team==='enemy'&&!e.dead&&e.hull>0).length,

@@ -1,0 +1,64 @@
+.vm-actions.vm-pad {
+  display:block;
+  position:absolute;
+  inset:max(70px,calc(env(safe-area-inset-top) + 60px)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  pointer-events:none;
+  touch-action:none;
+}
+.vm-pad .vm-slot {position:absolute}
+.vm-pad.vm-actions .vm-slot button {
+  display:block;box-sizing:border-box;width:100%;height:100%;min-height:0;min-width:0;
+  margin:0;padding:0 4px;font:700 12px/1 var(--tech,monospace)!important;
+  color:#fff3c4;border:2px solid #9e947b;border-radius:12px;
+  background:linear-gradient(140deg,#393647e8,#10111def 72%);
+  text-shadow:0 2px #12101d;
+  box-shadow:inset 0 0 0 3px #141323, inset 0 -8px #08081473,0 3px 0 #0b0815aa;
+  -webkit-touch-callout:none;
+}
+.vm-pad .vm-slot button::before {
+  content:"";display:block;margin:0 auto 5px;
+  width:22px;height:16px;background:currentColor;
+}
+.vm-pad .vm-slot .vm-boost::before {
+  color:#c5fc68;
+  clip-path:polygon(0 40%,50% 0,100% 40%,100% 64%,50% 28%,0 64%,0 80%,50% 45%,100% 80%,100% 100%,50% 71%,0 100%);
+}
+.vm-pad .vm-slot .vm-boost progress {width:70%;margin:5px auto 0}
+.vm-pad .vm-slot .vm-missile::before {
+  background:#ffca74;transform:rotate(34deg);
+  clip-path:polygon(50% 0,65% 25%,65% 50%,82% 86%,65% 80%,65% 94%,35% 94%,35% 80%,18% 86%,35% 50%,35% 25%);
+}
+.vm-pad.vm-actions .vm-slot .vm-missile[data-locked="true"] {border-color:#cbfa7b}
+.vm-pad.vm-actions .vm-slot .vm-fire {
+  border-radius:50%;border-color:#ffad57;
+  background:radial-gradient(at 50% 30%,#b24b21,#572316 67%,#30141c);
+  box-shadow:inset 0 0 0 4px #25141b, inset 0 0 0 6px #ffad576e,0 3px 0 #0b0815aa;
+}
+.vm-pad .vm-slot .vm-fire::before {
+  width:22px;height:22px;border-radius:50%;
+  background:radial-gradient(circle,#fff3c4 0 14%,transparent 15% 41%,#fff3c4 43% 56%,transparent 58%),
+    linear-gradient(currentColor,currentColor) center/2px 100% no-repeat,
+    linear-gradient(currentColor,currentColor) center/100% 2px no-repeat;
+}
+.vm-pad.vm-actions .vm-slot button:active {filter:brightness(1.5);transform:translateY(2px)}
+dialog.vm-editor {
+  position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;
+  box-sizing:border-box;padding:0;border:none;overflow:hidden;
+  color:#fff3c4;background:radial-gradient(#cfa97631 1px,transparent 1px) 0 0/16px 16px,#111322d9;
+  touch-action:none;
+}
+.vm-editor::backdrop {background:#07091840}
+.vm-editor .vm-toolbar {
+  display:flex;align-items:center;gap:5px;justify-content:center;
+  padding:max(8px,env(safe-area-inset-top)) 6px 0;
+  font:700 clamp(11px,3vw,16px)/1 var(--tech,monospace);
+}
+.vm-toolbar strong {padding-right:4px}
+.vm-editor .vm-toolbar button {
+  padding:0 9px;min-height:44px;cursor:pointer;
+  border:1px solid #c1af86a3;background:#292738;color:#fff3c4;
+}
+.vm-editor .vm-toolbar button.vm-save {background:#ffbe67;color:#17111f}
+.vm-editor .vm-pad {outline:1px dashed #ceb7894d}
+.vm-editor .vm-slot button {cursor:grab}
+.vm-editor .vm-slot button:active {cursor:grabbing}

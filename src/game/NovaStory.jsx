@@ -23,9 +23,9 @@ export function Portrait({id}){
 function script(index,c){
   const wing=c['first-flight']==='wing',rescue=c['lost-signals']==='rescue';
   return [
-    [['lin','East saddle to Aurora. The children are in the tunnels. Did anyone hear the siren?'],
-     ['iona','The masts went dark together. Someone cut the network.'],
-     ['vale','Two scouts are broadcasting the shelter coordinates. Cut them off, pilot. Then wake the ridge.']],
+    [['lin','Salvage lead, that wreck was carrying a military chart. Why would a survey ship have the Helion route?'],
+     ['iona','Lin, get the crews underground. Two Dominion scouts just followed your signal. The yard alarm is dead.'],
+     ['vale','Pilot, your cutter has working guns. Stop those scouts before they give away the shelters. I’ll talk you through it.']],
     [wing?['lin','That battery you brought me? It got me here. Tal, I have your left wing.']:
       ['tal',c['first-flight']==='shield'?'Lin sent her last cell to the convoy. We’re carrying an extra layer of shields.':'We have everyone from the ridge. One ship is still missing.'],
      ['tal','I promised Haven we’d wait. They’ve got eighty people aboard and one working engine.'],
@@ -36,14 +36,14 @@ function script(index,c){
     [['sera','Our recorder survived the breakup. Two ships are using the same distress frequency.'],
      ['nia','My passengers can see your lights. We can’t hold pressure much longer.'],
      ['sera','That second signal is moving away. Scan the wreck. We have time to follow one of them.']],
-    [['kade','I installed the relay. I know the code that opens it. I also know what they’ll do if they see my ship.'],
+    [['kade','I built the relay inside Eclipse Forge. I can get your fleet through, but if Veyr sees my ship, he’ll know I defected.'],
      ['sera',c.shadows==='ghost'?'We slipped past every receiver. I can hide our first transmission.':'Once we start transmitting, the fleet can trace us.'],
      ['vale','Get those coordinates to the Leviathan. Decide whether to jam the relay or let Kade fly cover.']],
     [rescue?['nia','You pulled us out of that wreck. Today my crew flies for you.']:['sera',c['lost-signals']==='pursuit'?'The courier’s flight plan gave us their first attack vector.':'Bombers are closing on the carrier.'],
      ['iona','The Leviathan can clear a path to the gate. Every shot drains an entire battery.'],
      ['vale',c['enemy-lines']==='trust'?'Kade has the flank. You take the torpedoes.':'Keep the bombers off our hull. I need three clean shots.']],
-    [['veyr','You’ve brought a refugee fleet to a locked door. Tell them what it will cost to open it.'],
-     ['sera','Two generators feed his shield. The instant both go down, the reactor is exposed.'],
+    [['veyr','I watched raiders follow our charts to three colonies. Open that gate and you give them a road to every home we have left.'],
+     ['sera','Cut both generators. Then punch through the shield and command armor to reach the reactor.'],
      ['vale','Make the opening. Tal will take the convoy through.']],
     [['tal','We lost the lights in the passenger hold. They’re singing back there so the little ones know they’re not alone.'],
      wing?['lin','I see the gate. Same formation as the islands, Tal. Stay on me.']:['sera','The aperture is collapsing. We can still make one crossing.'],

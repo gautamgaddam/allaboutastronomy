@@ -12,12 +12,12 @@ test('a dash commits thrust once, can be braked and is independent of frame rate
     for(let i=0;i<fps;i++)events.push(...stepGame(s,[],1/fps));
     assert.equal(events.filter(e=>e.type==='dash').length,1);
     assert.equal(s.dash.ticks,0);
-    assert.equal(s.dash.cooldown,61);
+    assert.equal(s.dash.cooldown,121);
     assert.ok(!queueDash(s,-side));
     assert.ok(Math.abs(s.boost-86)<.01);
     assert.ok(s.velocity.x*side>0);
     const x=s.pos.x;
-    for(let i=0;i<61;i++)stepGame(s,[' ']);
+    for(let i=0;i<121;i++)stepGame(s,[' ']);
     assert.ok(queueDash(s,-side));
     stepGame(s,[]);
     stepGame(s,[' ']);
@@ -28,7 +28,7 @@ test('a dash commits thrust once, can be braked and is independent of frame rate
   assert.equal(run(120,1),-run(60,-1));
   const s=createGame();s.boost=24;
   assert.ok(!queueDash(s,1));
-  assert.ok(!queueDash(createGame('spectre','free'),1));
+  assert.ok(!queueDash(createGame('spectre','test'),1));
 });
 
 test('both sides lose fire through cover and a lock breaks only when sight is lost',()=>{

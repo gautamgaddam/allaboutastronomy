@@ -6,7 +6,7 @@ import {moveSignalShip} from './novaSignals.js';
 import {aimMouse, createGame, FIXED_STEP, retryMission, selectSector, stepGame} from './novaSim.js';
 
 function freeFlight(assist, ship = 'spectre') {
-  const s = createGame(ship, 'free');
+  const s = createGame(ship, 'test');
   selectSector(s, 2); // No atmosphere or gravity.
   s.entities = [];
   s.assist = assist;
@@ -14,7 +14,7 @@ function freeFlight(assist, ship = 'spectre') {
 }
 
 function fly(s, keys, frames) {
-  for (let i = 0; i < frames; i++) stepGame(s, keys);
+  for (let i = 0; i < frames*2; i++) stepGame(s, keys);
 }
 
 test('turns accelerate, coast briefly on release, then stabilize without exceeding the ship turn rate', () => {
@@ -48,7 +48,7 @@ test('aim ignores nonfinite deltas, uses bounded fixed-step turns and clears que
   stepGame(s, []);
   assert.ok(s.q.x > 0 && s.q.y < 0);
   assert.ok(s.aimOffset.length() < queued.length());
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 120; i++) {
     const before = s.q.clone();
     aimMouse(s, 1e30, -1e30);
     assert.ok(s.aimOffset.length() < 1);
@@ -73,11 +73,11 @@ test('mixed mouse turns, thrust and drift replay identically at 30, 60 and 144 H
       aimMouse(s, 62, -24);
       for (let i = 0; i < hz; i++) stepGame(s, keys, 1 / hz);
     }
-    assert.equal(s.tick, 240);
+    assert.equal(s.tick, 480);
     return [s.pos, s.velocity, s.q, s.angularVelocity, s.aimOffset, s.boost, s.energy, s.heat];
   }
   const baseline = replay(60);
-  for (const hz of [30, 144]) assert.deepEqual(replay(hz), baseline);
+  for (const hz of [30, 90, 120, 144]) assert.deepEqual(replay(hz), baseline);
 });
 
 test('simulation preserves world velocity while rotating, assisted flight damps idle drift', () => {
@@ -132,7 +132,7 @@ test('brake overrides boost and thrust and stops without reversing direction', (
     const s = freeFlight(assist);
     fly(s, ['shift', 'w', 'a'], 90);
     const direction = s.velocity.clone().normalize();
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 120; i++) {
       const speed = s.speed;
       stepGame(s, ['shift', 'w', 'space']);
       assert.equal(s.boosting, false);
@@ -145,14 +145,14 @@ test('brake overrides boost and thrust and stops without reversing direction', (
 });
 
 test('an alerted patrol fighter accelerates and turns toward the pilot over multiple ticks', () => {
-  const s = createGame('spectre', 'free');
+  const s = createGame('spectre', 'test');
   selectSector(s, 2);
   const fighter = s.entities.find(e => e.team === 'enemy' && e.shipId === 'wraith');
   s.entities = [fighter];
   s.pos.copy(fighter.pos);
   s.pos.x += 350;
   const initial = fighter.q.clone();
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 120; i++) {
     const velocity = fighter.velocity.clone(), facing = fighter.q.clone();
     stepGame(s, []);
     assert.ok(fighter.velocity.distanceTo(velocity) < 2);
@@ -168,7 +168,7 @@ test('NPC steering limits acceleration and rotation, then settles at a waypoint 
   const ship = {pos: new Vector3(), velocity: new Vector3(), q: new Quaternion()};
   const goal = new Vector3(65, 0, 0);
   const acceleration = 18, cruise = 24;
-  for (let i = 0; i < 480; i++) {
+  for (let i = 0; i < 960; i++) {
     const velocity = ship.velocity.clone(), facing = ship.q.clone();
     steerTo(ship, goal, cruise, FIXED_STEP, acceleration);
     assert.ok(ship.velocity.distanceTo(velocity) <= acceleration * FIXED_STEP + 1e-9);

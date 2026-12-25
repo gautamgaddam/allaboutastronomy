@@ -1,4 +1,4 @@
-// Isolated browser profiles only. No live multiplayer connection is required.
+// Isolated browser profiles only.
 import assert from 'node:assert/strict';
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const url = new URL(process.argv[2] || 'http://localhost:5173/game');
@@ -23,95 +23,28 @@ try {
       };
     });
     await page.goto(url.href);
-    await button('Mission briefing').waitFor();
-    const modes = page.getByRole('group',{name:'Game mode'}).getByRole('button');
-    assert.deepEqual(await modes.allTextContents(), ['Story mode','Free roam','Race mode']);
-    assert.equal(await page.getByText('Scrapjaw arcade',{exact:false}).count(),0);
-    assert.equal(await button('Gate Run').count(),0);
-    const title=()=>page.locator('.nh-brief h1').textContent();
-    assert.equal(await title(),'First Flight');
-    const chapter=page.getByLabel('Chapter',{exact:true});
-    assert.equal(await chapter.locator('option:disabled').count(),7);
-    const difficulty=page.getByLabel('Difficulty',{exact:true});
-    await difficulty.selectOption('hard');
-    const junior=page.getByRole('switch',{name:'Junior Pilot'});
-    await use(junior);
-    assert.equal(await difficulty.count(),0);
-    await use(junior);
-    assert.equal(await difficulty.inputValue(),'hard');
-    await press('Previous ship');
-    const vehicle=()=>page.locator('.nh-caption h2').textContent();
-    assert.equal(await vehicle(),'D-99 Eclipse');
+    await button('Start campaign').waitFor();
+    assert.equal(await page.locator('.nh-brief h1').textContent(),'The Breaker Yard');
+    assert.equal(await page.getByLabel('Chapter',{exact:true}).locator('option:disabled').count(),7);
+    assert.equal(await page.getByRole('group',{name:'Game mode'}).count(),0);
+    await press('Settings');
+    await press('Auto guns · Off');
+    await press('Done');
+    await use(page.getByRole('button',{name:/Upgrades/}));
+    await press('Refund all upgrades');
+    await press('Back to hangar');
     await press('Next ship');
-    assert.equal(await vehicle(),'V-01 Spectre');
-    await press('Change ship');
-    assert.equal(await page.locator('.nh-ships button').count(),8);
-    await page.keyboard.press('Escape');
-    assert.ok(await button('Change ship').evaluate(b=>b===document.activeElement));
-    await press('Change ship');
-    assert.equal(await page.locator('.nh-still').count(),Number(phone));
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    await press('Hostile');
-    await press('D-99 Eclipse');
-    assert.equal(await vehicle(),'D-99 Eclipse');
-    assert.equal(await page.getByRole('dialog').count(),0);
-    await use(button(/^Garage/));
-    await page.getByRole('dialog',{name:'Garage'}).waitFor();
-    await page.keyboard.press('Escape');
-    await press('Free roam');
-    assert.equal(await title(),'Elysium');
-    await press('Join cooperative patrol');
-    await press('Cancel');
-    if (!phone) {
-      const before = await page.evaluate(()=>localStorage.getItem('nova-frontier-progress-v1'));
-      await use(page.getByRole('link',{name:'Scrapjaw arcade'}));
-      await press('Pause and controls');
-      await use(page.getByRole('link',{name:'Free roam'}));
-      await button('Enter free roam').waitFor();
-      assert.equal(await page.evaluate(()=>localStorage.getItem('nova-frontier-progress-v1')),before);
-    }
-    await press('Race mode');
-    assert.equal(await page.getByRole('group',{name:'Fleet filter'}).count(),0);
-    assert.equal(await title(),'Helion Cup');
-    await press('Open championship');
-    await press(/^Race Elysium Coast/);
-    await press('Switch race camera');
-    await press('Pause race');
-    await press('Racing garage');
-    await press('Hangar');
-    await press('Gate Run');
-    await page.getByLabel('Course',{exact:true}).selectOption('2');
-    assert.equal(await title(),'Solar Slalom');
-    await press('Start Gate Run');
-    await page.getByText(/Solar Slalom/).first().waitFor();
-    await press('Pause');
-    await press('Return to hangar');
-    await button('Start Gate Run').waitFor();
-    assert.equal(await page.getByLabel('Course',{exact:true}).inputValue(),'2');
-    if(phone){
-      await page.setViewportSize({width:844,height:390});
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    }
-    await page.evaluate(()=>{
-      localStorage.setItem('nova-frontier-progress-v1',JSON.stringify({unlocked:7,checkpoint:'rescue'}));
-    });
-    await page.goto(url.href);
-    await button('Mission briefing').waitFor();
-    assert.equal(await title(),'Lost Signals');
-    await page.getByText('Checkpoint · Rescue the shuttle').waitFor();
-    await press('Mission briefing');
-    await button('Resume · Rescue the shuttle').waitFor();
-    await press('Hangar');
-    await chapter.selectOption('7');
-    assert.equal(await title(),'A New Frontier');
-    await chapter.selectOption('4');
-    assert.equal(await title(),'Behind Enemy Lines');
-    await press('Mission briefing');
+    await press('Previous ship');
+    await page.reload();
+    await press('Settings');
+    assert.equal(await button('Auto guns · On').getAttribute('aria-pressed'),'true');
+    await press('Done');
+    await press('Start campaign');
     await press('Skip scene');
     await press('Hangar');
-    assert.equal(await title(),'Behind Enemy Lines');
+    await button('Continue mission').waitFor();
     assert.deepEqual(errors,[]);
-    console.log(phone?'Touch and fallback':'Desktop', 'passed');
     await page.close();
+    console.log(phone?'Phone hangar passed':'Desktop hangar passed');
   }
-} finally {await browser.close()}
+}finally{await browser.close()}

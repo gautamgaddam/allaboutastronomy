@@ -19,7 +19,7 @@ test('score transitions, audio controls, pause recovery and disposal remain boun
   const game={speed:50,throttle:.6,boosting:false,sector:0,hull:100,pos:{},entities:[]};
   a.update(game,false);const gains=c.nodes.filter(n=>n.kind==='gain');
   assert.equal(gains[0].gain.value,.7);assert.equal(gains[1].gain.value,.45);assert.equal(a.mode(),'exploration');
-  assert(c.nodes.filter(n=>n.kind==='oscillator').length>=9,'ambient chord must schedule audible voices');
+  assert.equal(c.nodes.filter(n=>n.kind==='oscillator').length,1,'only engine starts before samples load');
   a.musicVolume(.2);a.volume(.3);assert.equal(gains[1].gain.value,.2);assert.equal(gains[0].gain.value,.3);
   a.mute(true);assert.equal(gains[0].gain.value,0);assert.equal(gains[1].gain.value,0);
   a.mute(false);assert.equal(gains[0].gain.value,.3);assert.equal(gains[1].gain.value,.2);

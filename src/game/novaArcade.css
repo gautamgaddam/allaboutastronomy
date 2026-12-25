@@ -1,0 +1,176 @@
+/* Enamel, ink and warning tape shared by the hangar and flight instruments. */
+.nh.nh-orbit,.nf-flight.nf-clean{
+  --vx-paper:#fff2bf;--vx-yellow:#ffc938;--vx-green:#b8ff4f;--vx-ink:#100f20;
+  --accent:var(--vx-yellow);--gold:var(--vx-yellow);--cyan:#62f3ff;
+  --vm-green:var(--vx-green);--vm-amber:var(--vx-yellow);
+}
+.nh.nh-orbit:before {
+  background:linear-gradient(90deg,#100f20f7,#170f22ba 28%,transparent 71%),
+    linear-gradient(#100f20e0,transparent 27% 60%,#100f20 96%),
+    radial-gradient(#100f203d 1px,transparent 1px) 0 0/4px 4px;
+}
+.nh-orbit .nh-landscape{filter:sepia(.55) saturate(1.6)}
+.nh-orbit .nh-brief h1,.ns-story.nf-clean .nf-modal h2{
+  color:var(--vx-paper);text-transform:uppercase;
+  text-shadow:0 .045em #da622e,.05em .09em #100f20;
+  font-family:'Barlow Condensed',Impact,sans-serif;font-style:italic;font-weight:800;
+}
+.nh-orbit .nh-war,.nh-orbit .nh-brand{color:var(--vx-paper)}
+.nh-orbit .nh-head,.nh-orbit .nh-dock{border-color:#ffc93866}
+.nh-orbit .nh-launch .nh-primary,.ns-story.nf-clean .nf-modal .nf-launch{
+  background:linear-gradient(110deg,transparent 80%,#ffab12 80%),var(--vx-yellow);
+  color:var(--vx-ink);box-shadow:inset 0 3px #fff197,inset 0 -5px #e46a24;
+  text-shadow:none;text-transform:uppercase;font-weight:800;
+}
+.ns-story.nf-clean .nf-modal section{background:#141320f5;border:2px solid #706052;border-radius:2px}
+.ns-story.nf-clean .nf-briefing{background:linear-gradient(90deg,#100f20ee,transparent)}
+.ns-story.nf-clean .nf-briefing section{
+  background:#100f20ed;border:0;border-top:5px solid var(--vx-yellow);padding:16px;gap:9px;
+  box-sizing:border-box;width:min(560px,100%);min-width:0;
+}
+.ns-story.nf-clean .nf-briefing h2{font-size:clamp(34px,6.4vh,62px)}
+.ns-story.nf-clean .nf-briefing p{font-size:14px;line-height:1.35}
+.ns-story.nf-clean .nf-briefing .nf-dialogue{border-color:var(--vx-yellow);background:#ffc93810}
+.ns-story .nf-briefing .va-kit{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:8px}
+.va-kit label{color:var(--vx-yellow)}
+.va-kit select{background:#292639;color:var(--vx-paper);border:1px solid #726755;border-radius:0;margin:3px 0;min-height:40px}
+.vx-contract{color:var(--vx-paper);font:600 14px/1.4 system-ui;text-align:left}
+.vx-contract b{color:var(--vx-green);font:700 13px var(--tech,monospace);text-transform:uppercase;margin-right:6px}
+.nf-clean .nf-mission-stack .nf-objective,.nf-clean.nf-has-touch .nf-mission-stack .nf-objective{
+  background:linear-gradient(115deg,#100f20f2 65%,#100f20b8);
+  border:0;border-left:4px solid var(--vx-yellow);border-radius:0;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);
+}
+.vx-score{display:flex;align-items:center;gap:3px;margin-top:4px;text-transform:uppercase;
+  font:700 11px/1.2 var(--tech,monospace);letter-spacing:.06em;color:var(--vx-paper)}
+.vx-tracks em{display:block;width:11px;height:7px;transform:skew(-20deg);background:#494356;box-shadow:0 0 0 1px #100f20}
+.vx-tracks em[data-lit=true]{background:var(--vx-green);box-shadow:0 0 0 1px #100f20,0 0 7px #b8ff4f80}
+.nf-clean .nf-reticle{box-shadow:none;filter:drop-shadow(0 1px 1px #100f20)}
+.nf-clean .nf-reticle b{height:3px;width:40px}
+.nf-clean .nf-reticle i{height:5px;width:5px;border-radius:0;box-shadow:0 0 0 1px var(--vx-ink)}
+.vx-tracks{position:absolute;display:flex;gap:3px;left:50%;top:100%;transform:translateX(-50%)}
+.vx-tracks em{height:4px;width:8px}
+.nf-clean .vm-kill,.nf-clean .va-warning,.nf-clean .va-command,.nf-clean .nf-focus span{
+  background:var(--vx-ink);color:var(--vx-yellow);text-transform:uppercase;
+  font-weight:800;border:0;border-radius:0;padding:4px 8px;box-shadow:3px 3px #09081177;
+}
+.nf-clean .va-warning[data-danger=true]{background:#982622;color:#fff}
+.nf-clean .nf-focus span{top:calc(50% + 29px);font-size:10px;color:#62f3ff}
+.nf-clean .nf-focus~.va-warning{top:calc(50% + 53px)}
+@media(max-height:500px) and (orientation:landscape){
+  .ns-story.nf-clean .nf-briefing{padding:2vh 4vw}
+  .ns-story.nf-clean .nf-briefing section{max-height:96dvh}
+  .nf-clean.nf-has-touch .nf-mission-stack .nf-objective p{font-size:12px}
+  .nf-clean .vx-score{font-size:10px}
+}
+.vx-launch{display:grid;gap:6px;z-index:1;background:#100f20;padding:4px 0}
+.vx-notes summary{cursor:pointer;padding:10px 0;color:var(--vx-paper);font:700 14px var(--tech,monospace)}
+.vx-notes[open]{display:grid;gap:10px}
+.vx-paused{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.vx-paused .nf-launch{width:auto;min-height:44px;padding:8px 14px}
+.nf-clean .nf-radar .va-acquired i{outline:2px solid var(--vx-green);outline-offset:3px}
+@media(orientation:landscape) and (max-height:520px){
+  .ns-story.nf-clean .nf-briefing section{gap:6px;padding:10px 14px}
+  .ns-story.nf-clean .nf-briefing h2{margin:0;font-size:30px}
+  .ns-story.nf-clean .nf-briefing .va-kit{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ns-story.nf-clean .nf-briefing .va-kit small{display:none}
+  .ns-story.nf-clean .nf-briefing .va-kit select{font-size:13px}
+  .ns-story.nf-clean .nf-briefing .vx-order{display:none}
+  .vx-contract{font-size:12px}
+  .nf-clean.nf-has-touch .nf-focus span{left:auto;right:12px;top:56px;transform:none;letter-spacing:0}
+  .nf-clean.nf-has-touch .va-command{top:84px;left:83%}
+  .nf-clean.nf-has-touch .ns-warning{top:10px;left:70%;font-size:10px}
+  .nf-clean.nf-has-touch .va-warning{left:74%;top:32px;font-size:10px}
+  .nf-clean.nf-has-touch .vm-steering{bottom:78px}
+}
+
+/* Corner instruments use the same metal casing as the thumb switches. */
+.nf-flight.nf-clean{--vx-x:max(14px,env(safe-area-inset-left));--vx-y:max(10px,env(safe-area-inset-top))}
+.vx-pilot{position:absolute;top:var(--vx-y);left:var(--vx-x);z-index:5;display:grid;gap:6px;width:122px;pointer-events:none}
+.vx-plate,.ns-story.nf-clean .nf-head-actions button,.ns-story.nf-clean .nf-armament button,.ns-story.nf-clean .va-payload button{
+  background:radial-gradient(#cda982 1px,transparent 2px) 0 0/calc(100% - 9px) calc(100% - 9px) border-box,
+    linear-gradient(#292635,#171823);
+  background-position:center;
+  border:2px solid #897565;border-radius:0;color:var(--vx-paper);
+  box-shadow:0 0 0 2px #100f20,inset 0 -3px #100f20,2px 4px #100f2080;
+  text-transform:uppercase;font-family:var(--tech);font-weight:700;
+}
+.vx-plate{display:flex;gap:6px;align-items:center;padding:4px 6px}
+.vx-plate>div{display:grid;gap:4px}
+.vx-plate>div svg:first-child{color:var(--vx-yellow)}
+.vx-heat{padding:6px;gap:5px}
+.vx-heat svg{width:34px;height:11px}
+.vx-heat span{background:#514655;flex:1;height:9px;mask-image:repeating-linear-gradient(90deg,#000 0 8%,transparent 8% 10%)}
+.vx-heat i{display:block;height:100%;background:var(--vx-yellow)}
+.vx-heat[data-hot=true] i{background:#ff5631}
+.vx-score{background:#100f20e3;display:block;text-align:center;color:var(--vx-green);margin:0;padding:3px}
+.ns-story.nf-clean .nf-flight-head{justify-content:flex-end}
+.ns-story.nf-clean .nf-flight-location:not(:has(.nf-weapon-boost)){display:none}
+.ns-story.nf-clean .nf-flight-head .nf-flight-location:has(.nf-weapon-boost){position:absolute;top:115px;left:var(--vx-x);transform:none}
+.ns-story.nf-clean .nf-mission-stack{top:var(--vx-y);left:calc(var(--vx-x) + 135px);width:min(30vw,352px);max-width:none}
+.ns-story.nf-clean .nf-mission-stack .nf-objective{min-width:0;clip-path:none;border-left:3px solid var(--vx-yellow);background:#100f20db}
+.ns-story.nf-clean .nf-mission-stack .nf-objective p{font-family:var(--tech);font-weight:700;line-height:1.25}
+.ns-story.nf-clean .nf-mission-stack .nf-comms{font-size:12px;line-height:1.2}
+.ns-story.nf-clean.nf-has-touch .nf-mission-stack{width:min(40vw,306px)}
+.nf-clean .nf-radar .nf-target.va-acquired:not(.edge) i{
+  width:27px;height:27px;outline:0;border-radius:0;border:3px solid var(--vx-green);
+  clip-path:polygon(0 0,30% 0,30% 30%,70% 30%,70% 0,100% 0,100% 30%,70% 30%,70% 70%,100% 70%,100% 100%,70% 100%,70% 70%,30% 70%,30% 100%,0 100%,0 70%,30% 70%,30% 30%,0 30%);
+}
+.vx-integrity{position:absolute;inset:var(--vx-y) max(3px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(3px,env(safe-area-inset-left));display:flex;justify-content:space-between;opacity:0;transition:opacity .65s;pointer-events:none;z-index:8}
+.vx-integrity[data-show=true]{opacity:1;transition-duration:.08s}
+.vx-integrity>div{width:7px;background:#120f20d9;position:relative;box-shadow:0 0 0 1px #100f20;--rail:#62f3ff}
+.vx-integrity>div+div{--rail:var(--vx-green)}
+.vx-integrity[data-critical=true]>div+div{--rail:#ff5631}
+.vx-integrity i{position:absolute;bottom:0;width:100%;background:var(--rail);mask-image:repeating-linear-gradient(to top,black 0 12px,transparent 12px 14px)}
+.vx-integrity b{position:absolute;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;background:#100f20;color:var(--rail);font:700 10px/1 var(--tech);padding:5px 3px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.vx-integrity>div+div b{right:0}
+.vx-condition{color:var(--vx-paper);font:700 14px var(--tech)}
+.vm-steering{transition:opacity .5s}
+.vm-steering[data-hidden=true]{opacity:0}
+.vm-pad.vm-actions .vm-slot button,.ns-story.nf-clean .nf-fire{
+  border-radius:0;clip-path:polygon(0 7px,7px 7px,7px 0,calc(100% - 7px) 0,calc(100% - 7px) 7px,100% 7px,100% calc(100% - 7px),calc(100% - 7px) calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,7px calc(100% - 7px),0 calc(100% - 7px));
+}
+.vm-pad.vm-actions .vm-slot button.vm-fire,.ns-story.nf-clean .nf-fire{
+  border-radius:0;border:3px solid var(--vx-yellow);background:linear-gradient(#ff6e21,#b52714 68%,#7a1e15);
+  color:#fff2bf;text-shadow:1px 2px #66132a;box-shadow:inset 0 0 0 4px #2b1321,inset 0 -10px #66132a;
+}
+.vm-pad.vm-actions .vm-slot .vm-fire::before{width:26px;height:24px;background:currentColor;border-radius:0;clip-path:polygon(0 75%,12% 75%,12% 33%,26% 33%,26% 0,39% 0,39% 66%,50% 66%,50% 21%,66% 21%,66% 49%,78% 49%,78% 8%,90% 8%,90% 75%,100% 75%,100% 100%,0 100%)}
+@media(max-width:980px){
+  .vx-pilot{transform:scale(.8);transform-origin:top left}
+  .ns-story.nf-clean .nf-mission-stack{left:calc(var(--vx-x) + 110px)}
+  .ns-story.nf-clean .nf-flight-head .nf-flight-location:has(.nf-weapon-boost){top:99px}
+}
+@media(max-width:540px){
+  .ns-story.nf-clean.nf-has-touch .nf-mission-stack{width:calc(100vw - 190px)}
+  .ns-story.nf-clean .nf-mission-stack .nf-objective p{font-size:12px}
+  .ns-story.nf-clean .nf-mission-stack .nf-comms{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.vx-integrity,.vm-steering{transition:none}}
+@media(max-width:540px){
+  .ns-story.nf-clean.nf-has-touch .nf-mission-stack{width:calc(100vw - 200px)}
+  .ns-story.nf-clean.nf-has-touch .nf-focus span{top:auto;bottom:105px}
+}
+.nh.nh-orbit .nh-brand svg{width:clamp(124px,21vw,295px);height:auto;transform:skew(-9deg);filter:drop-shadow(0 3px #9f3021) drop-shadow(0 3px #100f20)}
+.nh-orbit .nh-war::before,.nh-orbit .nh-war::after,.nh-orbit .nh-context::before{
+  content:"";display:inline-block;width:32px;height:16px;margin:0 12px;vertical-align:middle;
+  background:repeating-conic-gradient(var(--vx-paper) 0 25%,#100f20 25% 50%) 0 0/16px 16px;transform:none;
+}
+.nh-orbit .nh-context::before{margin:0}
+.nh.nh-orbit .nh-launch .nh-primary{
+  color:var(--vx-green);background:#171823;border:2px solid #c59666;clip-path:none;
+  box-shadow:inset 0 0 0 4px #100f20,0 0 0 3px #100f20,0 6px #703828;
+}
+.nh.nh-orbit .nh-launch .nh-primary:hover{background:#343047}
+@media(max-width:370px){.nh.nh-orbit .nh-brand svg{width:95px}}
+.vx-gears{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.vx-gears button.nf-outline{min-height:45px;padding:4px;color:var(--vx-paper)}
+.vx-gears button[aria-pressed=true]{color:var(--vx-green);border-color:currentColor;background:#273024}
+.vx-rack{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;color:var(--vx-yellow);font:700 14px var(--tech)}
+.vx-rack select{background:#242438;color:var(--vx-paper);min-height:44px;padding:6px}
+.vx-rack small{grid-column:1/-1;color:var(--vx-paper)}
+.nf-clean button,.nh-frame button{touch-action:manipulation}
+.nf-clean .vm-pad.vm-actions button,.nf-clean .nf-fire,.nf-clean .va-payload button{touch-action:none;user-select:none;-webkit-user-select:none}
+.nf-clean button[data-pressed=true],.nf-clean .nf-outline:active,.nh-frame button:active{filter:brightness(1.48);transform:translateY(2px)}
+@media(max-width:460px){.vm-editor .vm-toolbar strong{display:none}}
+.vx-sensor{display:flex;align-items:center;gap:10px;font:600 12px/1.35 system-ui;color:var(--vx-paper)}
+.vx-sensor .nf-outline{white-space:nowrap;min-height:44px}

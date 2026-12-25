@@ -1,0 +1,104 @@
+/* Thin instrument markings keep the ship and target lane visible. */
+.nf-clean {
+  --vm-ink: #f9edce;
+  --vm-green: #cbfa7b;
+  --vm-amber: #ffbb69;
+  --vm-panel: #16171ce8;
+}
+.nf-clean .nf-reticle {
+  border: 0;
+  border-radius: 0;
+}
+.nf-clean .nf-reticle b {
+  width: 34px;
+  background: linear-gradient(90deg,var(--vm-ink) 0 20%,transparent 20% 80%,var(--vm-ink) 80%);
+}
+.nf-clean .nf-reticle i {background: var(--vm-green)}
+.nf-clean .nf-reticle[data-impact]::after {
+  position: absolute;
+  content: '×';
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--vm-ink);
+  font: 27px/1 monospace;
+  text-shadow: 0 0 6px #131319;
+}
+.nf-clean .nf-reticle[data-impact="shield"]::after {color:#81dfff}
+.nf-clean .nf-reticle[data-impact="kill"]::after {color:var(--vm-amber);font-size:34px}
+.nf-clean .vm-kill {
+  position:absolute;
+  z-index: 5;
+  left:50%;
+  top:calc(50% - 49px);
+  transform:translateX(-50%);
+  pointer-events:none;
+  white-space:nowrap;
+  font:700 13px/1.1 var(--tech,monospace);
+  letter-spacing:.1em;
+  color:var(--vm-amber);
+  text-shadow:0 2px 4px #000,0 0 10px #000;
+}
+.nf-clean.nf-has-touch .nf-flight-location {display:none}
+.nf-clean.nf-has-touch .nf-flight-head {justify-content:flex-end;z-index:7}
+.nf-clean.nf-has-touch .vm-pause {
+  color:var(--vm-ink);background:var(--vm-panel);
+  border:1px solid #e4d3a866;border-radius:4px;
+  min-width:44px;min-height:44px;font:700 21px/1 system-ui!important;
+}
+.nf-clean.nf-has-touch .nf-mission-stack {
+  top:max(11px, env(safe-area-inset-top));left:max(12px, env(safe-area-inset-left));
+  width:min(54vw,345px);max-width:none;gap:4px;
+}
+.nf-clean.nf-has-touch .nf-mission-stack .nf-objective {
+  width:100%;min-width:0;max-width:none;box-sizing:border-box;
+  border:0;border-left:2px solid var(--vm-amber);border-radius:0;
+  background:linear-gradient(90deg,#16171ceb,#16171c66);
+  box-shadow:none;padding:5px 8px;color:var(--vm-ink);
+}
+.nf-clean.nf-has-touch .nf-objective .nf-panel-kicker {display:none}
+.nf-clean.nf-has-touch .nf-objective p {margin:0;font-size:clamp(11px,2.9vw,14px);line-height:1.22}
+.nf-clean.nf-has-touch .nf-objective .nf-link {color:var(--vm-green);font:600 10px/1.25 var(--tech,monospace)}
+.nf-clean.nf-has-touch .nf-mission-stack .nf-comms {
+  color:var(--vm-ink);font-size:11px;line-height:1.25;background:#16171ccc;
+}
+.nf-clean.nf-has-touch .nf-survey button {min-height:44px}
+.nf-clean.nf-has-touch .va-command {top:max(60px,calc(env(safe-area-inset-top) + 45px));left:67%;width:24vw}
+.nf-clean.nf-has-touch .va-warning {top:calc(50% + 22px)}
+.nf-clean.nf-has-touch .ns-warning {top:32%;left:50%;max-width:46vw}
+
+.vm-flight {position:absolute;inset:0;z-index:6;pointer-events:none;color:var(--vm-ink)}
+.vm-actions {
+  position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));
+  bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:8px;
+}
+.vm-actions button {
+  pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;
+  height:57px;min-width:70px;padding:6px 10px;border:1px solid #d8c49899;
+  background:linear-gradient(#343130,#15171e);border-radius:5px;
+  box-shadow:inset 0 2px #ffefd61a,0 3px 12px #0009;color:var(--vm-ink);
+  font:750 13px/1.05 var(--tech,monospace);text-transform:uppercase;letter-spacing:.035em;
+}
+.vm-actions button:active {background:#51422b;box-shadow:inset 0 2px 8px #0009}
+.vm-boost {margin-right:auto}
+.vm-boost progress {display:block;width:100%;height:5px;margin-top:6px;accent-color:var(--vm-green)}
+.vm-missile small {display:block;font:600 10px/1.2 var(--tech,monospace);margin-top:4px;color:#f7d397}
+.vm-missile span {padding-left:2px;color:var(--vm-amber)}
+.vm-actions .vm-missile[data-locked="true"] {border-color:var(--vm-green)}
+.vm-actions .vm-fire {
+  border-color:#ffad65;background:radial-gradient(at 44% 26%,#773623,#331918);
+  color:#fff3d5;width:68px;height:68px;min-width:68px;border-radius:50%;
+  box-shadow:inset 0 0 0 4px #2b171a,0 3px 12px #000a;
+}
+.vm-actions .vm-fire:active {background:#9b4d32}
+.vm-steering {
+  position:absolute;bottom:max(68px,calc(env(safe-area-inset-bottom) + 61px));left:50%;
+  transform:translateX(-50%);color:#ffedc6;white-space:nowrap;
+  text-shadow:0 1px 4px #000,0 0 6px #000;font:650 10px/1.1 var(--tech,monospace);
+  text-transform:uppercase;letter-spacing:.09em;
+}
+@media (orientation:portrait) {
+  .nf-clean.nf-has-touch .nf-mission-stack {width:min(72vw,310px)}
+  .nf-clean.nf-has-touch .va-command {top:26%;left:50%;width:48vw}
+  .vm-steering {bottom:max(148px,calc(env(safe-area-inset-bottom) + 134px))}
+}

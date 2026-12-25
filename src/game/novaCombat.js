@@ -1,3 +1,4 @@
+import {guns} from './novaArsenal.js';
 // Story combat uses the same fixed simulation tick as normal flight.
 // Only the wall time required for each tick changes during an approach.
 import {Vector3} from 'three';
@@ -63,32 +64,44 @@ const right=new Vector3(),bolt=new Vector3();
 export function fireVolley(s,aim,launch){
   const pattern=patterns[s.pattern];
   const rapid=s.rapidSeconds>0;
-  const count=pattern.bolts;
+  const gun=s.loadout?.gun||'Pulse', [,power,cycle,tint]=guns[gun];
+  const count=gun==='Scatter'?pattern.bolts+3:pattern.bolts;
+  const burst=gun==='Rotary'||gun==='Laser';
+  s.port=-(s.port||1);
   right.set(1,0,0).applyQuaternion(s.q);
   right.addScaledVector(aim,-right.dot(aim)).normalize();
   const color=s.splitterSeconds>0?CELLS.splitter.color:s.rapidSeconds>0?CELLS.rapid.color:null;
   for(let i=0;i<count;i++){
     const lane=i-(count-1)*.5;
-    bolt.copy(aim).addScaledVector(right,lane*pattern.spread).normalize();
-    launch(s,s,bolt,'player',pattern.damage,right,lane*4,color);
+    bolt.copy(aim).addScaledVector(right,lane*(gun==="Scatter"?.042:pattern.spread)).normalize();
+    const shot=launch(s,s,bolt,'player',pattern.damage*power,right,
+      count===1&&gun!=='Pulse'?s.port*2.65:lane*4,color||tint);
+    if(shot){
+      shot.gun=gun;
+      if(gun==='Laser')shot.life=shot.duration=720/shot.velocity.length();
+      if(gun==='Railgun')shot.penetrations=1;
+    }
   }
   if(s.splitterSeconds>0){
     for(const sign of [-1,1]){
       const spread=pattern.spread ? 2*pattern.spread : .045;
       bolt.copy(aim).addScaledVector(right,sign*spread).normalize();
-      launch(s,s,bolt,'player',.48,right,sign*(count+1)*2,color);
+      launch(s,s,bolt,'player',.48*power,right,sign*(count+1)*2,color);
     }
   }
   // One trigger pull, one resource charge and one audio cue.
-  s.energy-=rapid?3.2:4.8;
-  s.heat=Math.min(100,s.heat+(rapid?1.4:2.1));
-  s.cooldown=s.ship.fireRate*pattern.cooldown*(rapid ? .64 : 1);
+  s.energy-=(rapid?3.2:4.8)*(burst?.35:1);
+  s.heat=Math.min(100,s.heat+(rapid?1.4:2.1)*(burst?.42:1));
+  s.cooldown=s.ship.fireRate*cycle*pattern.cooldown*(rapid ? .64 : 1);
 }
 
 const offset=new Vector3(),relative=new Vector3(),nose=new Vector3();
 export function updateFocus(s){
-  if(s.mode!=='story'||!s.focusEnabled)return;
+  if(s.mode!=='story')return;
   const f=s.focus;
+  if(f.impactLockout>0)f.impactLockout--;
+  if(!s.focusEnabled){f.impactTicks=0;return;}
+  if(f.impactTicks>0)f.impactTicks--;
   if(f.ticks>0)f.ticks--;
   if(f.lockout>0){f.lockout--;return;}
   nose.set(0,0,-1).applyQuaternion(s.q);
@@ -103,17 +116,22 @@ export function updateFocus(s){
     nearest=distance;
     const side=offset.dot(right.set(1,0,0).applyQuaternion(s.q));
     f.side=side<0?-1:1;
-    f.ticks=60;
-    f.lockout=12*60;
+    f.ticks=120;
+    f.lockout=12*120;
   }
 }
 
 export function focusWeight(s){
   if(!s.focusEnabled||!s.focus?.ticks)return 0;
-  const t=Math.min(1,(60-s.focus.ticks)/12,s.focus.ticks/18);
+  const t=Math.min(1,(120-s.focus.ticks)/24,s.focus.ticks/36);
   return t*t*(3-2*t);
 }
-export const combatRate=s=>1-.55*focusWeight(s);
+export function combatRate(s){
+  const rate=1-.55*focusWeight(s);
+  if(!s.focusEnabled||!s.focus?.impactTicks)return rate;
+  const t=Math.min(1,s.focus.impactTicks/24);
+  return Math.min(rate,1-.68*t*t*(3-2*t));
+}
 export const focusBank=s=>-(s.focus?.side||0)*focusWeight(s);
 
 // Integrate elapsed wall time one step at a time. Sampling the rate just

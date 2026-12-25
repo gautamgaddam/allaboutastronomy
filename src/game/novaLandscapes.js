@@ -145,9 +145,16 @@ export const polarSky=`
     float dust=terrainNoise(d.xy*4.+d.z*2.);
     c+=mix(vec3(.028,.049,.085),vec3(.23,.059,.016),dust)*exp(-abs(d.y)*4.);
     float r=length(d-sun)/.089;
-    if(r<5.){
+    if(r<8.){
       vec3 side=normalize(cross(sun,vec3(0.,1.,0.)));
       vec2 uv=vec2(dot(d,side),dot(d,cross(side,sun)));
+      vec2 disc=mat2(.983,-.184,.184,.983)*uv/.089;
+      float warp=1./(1.+disc.x*disc.x);
+      float band=abs(disc.y-.11*warp);
+      float rings=stone(vec2(disc.x*1.8+time*.09,band*48.));
+      float dustRing=exp(-band*7.)*(.42+.58*rings)*(1.-smoothstep(0.,8.,r));
+      c+=vec3(1.,.44,.13)*dustRing*1.8;
+      c+=vec3(1.,.86,.51)*exp(-band*55.)*max(0.,1.-r*.13);
       vec2 ray=uv/max(length(uv),.0001);
       float streamer=terrainNoise(ray*7.+r*.34);
       float filament=stone(ray*80.+r*.72);
@@ -175,9 +182,31 @@ export function buildSites(sector,sites){
   }
   const cylinder=(top=1,bottom=1,n=12)=>new THREE.CylinderGeometry(top,bottom,1,n);
   if(sector===1){
-    layer(cylinder(.74,1,5),0x4fb2ea,.375,1,.75);
-    layer(cylinder(0,.74,5),0xc2fcff,.875,1,.25);
-    layer(cylinder(.755,.79,5),0x88ffff,.729,1,.029,true);
+    // Fracture the ice along vertical seams while staying inside the site radius.
+    const crystal=new THREE.CylinderGeometry(.1,1,1,19,12);
+    const pos=crystal.attributes.position;
+    const tint=[];
+    for(let k=0;k<pos.count;k++){
+      const h=pos.getY(k)+.5,j=k%20;
+      const seam=hash(j%19,1,85);
+      const r=(.72+.27*seam)*(.98+.03*Math.sin(h*45))*(1+.55*h);
+      const x=pos.getX(k)*r,z=pos.getZ(k)*r;
+      pos.setXYZ(k,x+h*h*.12,h-.5+.073*x+.05*z,z);
+      const granule=hash(j%19,Math.floor(k/20),17);
+      const shade=new THREE.Color(0x153647).lerp(new THREE.Color(0x83d9e8),.24*h+.55*seam+.17*granule);
+      if(h>.79+.1*x)shade.lerp(new THREE.Color(0xe1faff),.78);
+      tint.push(shade.r,shade.g,shade.b);
+    }
+    crystal.computeVertexNormals();
+    crystal.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
+    layer(crystal,0xffffff,.5,1,1);
+    group.children[0].material.vertexColors=true;
+    for(let i=0;i<3;i++){
+      const shard=crystal.clone(),angle=i*2.09;
+      shard.scale(.32,.5,.32).translate(.60*Math.sin(angle),-.25,.60*Math.cos(angle));
+      layer(shard,0xc0e9ff,.5,1,1);
+      group.children.at(-1).material.vertexColors=true;
+    }
   }else{
     layer(cylinder(.82,1,8),0x413a4e,.4,1,.8);
     layer(cylinder(),0x241f2b,.88,.67,.24);

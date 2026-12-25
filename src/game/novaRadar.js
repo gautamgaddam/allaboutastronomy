@@ -68,11 +68,12 @@ export function createRadar(layer, renderer) {
       if(point.edge && !selected && !mission && !(enemy&&near))continue;
       let style=enemy?'hostile':e.team==='ally'?'friendly':'nf-nav-mark';
       if(selected)style+=' locked';
+      if(game.arsenal?.locks.includes(e.id))style+=' va-acquired';
       if(mission)style+=' mission-mark';
-      const name=e.role==='racer'?e.name:e.revealed?'Bomber':mission||details?e.name||e.shipId:'';
+      const name=e.revealed?'Bomber':mission||details?e.name||e.shipId:'';
       mark(e.id,point,style,point.edge?'':name);
       if(selected && enemy && !point.edge && near && (game.mode!=='story'||coverTime(game,game.pos,e.pos)===Infinity)){
-        lead.copy(e.pos).addScaledVector(e.velocity,leadSeconds(game.mode,e.pos.distanceTo(game.pos)));
+        lead.copy(e.pos).addScaledVector(e.velocity,leadSeconds(game.mode,e.pos.distanceTo(game.pos),game.loadout?.gun));
         const aim=pointAt(lead);
         if(aim && !aim.edge && Math.hypot(aim.left-point.left,aim.top-point.top)>6)mark('lead',aim,'lead');
       }
@@ -85,11 +86,8 @@ export function createRadar(layer, renderer) {
       const point=pointAt(l.pos);
       if(point && (!point.edge||mission||selected))mark(l.id,point,'nf-nav-mark'+(mission?' mission-mark':'')+(selected?' locked':''),point.edge?'':l.name);
     }
-    if(game.port&&!game.transit){
-      const point=pointAt(game.port.pos);
-      if(point)mark('pad',point,'nf-nav-mark mission-mark nv-pad',point.edge||point.top>height-125?'':game.port.name);
-    }
-    if(current?.waypoint&&!game.race?.countdown){
+
+    if(current?.waypoint){
       const point=pointAt(current.pos);
       if(point)mark('waypoint',point,'nf-nav-mark mission-mark locked',point.edge?'':current.name);
     }
@@ -97,7 +95,9 @@ export function createRadar(layer, renderer) {
       const point=pointAt(cell.pos);
       if(!point||point.edge)continue;
       const type=CELLS[cell.kind];
-      const near=game.mode==='story'&&cell.pos.distanceToSquared(game.pos)<145**2;
+      const near=game.mode==='story'&&cell.pos.distanceToSquared(game.pos)<85**2;
+      // Keep pickup icons out of the firing line during a pass.
+      if(!details&&game.arsenal?.locks.length&&!near)continue;
       mark(cell.id,point,'powerup',details||near?type.name:'');
       nodes.get(cell.id).style.color=type.color;
     }

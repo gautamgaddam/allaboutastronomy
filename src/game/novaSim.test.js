@@ -4,13 +4,13 @@ import test from 'node:test';
 import { Matrix4, Vector3 } from 'three';
 import {
   chooseGateway, chooseSignalRoute, resumeSignalRoute, createGame, stepGame, selectMission, setMissionApproach, advanceMission, retryMission,
-  selectSector, cycleTarget, selectTarget, scanTarget, dock, aimMouse, getSnapshot,
-  MISSIONS, SECTORS,
+  cycleTarget, selectTarget, scanTarget, dock, aimMouse, getSnapshot,
+  MISSIONS, SECTORS, playerShotSpeed,
 } from './novaSim.js';
 import {normalizeProgress,mergeProgress} from './novaProgress.js';
 import {ELYSIUM_ISLANDS,islandSurfaceAt,clearElysiumSurface} from './novaTerrain.js';
 
-const STEP = 1 / 60;
+const STEP = 1 / 120;
 const NONE = new Set();
 test('trusting Kade changes the relay encounter and brings him to the siege', () => {
   const state=createGame('spectre','story',4);
@@ -93,7 +93,7 @@ test('difficulty changes enemy durability and preserves the selected rule across
 });
 
 test('weapon overcharge pickup increases shot damage then expires on fixed simulation time', () => {
-  const state=createGame('spectre','free');
+  const state=createGame('spectre','test');
   for(const enemy of state.entities)if(enemy.team==='enemy')enemy.dead=true;
   stepGame(state,new Set(['fire']),STEP);
   const standard=state.shots.find(shot=>shot.ownerId==='player').damage;
@@ -115,8 +115,8 @@ test('weapon overcharge pickup increases shot damage then expires on fixed simul
 });
 
 test('selecting another ship changes gameplay handling, not merely the label', () => {
-  const interceptor = createGame('spectre', 'free');
-  const gunship = createGame('titan', 'free');
+  const interceptor = createGame('spectre', 'test');
+  const gunship = createGame('titan', 'test');
   assert.equal(gunship.shipId, 'titan');
   ticks(interceptor, 2, new Set(['w']));
   ticks(gunship, 2, new Set(['w']));
@@ -126,7 +126,7 @@ test('selecting another ship changes gameplay handling, not merely the label', (
 });
 
 test('keyboard thrust, brake, and roll/yaw act on the actual flight state', () => {
-  const state = createGame('spectre', 'free');
+  const state = createGame('spectre', 'test');
   const initial = state.pos.clone();
   const orientation = state.q.clone();
   ticks(state, 1.5, new Set(['w']));
@@ -146,7 +146,7 @@ test('keyboard thrust, brake, and roll/yaw act on the actual flight state', () =
 
 test('fixed-step input replay leaves the same ship transform and resource state', () => {
   const run = () => {
-    const s = createGame('spectre', 'free');
+    const s = createGame('spectre', 'test');
     for (const keys of [['w'], ['a', 'q'], ['w', 'shift'], ['arrowright', 'e'], ['space']]) {
       ticks(s, 0.5, new Set(keys));
     }
@@ -221,26 +221,8 @@ test('failed mission stops normal progression and retries the same chapter', () 
   assertFinite(state);
 });
 
-test('free roam switches sectors, targets real entities, and does not advance the story', () => {
-  const state = createGame('spectre', 'free');
-  assert.ok(SECTORS.length >= 2);
-  const initialMission = state.missionIndex;
-  selectSector(state, 1);
-  assert.equal(state.mode, 'free');
-  assert.equal(state.missionIndex, initialMission);
-  assert.ok(state.entities.length > 0);
-  cycleTarget(state);
-  assert.ok(state.targetId, 'target cycling selects an entity');
-  const target = [...state.entities, ...state.landmarks].find(e => e.id === state.targetId);
-  assert.ok(target, 'target must exist');
-  state.pos.copy(target.pos);
-  state.velocity.set(0, 0, 0);
-  scanTarget(state);
-  assertFinite(state);
-});
-
 test('mixed control sequences keep transforms and resources sane over a sustained run', () => {
-  const state = createGame('spectre', 'free');
+  const state = createGame('spectre', 'test');
   for (let i = 0; i < 10; i++) {
     for (const keys of [['w', 'shift'], ['a', 'r', 'q'], ['arrowright', 'fire'], ['s', 'd'], ['space']]) {
       ticks(state, 0.3, new Set(keys));
@@ -249,8 +231,7 @@ test('mixed control sequences keep transforms and resources sane over a sustaine
   }
 });
 
-
-test('First Flight keyboard propulsion and firing clear the scouts, then the network needs the pilot', () => {
+test('Breaker Yard keyboard propulsion and firing clear the scouts, then the network needs the pilot', () => {
   const state = createGame('spectre', 'story');
   const events = ticks(state, 12, new Set(['w', 'fire']), s => s.missionStatus !== 'active');
   assert.equal(state.missionStatus, 'active');
@@ -338,33 +319,8 @@ test('protected ally destruction independently fails escort and carrier defense'
   }
 });
 
-test('free-roam scan and docking require proximity, reward unique discoveries and restore the ship', () => {
-  const state = createGame('spectre', 'free');
-  const station = state.landmarks.find(l => l.kind === 'station');
-  assert.equal(scanTarget(state), false);
-  assert.equal(dock(state), false);
-  assert.ok(selectTarget(state, station.id));
-  state.pos.copy(station.pos);
-  ticks(state, 2, new Set(['x']));
-  assert.ok(state.scanned.has(station.id));
-  assert.equal(state.credits, 85);
-  ticks(state, 2, new Set(['x']));
-  assert.equal(state.credits, 85, 'no repeated reward for the same discovery');
-  state.hull = 43;
-  state.shield = 20;
-  state.energy = 10;
-  ticks(state, 0.1, new Set(['c']));
-  assert.equal(state.docked, true);
-  assert.equal(state.hull, 100);
-  assert.equal(state.shield, 100);
-  assert.equal(state.energy, 100);
-  ticks(state, 0.1, new Set(['w']));
-  assert.equal(state.docked, false);
-  assertFinite(state);
-});
-
 test('boost consumes energy and increases heat while boosting; brake accepts the browser Space key', () => {
-  const state = createGame('spectre', 'free');
+  const state = createGame('spectre', 'test');
   ticks(state, 1, new Set(['w', 'shift']));
   assert.equal(state.boosting, true);
   assert.ok(state.boost < 100);
@@ -378,7 +334,7 @@ test('boost consumes energy and increases heat while boosting; brake accepts the
 
 test('different render cadence partitions produce equal fixed-step results', () => {
   const run = hz => {
-    const state = createGame('spectre', 'free');
+    const state = createGame('spectre', 'test');
     for (const keys of [['w'], ['w', 'shift'], ['q', 'r'], ['space']]) {
       for (let i = 0; i < hz; i++) stepGame(state, new Set(keys), 1 / hz);
     }
@@ -397,20 +353,19 @@ test('different render cadence partitions produce equal fixed-step results', () 
 });
 
 test('extreme elapsed time is capped and non-finite mouse deltas cannot corrupt the ship', () => {
-  const state = createGame('spectre', 'free');
+  const state = createGame('spectre', 'test');
   const initialTick = state.tick;
   aimMouse(state, NaN, Infinity);
   stepGame(state, new Set(['w']), 1000);
-  assert.ok(state.tick - initialTick <= 12, 'no runaway catchup after background suspension');
+  assert.ok(state.tick - initialTick <= 24, 'no runaway catchup after background suspension');
   stepGame(state, new Set(['w']), NaN);
   assertFinite(state);
 });
 
-
 function flyChapter(state, policy='open') {
   const look=new Matrix4(), up=new Vector3(0,1,0);
   let shots=0, hits=0;
-  for(let i=0; i<60*720; i++){
+  for(let i=0; i<120*720; i++){
     if(state.missionStatus==='gateway')assert.ok(chooseGateway(state,policy));
     if(state.missionStatus!=='active')break;
     const guide=state.guide;
@@ -423,7 +378,7 @@ function flyChapter(state, policy='open') {
     // transfers still need to succeed under the regular flight rules.
     if(target){
       const range=target.pos.distanceTo(state.pos);
-      const intercept=target.pos.clone().addScaledVector(target.velocity,range/440);
+      const intercept=target.pos.clone().addScaledVector(target.velocity,range/playerShotSpeed());
       state.q.setFromRotationMatrix(look.lookAt(state.pos,intercept,up));
       selectTarget(state,target.id);
       keys.push('fire',range>240?'w':' ');
@@ -466,7 +421,7 @@ test('a deterministic pilot completes the whole campaign via real weapons, trave
 });
 
 test('a descending ship cannot tunnel through the approximate ocean collision boundary', () => {
-  const state = createGame('spectre', 'free');
+  const state = createGame('spectre', 'test');
   state.entities = []; // isolate terrain contact from enemy fire
   state.pos.set(0, -230, 0);
   state.velocity.set(0, -115, 0);
@@ -477,7 +432,7 @@ test('a descending ship cannot tunnel through the approximate ocean collision bo
   assertFinite(state);
 });
 test('a ship stays above the same Elysium island surface used by the renderer', () => {
-  const state=createGame('spectre','free');state.entities=[];state.assist=false;
+  const state=createGame('spectre','test');state.entities=[];state.assist=false;
   const island=ELYSIUM_ISLANDS[0],surface=islandSurfaceAt(island.cx,island.cz);
   assert.ok(surface&&surface.y>-100,'the island rises above the ocean');
   state.pos.set(island.cx,surface.y+18,island.cz);
@@ -529,7 +484,7 @@ test('fleet ships survive save restoration and can thrust and fire in solo modes
   for (const ship of ['leviathan', 'wraith', 'ravager', 'executioner', 'eclipse']) {
     const restored = normalizeProgress({ship});
     assert.equal(restored.ship, ship);
-    for (const mode of ['story', 'free']) {
+    for (const mode of ['story', 'test']) {
       const state = createGame(restored.ship, mode);
       const origin = state.pos.clone();
       const events = ticks(state, .5, new Set(['w', 'fire']));
@@ -539,7 +494,6 @@ test('fleet ships survive save restoration and can thrust and fire in solo modes
     }
   }
 });
-
 
 test('a low flight camera clears the ridge and ocean while preserving altitude above them', () => {
   const {cx,cz}=ELYSIUM_ISLANDS[0];
@@ -556,22 +510,22 @@ test('a low flight camera clears the ridge and ocean while preserving altitude a
 });
 
 test('holding boost through depletion gives a stable recharge interval', () => {
-  const state = createGame('spectre', 'free');
+  const state = createGame('spectre', 'test');
   const switches = [];
-  for (let frame = 0; frame < 600; frame++) {
+  for (let frame = 0; frame < 1200; frame++) {
     const previous = state.boosting;
     stepGame(state, ['w', 'shift']);
     if (previous !== state.boosting) switches.push(frame);
     assertFinite(state);
   }
   assert.equal(switches.length, 3);
-  assert.ok(switches[2] - switches[1] >= 180);
+  assert.ok(switches[2] - switches[1] >= 360);
   stepGame(state, ['w','shift',' ']);
   assert.equal(state.boosting, false);
 });
 
 test('camera framing stays fixed relative to a boosting ship between sim ticks', () => {
-  const state = createGame('spectre', 'free');
+  const state = createGame('spectre', 'test');
   const camera = {position: new Vector3(), aspect: 16/9};
   const follow = createFlightCamera(camera);
   camera.aspect = 390/844;
@@ -595,12 +549,12 @@ function flySignals(state, route) {
   assert.ok(chooseSignalRoute(state, route));
   const look = new Matrix4(), up = new Vector3(0, 1, 0);
   const {ship} = state.signals;
-  for (let tick = 0; tick < 60 * 480 && state.missionStatus === 'active'; tick++) {
+  for (let tick = 0; tick < 120 * 480 && state.missionStatus === 'active'; tick++) {
     const range = ship.pos.distanceTo(state.pos);
     const hostile = state.signals.phase === 'intercept' ? ship :
       enemies(state).find(e => e.pos.distanceTo(state.pos) < 420);
     const attack = hostile && (range < 300 || hostile === ship);
-    const goal = attack ? hostile.pos.clone().addScaledVector(hostile.velocity, hostile.pos.distanceTo(state.pos)/440) : ship.pos;
+    const goal = attack ? hostile.pos.clone().addScaledVector(hostile.velocity, hostile.pos.distanceTo(state.pos)/playerShotSpeed()) : ship.pos;
     state.q.setFromRotationMatrix(look.lookAt(state.pos, goal, up));
     const keys = [];
     if (attack) {
@@ -815,7 +769,7 @@ test('story volleys keep a centered aim, pay once and combine distinct timed cel
     assert.equal(volley.length,count);
     const direction=new Vector3();
     for(const shot of volley){
-      assert.ok(Math.abs(shot.velocity.length()-440)<1e-8);
+      assert.ok(Math.abs(shot.velocity.length()-330)<1e-8);
       direction.add(shot.velocity);
     }
     assert.ok(direction.normalize().distanceTo(new Vector3(0,0,-1).applyQuaternion(s.q))<1e-8);
@@ -874,7 +828,7 @@ test('combat focus reacts only to closing hostiles and the camera never changes 
     updateFocus(s);
     assert.equal(s.focus.ticks,0);
     e.velocity.z=70;
-    for(let i=0;i<=12;i++)updateFocus(s);
+    for(let i=0;i<=24;i++)updateFocus(s);
     assert.equal(s.focus.side,side);
     assert.equal(focusBank(s),-side);
     assert.ok(Math.abs(combatRate(s)-.45)<1e-8);
@@ -883,7 +837,7 @@ test('combat focus reacts only to closing hostiles and the camera never changes 
     assert.ok(Math.sign(bank.z)===-side);
     assert.ok(hullAttitude(s,s.q.clone(),true).equals(before));
     assert.ok(s.q.equals(before));
-    for(let i=0;i<90;i++)updateFocus(s);
+    for(let i=0;i<180;i++)updateFocus(s);
     assert.equal(combatRate(s),1);
     assert.equal(s.focus.ticks,0);
   }
@@ -894,7 +848,7 @@ test('combat focus reacts only to closing hostiles and the camera never changes 
   assert.equal(s.focus.lockout,0);
 });
 
-test('combat time is cadence independent and excludes free flight, racing and co-op', async () => {
+test('combat time is cadence independent', async () => {
   const {runFlightClock,cyclePattern}=await import('./novaCombat.js');
   const simulate=(fps,mode)=>{
     const s=createGame('spectre',mode);
@@ -909,13 +863,13 @@ test('combat time is cadence independent and excludes free flight, racing and co
     return {ticks:s.tick,position:s.pos.toArray(),pattern:s.pattern,lowest};
   };
   const slow=simulate(30,'story');
-  assert.ok(slow.ticks<225&&slow.lowest<.5);
+  assert.ok(slow.ticks<450&&slow.lowest<.5);
   assert.deepEqual(slow,simulate(60,'story'));
   assert.deepEqual(slow,simulate(120,'story'));
-  for(const mode of ['free','race','multiplayer']){
+  for(const mode of ['test']){
     const other=simulate(60,mode);
     assert.equal(other.lowest,1);
-    assert.equal(other.ticks,240);
+    assert.equal(other.ticks,480);
     assert.equal(other.pattern,0);
   }
 });
@@ -945,6 +899,8 @@ test('Lin’s battery transfer commits only on success and changes both convoy f
     if(route==='wing')hold();
     hold();
     for(const e of enemies(s))e.hull=0;
+    hold();
+    assert.equal(s.guide.name,'Escape channel');
     hold();
     assert.equal(s.missionStatus,'success');
     const {choices}=normalizeProgress(JSON.parse(JSON.stringify({choices:s.storyChoices})));

@@ -10,7 +10,7 @@ Read the repository game development skill and the guide and plan it references.
 - Run focused tests first, then npm test and npm run build. For a read-only comparison, build to a fresh temporary directory with npm run build -- --outDir "$tmp/dist" and compare the two trees.
 - Trace state from novaSim.js to getSnapshot, NovaGame.jsx and novaProgress.js. Check single ownership, obsolete assumptions, unbounded work in the frame loop, stale React closures, listener disposal and mismatched WebGL and compatibility behavior.
 - For campaign changes exercise success, failure, retry, backtracking and legacy or malformed saves. Try the scripted campaign pilot with idealized aim in novaSim.test.js. Check a second ship and difficulty. Confirm that a saved checkpoint and a completed choice have separate lifetimes, rewards pay once, and the next encounter uses the completed choice.
-- For flight changes compare identical input at multiple render rates. Hold boost beyond depletion, turn and brake in both views. Count state transitions and inspect successive frames for camera jumps, broken trails and clipping. Include resource bounds and normalized rotation. Review server authority if network state changed.
+- For flight changes compare identical input at multiple render rates. Hold boost beyond depletion, turn and brake in both views. Count state transitions and inspect successive frames for camera jumps, broken trails and clipping. Include resource bounds and normalized rotation.
 
 ## Browser pass
 
@@ -26,6 +26,14 @@ For the compatibility pass set NOVA_COMPAT=1. The script disables WebGL 2 in its
 
 Campaign regression checks should include each sensor alarm, a blockade ship destroyed before the final receiver, both transports, torpedo impact and interception, both generator links, Tal clearing the gate, the final timer and the difference between an attempted and saved ending. Check Chapter 7 with a heavy ship that engages fighters before targeting the generators.
 
-For changes to hangar navigation, run `CHROME_CHANNEL=chrome node .agents/skills/nova-game-testing/scripts/hangar.mjs http://localhost:5173/game` with the same Playwright setup. It checks the three modes, separate race vehicles, Free roam activities and return paths in isolated profiles.
+For changes to hangar navigation, run `CHROME_CHANNEL=chrome node .agents/skills/nova-game-testing/scripts/hangar.mjs http://localhost:5173/game` with the same Playwright setup. It checks the campaign launch, settings, upgrades and return path. Run recovery.mjs to verify a reload after the scouts on desktop and touch.
 
 For Story combat changes, run `CHROME_CHANNEL=chrome node .agents/skills/nova-game-testing/scripts/combat.mjs http://localhost:5173/game` with the same Playwright setup. Check the weapon switch beside Fire, first Splitter pickup, focus direction, reduced motion, both views, pause and landscape. Check Lin’s two battery uses, the silent approach, retries, stacked cells and frame cadence in novaSim.test.js. Keep fixed-step time distinct from wall time when measuring slow motion.
+
+## Combat and phone regression
+
+Run the production preview through `scripts/nova-mobile.mjs`, `scripts/nova-layout.mjs` and `scripts/helion-arsenal.mjs` with its local game URL. Check the first drag immediately after opening the editor, then rotate, save, reload, cancel and reset. Verify the chapter 7 command formation in isolated browser storage. Report physical device coverage separately from simulated sensors. Check the optional challenge and three-kill reward through retry and checkpoint recovery.
+
+## Visual acceptance
+
+Check a quiet launch, missile impact, damage, critical hull, timeout and pause. Both edge meters must react to hits, drain downward and leave the steering area clear. Verify the pilot counter and gun heat remain readable beside orders. Test the city, ice and eclipse regions with isolated saves, checking WebGL shader errors as well as page exceptions. Confirm the reduced-motion path and the basic renderer still communicate a hit without the full particle pass.

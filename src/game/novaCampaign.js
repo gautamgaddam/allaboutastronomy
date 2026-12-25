@@ -13,6 +13,7 @@ const towers = [
   point('Tidewatch', -30,-96,-880), point('East saddle',350,-77,-1230),
   point('Storm mast',1020,24,-630), point('West saddle',-855,5,-720)
 ];
+const launchBay=point('Escape channel',-160,50,-905,72);
 const crashSite=point('Lin’s grounded fighter',440,114,-1740,85);
 
 // Switching navigation is reversible until one of the two transfers finishes.
@@ -66,9 +67,9 @@ function rendezvous(s, target, dt, seconds, instruction) {
 
 function firstFlight(s,dt,{spawnEnemy,success,fail}) {
   if(s.leg===0){
-    const scouts=s.entities.filter(alive);
+    const scouts=s.entities.filter(e=>e.team==='enemy'&&alive(e));
     if(scouts.length){
-      setGuide(s,scouts[0],'Stop the scouts broadcasting our position · '+scouts.length+' left');
+      setGuide(s,scouts[0],'Silence the scouts · '+scouts.length+' left');
       return;
     }
     moveOn(s,'Iona: They jammed our alarm. Fly the ridge line and restart the four warning masts.');
@@ -88,7 +89,14 @@ function firstFlight(s,dt,{spawnEnemy,success,fail}) {
     const flyby=s.leg===4;
     if(flyby)setGuide(s,tower,'Fly through the West saddle uplink · 4/4');
     if(flyby?nearby(s,tower,tower.radius):rendezvous(s,tower,dt,4,'Restore '+tower.name+' · '+s.leg+'/4')){
-      if(s.leg===2)launchWave(s,spawnEnemy,tower.pos,[['wraith',155,60,-410]]);
+      if(s.leg===2){
+        // The lead cuts across Lin's distress call. Its wing follows the mast route.
+        launchWave(s,spawnEnemy,tower.pos,[['wraith',155,60,-410]]);
+        for(const side of [-1,1]){
+          spawnEnemy(s,'wraith',[tower.pos.x+350,tower.pos.y+side*52,tower.pos.z+280+side*70],
+            {variant:'drone',name:'Saddle raider',maxHull:14,maxShield:6});
+        }
+      }
       const messages=[
         '',
         'Lin: East saddle calling. Is anyone still up there? My flight battery is gone.',
@@ -116,7 +124,16 @@ function firstFlight(s,dt,{spawnEnemy,success,fail}) {
     return;
   }
   if(s.leg===5)moveOn(s,'Vale: The docks are safe. Send the evacuation order from Aurora.');
-  if(rendezvous(s,landmark(s,'station'),dt,3,'Transmit the evacuation order'))success(s);
+  if(s.leg===6){
+    if(rendezvous(s,landmark(s,'station'),dt,3,'Transmit the evacuation order')){
+      moveOn(s,'Lin: They heard you! The yard is coming apart. Follow the lights out!');
+      setGuide(s,launchBay,'Escape through the outer gantry');
+    }
+    return;
+  }
+  if(s.legTime>=60)return fail(s,'The yard collapsed. Boost toward the outer gantry after transmitting.');
+  setGuide(s,launchBay,'Escape the yard · '+Math.ceil(60-s.legTime)+'s');
+  if(nearby(s,launchBay,launchBay.radius))success(s);
 }
 
 const evacuation=[
@@ -293,7 +310,7 @@ export function startOperation(s, mission, ops) {
   if(!mission||s.signals)return;
   // Each step ends at moveOn, except for the flagship's damage phases.
   s.objectiveTotal={
-    combat:towers.length+3, escort:evacuation.length,
+    combat:towers.length+4, escort:evacuation.length,
     arrival:finalPass.length+2, breakthrough:corridor.length+1,
     scan:mission.id==='lost-signals'?1:escape.length+1, defend:6, boss:5
   }[mission.kind];

@@ -1,3 +1,5 @@
+import {hostileShotSpeed} from './novaBallistics.js';
+import {slabHit} from './novaYard.js';
 import {Vector3} from 'three';
 import {islandSurfaceAt,ridgeHeight} from './novaTerrain.js';
 
@@ -58,6 +60,7 @@ export function segmentSphereT(a,b,p,r){
 // The same obstruction query gates targeting, enemy fire and swept ordnance.
 export function coverTime(s,a,b){
   let first=Infinity;
+  for(const p of s.plates||[])first=Math.min(first,slabHit(p,a,b,0));
   for(const c of s.bodies){
     if(Math.min(a.x,b.x)>c.pos.x+c.radius||Math.max(a.x,b.x)<c.pos.x-c.radius)continue;
     first=Math.min(first,segmentSphereT(a,b,c.pos,c.radius));
@@ -79,17 +82,18 @@ export function queueDash(s,side){
 }
 export function stepDash(s,brake,emit){
   const d=s.dash;
+  if(d.spin)d.spin--;
   if(d.cooldown)d.cooldown--;
   if(d.request&&!brake&&!s.docked&&!s.boostCooling&&s.boost>=25){
     d.axis.set(d.request,0,0).applyQuaternion(s.q);
-    d.side=d.request;d.ticks=21;d.cooldown=120;s.boost-=25;
+    d.side=d.request;d.ticks=42;d.cooldown=240;d.spin=98;s.boost-=25;
     emit(s,'dash',{side:d.request});
   }
   d.request=0;
   if(brake)d.ticks=0;
   if(d.ticks){
     // Integrated thrust along the starting right vector, never a position warp.
-    s.velocity.addScaledVector(d.axis,s.ship.thrust*2.5/60);
+    s.velocity.addScaledVector(d.axis,s.ship.thrust*2.5/120);
     d.ticks--;
   }
 }
@@ -129,7 +133,7 @@ export function steerAttack(s,e,distance,diff,desired,speed){
 const up=new Vector3(0,1,0);
 export function attackWindow(s,e,target,dt,emit){
   const rule=tactics[s.difficulty], range=e.pos.distanceTo(target.pos);
-  const lead=aim.copy(target.pos).sub(e.pos).addScaledVector(target.velocity,range/320).normalize();
+  const lead=aim.copy(target.pos).sub(e.pos).addScaledVector(target.velocity,range/hostileShotSpeed(e)).normalize();
   const aligned=axis.set(0,0,-1).applyQuaternion(e.q).dot(lead)>.92;
   // Once an attack is telegraphed, large changes in the intercept bearing
   // spoil the firing solution even if the gunner can turn fast enough.
@@ -176,6 +180,6 @@ export function tacticsHUD(s){
       threat={remaining,side:sideOf(s,e),role:e.role,escort:missile||e.trackingId!=='player'};
     }
   }
-  return {threat,covered:s.covered,broken:s.missionElapsed<s.lockBrokenUntil,dash:s.dash.cooldown/60,
+  return {threat,covered:s.covered,broken:s.missionElapsed<s.lockBrokenUntil,dash:s.dash.cooldown/120,
     ready:!s.dash.cooldown&&s.boost>=25&&!s.boostCooling&&!s.docked};
 }

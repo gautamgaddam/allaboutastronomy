@@ -8,7 +8,9 @@ const north = new Quaternion().setFromAxisAngle(new Vector3(1,0,0),-Math.PI/2);
 
 // Coordinated bank is a rotation about the nose. It never steers weapons or changes thrust.
 export function hullAttitude(state, result, reduced=false) {
-  return result.copy(state.q).multiply(bank.setFromAxisAngle(axisZ,(state.bank||0)*(reduced?.25:1)+(reduced?0:focusBank(state)*.22)));
+  const t=1-(state.dash?.spin||0)/98;
+  const roll=!reduced&&t<1 ? state.dash.side*2*Math.PI*t*t*(3-2*t) : 0;
+  return result.copy(state.q).multiply(bank.setFromAxisAngle(axisZ,(state.bank||0)*(reduced?.25:1)+roll+(reduced?0:focusBank(state)*.22)));
 }
 
 // Interpolate a ship-relative boom. A world-space lerp makes the hull pulse
@@ -37,15 +39,20 @@ export function createFlightCamera(camera, animate=false) {
     zoom+=(boundZoom(requestedZoom)-zoom)*(snap?1:1-Math.exp(-dt*10));
     thrust+=((state.boosting?1:0)-thrust)*(1-Math.exp(-dt*5));
     const cinematic=!instant&&!overhead;
+    const recoil=cinematic&&state.loadout?.gun==='Railgun'?Math.max(0,(state.cooldown||0)-state.ship.fireRate*3.2+.18):0;
     if(camera.updateProjectionMatrix){
-      let fov=(cockpit?77-42*(zoom-1):overhead?51:64)+(instant||overhead?0:thrust*5-focusWeight(state)*4);
+      let fov=(cockpit?77-42*(zoom-1):overhead?51:64)+(instant||overhead?0:thrust*5-focusWeight(state)*4+recoil*6);
       if(t<1)fov=fromFov+(fov-fromFov)*t;
       if(Math.abs(camera.fov-fov)>.001){camera.fov=fov;camera.updateProjectionMatrix();}
     }
     hullAttitude(state,attitude,reduced?.matches);
     if(overhead)offset.set(0,Math.max(108,size*7)/zoom,0);
     else if(cockpit)offset.set(0,Math.max(.8,size*.09),-size*.17).applyQuaternion(state.q);
-    else offset.set(0,elevation,distance*Math.max(1,.63/camera.aspect)/zoom).applyQuaternion(state.q);
+    else offset.set(0,elevation,(distance+(cinematic?thrust*3.6:0))*Math.max(1,.63/camera.aspect)/zoom).applyQuaternion(state.q);
+    if(cinematic&&!cockpit&&state.missionElapsed<2.2){
+      const launch=1-state.missionElapsed/2.2;
+      offset.add(forward.set(11,5,16).applyQuaternion(state.q).multiplyScalar(launch*launch));
+    }
     if(overhead)focus.set(0,0,0);
     else if(cockpit)focus.copy(offset).addScaledVector(forward.set(0,0,-1).applyQuaternion(state.q),110);
     else focus.set(0,.5,-Math.max(25,size*.7)).applyQuaternion(state.q);

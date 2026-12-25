@@ -13,9 +13,8 @@ export function instrumentData(state) {
   hullAttitude(state,attitude,globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   up.set(0,1,0).applyQuaternion(attitude);
   right.set(1,0,0).applyQuaternion(attitude);
-  const target = state.mode === 'multiplayer'
-    ? state.entities.find(e=>e.id===state.targetId&&!e.dead&&e.hull>0)?.pos
-    : state.target;
+
+  const target=state.target;
   const heading = (360 + Math.round(Math.atan2(forward.x,-forward.z)*180/Math.PI))%360;
   return {
     heading, pitch: Math.asin(clamp(forward.y)), bank: Math.atan2(right.y,up.y),
@@ -120,13 +119,11 @@ export function drawCockpit(canvas, state, controls, hudWidth) {
   }
   // Right hand steers and fires. Left hand follows thrust and braking.
   const spin=state.angularVelocity, thrust=state.thrustAxes;
-  const online=state.mode==='multiplayer';
-  const axis=(a,b)=>Number(controls.has(a))-Number(controls.has(b));
-  const firing=online?(controls.has('fire')||controls.has('f')):state.cooldown>0;
-  const steer=online?axis('arrowright','arrowleft')+.4*axis('e','q'):-spin.y-state.aimOffset.y*6-spin.z*.4;
-  const pitchInput=online?axis('arrowdown','arrowup'):-spin.x-state.aimOffset.x*6;
-  const strafe=online?axis('d','a'):thrust.x;
-  const throttle=online?axis('w','s'):thrust.z;
+
+  const firing=state.cooldown>0;
+  const steer=-spin.y-state.aimOffset.y*6-spin.z*.4;
+  const pitchInput=-spin.x-state.aimOffset.x*6;
+  const strafe=thrust.x,throttle=thrust.z;
   for(const side of [-1,1]){
     const stick=side>0;
     const dx=stick?clamp(steer):strafe;

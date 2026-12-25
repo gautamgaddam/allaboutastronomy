@@ -1,7 +1,11 @@
-import {twinSky} from './jump/routes.js';
+import {horizon} from './novaHorizon.js';
+import {impactBatches} from './novaImpact.js';
+import {mountFleetArt,traces,missileBatch} from './novaFleetArt.js';
+
 import {stackWidth,tacticalSites} from './novaTactics.js';
 import {CELLS} from './novaCombat.js';
-import {GATE_RADIUS,LIVERIES} from './novaAdventure.js';
+import {buildFoundry} from './novaFoundry.js';
+import {LIVERIES} from './novaAdventure.js';
 import {buildSites,canyon,cloudBanks,orderedLight,polarSky} from './novaLandscapes.js';
 import {createFlightCamera,hullAttitude} from './novaCamera.js';
 import * as THREE from 'three';
@@ -416,7 +420,7 @@ function installEnvironment(renderer,scene){
 }
 // Bound the framebuffer budget independently of the simulation clock.
 export function renderScale(w,h,quality,pixelRatio){
- const pixels=quality==='high'?2800000:quality==='medium'?1600000:1050000;
+ const pixels=quality==='high'?2800000:quality==='medium'?1600000:670000;
  return Math.min(Math.max(1,pixelRatio),1.75,Math.sqrt(pixels/(w*h)));
 }
 function dimensions(canvas,renderer,camera,quality='high'){
@@ -497,7 +501,7 @@ function flightScenery(scene){
       beam.material.opacity=.48+.11*Math.sin(state.time*3);
     }
   }
-  beacon.visible=!state.race&&!!state.guide?.waypoint;
+  beacon.visible=!!state.guide?.waypoint;
   if(beacon.visible){
    beacon.position.copy(state.guide.pos);
    beacon.rotation.y=state.time*.21;
@@ -518,6 +522,7 @@ function flightScenery(scene){
 
 function newShipVisual(id,team='ally',paint){
  const model=createShip(id,paint);
+ if(team==='player')mountFleetArt(model,'hardpoints');
  return {model,shipId:id,jets:attachJets(model,factionColor(team)),team};
 }
 // Boost trails use elapsed time and fixed sampling, independent of render FPS.
@@ -554,22 +559,52 @@ function flightTrails(scene){
 const MAX_SHOTS=720,MAX_FX=96;
 function shotsBatch(scene){
  const material=new THREE.MeshBasicMaterial({color:WHITE,transparent:true,opacity:.94,toneMapped:false,blending:THREE.AdditiveBlending,depthWrite:false});
- const core=new THREE.InstancedMesh(new THREE.CylinderGeometry(.072,.17,1,8),material,MAX_SHOTS);
- const halo=new THREE.InstancedMesh(new THREE.CylinderGeometry(.30,.26,1,6),new THREE.MeshBasicMaterial({color:WHITE,transparent:true,opacity:.27,toneMapped:false,blending:THREE.AdditiveBlending,depthWrite:false}),MAX_SHOTS);
- core.instanceMatrix.setUsage(THREE.DynamicDrawUsage);halo.instanceMatrix.setUsage(THREE.DynamicDrawUsage);core.frustumCulled=halo.frustumCulled=false;core.count=halo.count=0;scene.add(core,halo);const dummy=new THREE.Object3D(),delta=V(),pos=V(),col=new THREE.Color();
+ const core=new THREE.InstancedMesh(new THREE.CylinderGeometry(.158,.028,1,8),material,MAX_SHOTS);
+ // Fade toward both the silhouette and the trailing end of each bolt.
+ const halo=new THREE.InstancedMesh(new THREE.CylinderGeometry(.78,.28,1,10,true),new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending,
+  vertexShader:`varying vec3 tint;
+   varying float heat;
+   void main(){
+    vec4 view=modelViewMatrix*instanceMatrix*vec4(position,1.);
+    vec3 radial=normalize(mat3(modelViewMatrix)*mat3(instanceMatrix)*vec3(position.x,0.,position.z));
+    float facing=max(0.,dot(radial,normalize(-view.xyz)));
+    heat=(.1+.9*uv.y)*(.08+.92*facing*facing);
+    tint=instanceColor;
+    gl_Position=projectionMatrix*view;
+   }`,
+  fragmentShader:`varying vec3 tint;
+   varying float heat;
+   void main(){
+    gl_FragColor=vec4(tint,.56*heat);
+    #include <colorspace_fragment>
+   }`
+ }),MAX_SHOTS);
+ halo.setColorAt(0,WHITE);
+ core.instanceMatrix.setUsage(THREE.DynamicDrawUsage);halo.instanceMatrix.setUsage(THREE.DynamicDrawUsage);core.frustumCulled=halo.frustumCulled=false;core.count=halo.count=0;scene.add(core,halo);const dummy=new THREE.Object3D(),delta=V(),pos=V(),col=new THREE.Color(),hot=new THREE.Color();
  return list=>{const n=Math.min(list.length,MAX_SHOTS);for(let i=0;i<n;i++){const shot=list[i];delta.copy(shot.pos).sub(shot.prev||shot.pos);let len=delta.length();if(len<.01){delta.copy(shot.velocity||V(0,0,-1));len=delta.length()*.015||1;}
-  delta.normalize();pos.copy(shot.pos).addScaledVector(delta,-len*.5);dummy.position.copy(pos);dummy.quaternion.setFromUnitVectors(UP,delta);dummy.scale.set(shot.kind==='plasma'?2.3:1,Math.max(.7,len),shot.kind==='plasma'?2.3:1);dummy.updateMatrix();core.setMatrixAt(i,dummy.matrix);halo.setMatrixAt(i,dummy.matrix);
-  col.set(shot.color||factionColor(shot.team));core.setColorAt(i,col);halo.setColorAt(i,col);}
+  delta.normalize();
+
+  pos.copy(shot.pos).addScaledVector(delta,-len*.5);dummy.position.copy(pos);dummy.quaternion.setFromUnitVectors(UP,delta);const width=shot.kind==='missile'?4:shot.kind==='trail'?1.45:shot.kind==='plasma'||shot.gun==='Railgun'?2.3:shot.kind==='bolt'?1.85:1;
+  dummy.scale.set(width,Math.max(.7,len),width);dummy.updateMatrix();core.setMatrixAt(i,dummy.matrix);halo.setMatrixAt(i,dummy.matrix);
+  col.set(shot.color||factionColor(shot.team));if(shot.kind==='trail')col.multiplyScalar(.16);
+  core.setColorAt(i,shot.kind==='bolt'||shot.kind==='plasma'?hot.copy(col).lerp(WHITE,.64):col);halo.setColorAt(i,shot.gun&&['Pulse','Rotary','Autocannon','Scatter'].includes(shot.gun)?col.set(0xff5721):col);}
   core.count=halo.count=n;core.instanceMatrix.needsUpdate=halo.instanceMatrix.needsUpdate=true;if(core.instanceColor)core.instanceColor.needsUpdate=true;if(halo.instanceColor)halo.instanceColor.needsUpdate=true;
  };
 }
-function effectsBatch(scene){
+function effectsBatch(scene,camera){
  const glowTex=radialTexture(),items=[];for(let i=0;i<MAX_FX;i++){const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffad6c,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));sprite.visible=false;scene.add(sprite);items.push(sprite);}
- const chips=new THREE.InstancedMesh(new THREE.TetrahedronGeometry(.48),metal(0x898279),MAX_FX*10);
- const chip=new THREE.Object3D();
- chips.frustumCulled=false;chips.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(chips);
+ const pulseGeometry=new THREE.RingGeometry(.967,1,56);
+ const pulses=Array.from({length:12},()=>{
+   const ring=new THREE.Mesh(pulseGeometry,new THREE.MeshBasicMaterial({
+     color:0xffbf71,transparent:true,depthWrite:false,toneMapped:false,
+     blending:THREE.AdditiveBlending
+   }));
+   ring.visible=false;scene.add(ring);return ring;
+ });
  return list=>{
-  let n=0;
+  let rings=0;
+  for(const pulse of pulses)pulse.visible=false;
   for(let i=0;i<items.length;i++){
    const o=items[i],fx=list[i];o.visible=!!fx;if(!fx)continue;
    const t=clamp(1-fx.life/Math.max(fx.maxLife,.01)),size=fx.size||3;
@@ -579,15 +614,13 @@ function effectsBatch(scene){
    o.material.opacity=(1-t)**1.6*(burst?.92:shield?.52:.68);
    o.scale.set(scale,scale,1);o.position.copy(fx.pos);
    if(!burst)continue;
-   for(let k=0;k<10;k++){
-    // Ballistic shards. A fixed spread keeps debris paths stable across frames.
-    const a=k*2.4,dist=size*(2+t*(8+k));
-    chip.position.set(Math.sin(a),Math.cos(a),k*.21-1).normalize().multiplyScalar(dist).add(fx.pos);
-    chip.rotation.set(a+t*k,t*5,a);chip.scale.set(.6,.9,1.7).multiplyScalar(size*(1-t));
-    chip.updateMatrix();chips.setMatrixAt(n++,chip.matrix);
+   if(t<.48&&rings<pulses.length){
+    const ring=pulses[rings++];
+    ring.visible=true;ring.position.copy(fx.pos);ring.quaternion.copy(camera.quaternion);
+    ring.scale.setScalar(size*(3+34*t));
+    ring.material.opacity=.68*(1-t/.48)**2;
    }
   }
-  chips.count=n;if(n)chips.instanceMatrix.needsUpdate=true;
  };
 }
 // Wind-eroded basalt above the reef, with a moss cap and darker tide line.
@@ -639,10 +672,17 @@ export function createWorld(canvas){
  const env=new THREE.Group(),entityRoot=new THREE.Group();scene.add(env,entityRoot,camera);
  const ambient=new THREE.HemisphereLight(0xa8ccff,0x555779,1.35),key=new THREE.DirectionalLight(0xffe1bf,1.85),fill=new THREE.DirectionalLight(0x81bfff,.50);
  fill.position.set(70,45,90);scene.add(ambient,key,fill);
+ const gunLight=new THREE.PointLight(0xff8638,0,46,2);
+ scene.add(gunLight);
  const imageLighting=installEnvironment(renderer,scene);
- const scenery=flightScenery(scene),trails=flightTrails(scene),shots=shotsBatch(scene),effects=effectsBatch(scene),models=new Map(),pickupModels=new Map();let player=null,universe=1,sector=-1,sky=null,worldBodies=[],worldLandmarks=[],water=null,camReady=false,disposed=false,viewport={w:1,h:1,dpr:1},lastTime=0;
+ const missiles=missileBatch(scene),scenery=flightScenery(scene),trails=flightTrails(scene),shots=shotsBatch(scene),effects=effectsBatch(scene,camera),models=new Map(),pickupModels=new Map();let player=null,chapter=-1,sector=-1,sky=null,worldBodies=[],worldLandmarks=[],water=null,camReady=false,disposed=false,viewport={w:1,h:1,dpr:1},lastTime=0;
  const followShip=createFlightCamera(camera,true),pvec=V(),direction=V(),tmp=V();
- let rings=[],surface=null,clouds=null;
+ const smoke=makeTex('missile-smoke',64,64,(u,v)=>{
+  const a=Math.max(0,1-Math.hypot((u-.5)*2,(v-.5)*2));
+  return [255,255,255,255*Math.sqrt(a)*(.58+.42*fbm(u*7,v*7,893,3,5))];
+ });
+ const impacts=impactBatches(scene,camera,radialTexture(),smoke);
+ let surface=null,clouds=null,foundry,skyline;
  const ash=new THREE.BufferGeometry(),dust=[],rng=seeded(863);
  for(let i=0;i<950;i++)dust.push((rng()-.5)*800,(rng()-.5)*500,(rng()-.5)*900);
  ash.setAttribute('position',new THREE.Float32BufferAttribute(dust,3));
@@ -651,13 +691,13 @@ export function createWorld(canvas){
  const boostColor=new THREE.Color(0xbaff4d);
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
  function changeSector(next,state){
-  next=clamp(Math.floor(Number(next)||0),0,2);if(next===sector&&universe===state.universe)return;
-  universe=state.universe;
+  next=clamp(Math.floor(Number(next)||0),0,2);if(next===sector&&chapter===state.missionIndex)return;
+  chapter=state.missionIndex;
   cleanObject(env);env.clear();sector=next;const spec=SECTORS[sector],sun=V(...spec.sun).normalize();key.position.set(...spec.sun);key.color.set(spec.sunColor);ambient.color.set(sector===2?0x9aadc9:0x95c9ef);
-  sky=createSky(sector,sun);env.add(sky);if(sector!==2)env.add(makeSun(V(...spec.sun),spec.sunColor));const planets=universe===2?[...spec.planets.slice(0,sector===0?1:0),...twinSky]:spec.planets;
+  sky=createSky(sector,sun);env.add(sky);if(sector!==2)env.add(makeSun(V(...spec.sun),spec.sunColor));const planets=spec.planets;
   worldBodies=planets.map(p=>planet(p,sun));worldBodies.forEach(g=>env.add(g));env.add(asteroidField(sector));worldLandmarks=[];water=null;
   surface=clouds=null;
-  if(sector>0&&state.mode!=='multiplayer'){
+  if(sector>0){
     surface=canyon(sector,sun);env.add(surface,buildSites(sector,state.mode==='story'?[...ridgeSites(sector),...tacticalSites(sector)]:ridgeSites(sector)));
   }
   if(sector===0){
@@ -668,30 +708,10 @@ export function createWorld(canvas){
   }else if(sector===1){worldLandmarks.push(landmark('beacon',[130,35,-410]),landmark('relay',[-180,75,-500]));}
   else worldLandmarks.push(landmark('gateway',[0,20,-900]));
   if(state.mode==='story'&&!sector)env.add(seaStacks());
-  if(!state.race)worldLandmarks.forEach(g=>env.add(g));
-  if(state.port){
-   const {pos,moon}=state.port;
-   if(moon)env.add(planet({...moon,pos:moon.pos.toArray(),seed:770+sector},sun));
-   const pad=new THREE.Group();
-   mesh(pad,new THREE.CylinderGeometry(75,80,14,32),metal(0x384564),[0,-7,0]);
-   for(const r of [22,58,70])tube(pad,r,.9,emit(0x99ff57,1.6),[0,.3,0],[PI/2,0,0]);
-   for(const x of [-35,35])for(const z of [-36,36]){
-    box(pad,[5,13,5],metal(0xa64629),[x,6,z]);
-    box(pad,[5,2,5],emit(0xffb936,2),[x,13,z]);
-   }
-   pad.position.copy(pos);env.add(pad);
-  }
-  rings=(state.race?.gates||[]).map(gate=>{
-   const hoop=new THREE.Group();
-   tube(hoop,GATE_RADIUS+2.6,2.6,metal(0x612633));
-   const neon=new THREE.MeshBasicMaterial({color:0x50dfff,toneMapped:false});
-   tube(hoop,GATE_RADIUS,1.25,neon);
-   for(let j=0;j<12;j++){
-    const t=j*TAU/12;
-    box(hoop,[4,7,7],neon,[(GATE_RADIUS+3)*Math.sin(t),(GATE_RADIUS+3)*Math.cos(t),0],[0,0,-t]);
-   }
-   hoop.position.copy(gate.pos);env.add(hoop);return {hoop,neon};
-  });
+  worldLandmarks.forEach(g=>env.add(g));
+
+  skyline=horizon(sector,chapter);env.add(skyline);
+  foundry=buildFoundry(chapter);env.add(foundry);
   camReady=false;
  }
  function project(pos){
@@ -706,13 +726,26 @@ export function createWorld(canvas){
   if(disposed||!state?.pos||!state?.q)return null;
   const mode=typeof view==='string'?view:view?.mode||'chase',quality=typeof view==='string'?(globalThis.matchMedia?.('(pointer: coarse)').matches?'medium':'high'):view?.quality||'high',time=Number(state.time)||lastTime+dt;
   lastTime=time;dt=clamp(dt,0,.09);viewport=dimensions(canvas,renderer,camera,quality);changeSector(state.sector,state);
-  if(state.race)for(const [i,{hoop,neon}] of rings.entries()){
-   hoop.visible=i>=state.race.index;
-   neon.color.set(i===state.race.index?0xc5ff44:0x44ccff);
-  }
+  foundry.userData.animate(state,reduced?.matches);
+
   if(!player||player.shipId!==state.shipId){if(player){entityRoot.remove(player.model);cleanObject(player.model);}player=newShipVisual(state.shipId,'player',LIVERIES[state.pilot?.paint]);entityRoot.add(player.model);camReady=false;}
   player.model.position.copy(state.pos);hullAttitude(state,player.model.quaternion,reduced?.matches);player.model.visible=mode!=='cockpit';
-  const burn=state.mode==='multiplayer'?Number(state.boosting):state.spool;
+  const mount=player.model.userData.mount;
+  // One pooled light catches the nose and nearby walls. Never stack lights for split fire.
+  gunLight.intensity=0;
+  let kick=0;
+  if(!reduced?.matches)for(const fx of state.effects||[]){
+   if(fx.kind!=='muzzle'||fx.team!=='player'||fx.maxLife>.3)continue;
+   const age=1-fx.life/fx.maxLife;
+   kick=Math.max(kick,Math.sin(Math.PI*Math.sqrt(age))*(1-age));
+   const power=220*(1-age)**2;
+   if(power>gunLight.intensity){
+    gunLight.intensity=power;
+    gunLight.position.copy(fx.pos).addScaledVector(tmp.set(0,3,4).applyQuaternion(state.q),1);
+   }
+  }
+  if(mount)mount.position.z=player.model.userData.size*(-.09+.056*kick);
+  const burn=state.spool;
   const enginePower=clamp((Number(state.throttle)||0)*(.6+burn*.7),0,1.3);setJetPower(player.jets,enginePower,time);
   for(const jet of player.jets){
    jet.children[0].material.color.set(LIVERIES[state.pilot?.paint]?.jet||0xff6826).lerp(boostColor,burn);
@@ -722,7 +755,7 @@ export function createWorld(canvas){
   }
   const activeIds=new Set();for(const e of state.entities||[]){
    if(!e||e.id===undefined||e.id==='player'||e.hull<=0)continue;activeIds.add(e.id);
-   let item=models.get(e.id);if(!item||item.shipId!==e.shipId||item.team!==e.team){if(item){entityRoot.remove(item.model);cleanObject(item.model);}item=['torpedo','generator'].includes(e.role)?missionObject(e):newShipVisual(e.shipId,e.team);models.set(e.id,item);entityRoot.add(item.model);}
+   let item=models.get(e.id);if(!item||item.shipId!==e.shipId||item.team!==e.team||item.variant!==e.variant){if(item){entityRoot.remove(item.model);cleanObject(item.model);}item=['torpedo','generator'].includes(e.role)?missionObject(e):newShipVisual(e.shipId,e.team);item.variant=e.variant;models.set(e.id,item);entityRoot.add(item.model);if(e.variant)mountFleetArt(item.model,e.variant,e.radius);}
    item.model.position.copy(e.pos);item.model.quaternion.copy(e.q);setJetPower(item.jets,clamp(e.velocity.length()/52,.04,1),time);
   }
   for(const [id,item] of models)if(!activeIds.has(id)){entityRoot.remove(item.model);cleanObject(item.model);models.delete(id);}
@@ -732,12 +765,14 @@ export function createWorld(canvas){
    visual.position.copy(pickup.pos?.isVector3?pickup.pos:tmp.fromArray(pickup.pos));visual.rotation.y=time*.8;visual.userData.shell.rotation.y=-time*1.3;visual.userData.ring.rotation.x=Math.sin(time*1.2)*.28;
   }
   for(const [id,visual] of pickupModels)if(!activePickups.has(id)){entityRoot.remove(visual);cleanObject(visual);pickupModels.delete(id);}
-  shots(state.shots||[]);effects(state.effects||[]);
+  missiles(state.shots);shots(traces(state));
   const size=clamp(player.model.userData.size||12,8,118),dist=Math.max(26,size*2.08),elev=Math.max(8.2,size*.49);
   scenery(state,mode,size);
   const cameraTarget=followShip(state,mode,size,dist,elev,dt,!camReady,zoom);camReady=true;
   if(sector===0)clearElysiumSurface(camera.position);
   camera.lookAt(cameraTarget);
+  effects(state.effects||[]);
+  impacts(state,quality!=='high',reduced?.matches);
   // Do not cross through the fuselage on the way out of the pilot seat.
   player.model.visible=mode!=='cockpit'&&camera.position.distanceTo(state.pos)>size*.67;
   embers.visible=sector===2&&!reduced.matches;
@@ -753,7 +788,9 @@ export function createWorld(canvas){
   if(clouds){clouds.position.x=45*Math.sin(time*.013);clouds.position.z=38*Math.sin(time*.024);}
   camera.updateMatrixWorld(true);trails(player,state,camera,mode);sky.position.copy(camera.position);sky.userData.points.material.uniforms.pixelRatio.value=viewport.dpr;
   const altitude=camera.position.distanceTo(V(0,-4350,0))-4100,haze=sector===0?.96*(1-smooth(450,1400,altitude)):0;
-  sky.userData.sky.material.uniforms.haze.value=haze;sky.userData.sky.material.uniforms.time.value=time;sky.userData.points.material.uniforms.opacity.value=(1-haze)**2;
+  skyline.position.set(camera.position.x*.92,camera.position.y*.4,camera.position.z*.92);
+  skyline.visible=sector===1||altitude<1300;
+  sky.userData.sky.material.uniforms.haze.value=chapter===0?haze*.52:haze;sky.userData.sky.material.uniforms.time.value=time;sky.userData.points.material.uniforms.opacity.value=(1-haze)**2;
   for(const g of worldBodies){if(g.userData.body&&!(sector===0&&g===worldBodies[0]))g.userData.body.rotation.y+=dt*.007;if(g.userData.surfaceAtmosphere)g.userData.surfaceAtmosphere.visible=altitude>500;
    if(g.userData.clouds){
     g.userData.clouds.rotation.y+=dt*.012;
@@ -763,7 +800,7 @@ export function createWorld(canvas){
   for(const g of worldLandmarks){if(g.userData.spin)g.rotation.z+=dt*g.userData.spin;if(g.userData.rotor)g.userData.rotor.rotation.z+=dt*.12;if(g.userData.field)g.userData.field.material.uniforms.t.value=time;}
   renderer.render(scene,camera);return state.target?project(state.target):null;
  }
- return {render,project,dispose(){if(disposed)return;disposed=true;cleanObject(scene);imageLighting.dispose();renderer.dispose();},renderer,camera};
+ return {render,project,dispose(){if(disposed)return;disposed=true;scene.userData.closed=true;cleanObject(scene);imageLighting.dispose();renderer.dispose();},renderer,camera};
 }
 
 export function createShipPreview(canvas,initialId){
@@ -780,7 +817,7 @@ export function createShipPreview(canvas,initialId){
  let currentPaint;
  function setShip(id,paint){
   if(id===shipId&&model&&paint===currentPaint)return;
-  currentPaint=paint;if(model){group.remove(model);cleanObject(model);}shipId=id;model=createShip(id,paint);group.add(model);
+  currentPaint=paint;if(model){group.remove(model);cleanObject(model);}shipId=id;model=createShip(id,paint);group.add(model);mountFleetArt(model,'hardpoints');
   const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(V()),ext=bounds.getSize(V());
   size=Math.max(ext.x,ext.y,ext.z,8);model.position.sub(center);
   angle=2.40;tilt=.36;inspected=false;elapsed=0;

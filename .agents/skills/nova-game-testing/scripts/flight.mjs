@@ -34,9 +34,9 @@ async function flight(browser, touch) {
     if (!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify({unlocked:3,ship:'spectre'}));
   });
   await page.goto(url.href);
-  await button('Mission briefing').waitFor();
+  await button(/Start campaign|Continue mission/).waitFor();
   await capture('hangar');
-  await press('Mission briefing');
+  await press(/Start campaign|Continue mission/);
   await press('Skip scene');
   assert.equal(await page.locator('.nf-route li').count(),3);
   await press('Begin mission');
@@ -48,7 +48,7 @@ async function flight(browser, touch) {
   await page.mouse.down();
   await page.mouse.move(279,384,{steps:4});
   await page.mouse.up();
-  if (touch) await press('Cruise');
+  if (touch) await button('Cruise on').waitFor();
   else await page.keyboard.down('w');
   await button(/Scan Distress/).waitFor();
   // Cruise off alone leaves enough momentum to coast out of scan range.
@@ -88,15 +88,10 @@ async function flight(browser, touch) {
   console.log(route, graphics);
   if(process.env.NOVA_COMPAT==='1')assert.match(graphics,/Compatibility/);
   await page.reload();
-  await press('Mission briefing');
+  await press(/Start campaign|Continue mission/);
   await press(/Resume · /);
   await objective.filter({hasText:expected}).waitFor();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('nova-frontier-progress-v1')).checkpoint),route);
-  await press('Pause');
-  await press('Return to hangar');
-  await press('Free roam');
-  await press('Enter free roam');
-  await objective.waitFor();
   if(!touch){
     await page.mouse.move(640,400);
     await page.mouse.wheel(0,150);
@@ -120,7 +115,6 @@ async function flight(browser, touch) {
   } else await page.keyboard.down('Shift');
   await page.waitForFunction(()=>Number(document.querySelector('.nf-speed b')?.textContent)>150);
   await capture('boost');
-  await page.locator('.nf-recharge').waitFor();
   if (touch) await page.mouse.up();
   else await page.keyboard.up('Shift');
   await press('Switch to first person');

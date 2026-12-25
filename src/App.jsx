@@ -1,7 +1,20 @@
 import { sitePath } from './sitePath.js';
-import { useEffect, useRef, useState, lazy, Suspense } from 'react';
+import { Component, useEffect, useRef, useState, lazy, Suspense } from 'react';
 import GalaxyAtlas from './GalaxyAtlas.jsx';
 const SpaceGame = lazy(() => import('./game/SpaceGame.jsx'));
+class GameBoundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <main role="alert" style={{padding:'10vh 8vw',color:'white',background:'#070b18'}}>
+      <h1>VOIDROIT couldn’t open</h1>
+      <button onClick={() => location.reload()}>Retry</button>{' '}
+      <a style={{color:'#88eaff'}} href="?graphics=compat">Use basic graphics</a>
+    </main>;
+  }
+}
+
 const NOVA_URL = sitePath('/game/');
 
 const CHANNEL = 'https://www.youtube.com/@allaboutastronomy007';
@@ -310,7 +323,7 @@ export default function App() {
   const isAtlas = window.location.pathname.startsWith(sitePath('/universe'));
   usePageEffects();
 
-  if (window.location.pathname.startsWith(sitePath('/game'))) return <Suspense fallback={<div role="status" style={{padding:'2rem'}}>Launching VOIDROIT…</div>}><SpaceGame /></Suspense>;
+  if (window.location.pathname.startsWith(sitePath('/game'))) return <GameBoundary><Suspense fallback={<div role="status" style={{padding:'2rem'}}>Launching VOIDROIT…</div>}><SpaceGame /></Suspense></GameBoundary>;
   if (isAtlas) return <GalaxyAtlas />;
 
   return (

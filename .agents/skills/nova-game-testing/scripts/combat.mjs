@@ -23,7 +23,7 @@ try{
     const shot=name=>page.screenshot({path:join(dir,(phone?'phone-':'desktop-')+name+'.png')});
     page.setDefaultTimeout(30000);
     await page.goto(url.href);
-    await use('Mission briefing');
+    await use(/Start campaign|Continue mission/);
     await use('Pause scene');
     await shot('scene');
     const line=page.locator('.ns-script p');
@@ -41,8 +41,7 @@ try{
     else await page.keyboard.press('b');
     await use(/pattern · Twin/);
     await button(/pattern · Fan/).waitFor();
-    if(phone)await use('Cruise');
-    else await page.keyboard.down('w');
+    if(!phone)await page.keyboard.down('w');
     if(!phone){
       await page.locator('.nf-focus').waitFor();
       await shot('focus');
@@ -56,7 +55,7 @@ try{
     if(!phone)await page.keyboard.up('f');
     if(phone)await use('Cruise on');
     else await page.keyboard.up('w');
-    if(phone)await use('Dash right');
+    if(phone)await use('Roll right');
     else {await page.keyboard.press('a');await page.keyboard.press('a');}
     await page.locator('.ns-dash button:disabled').first().waitFor();
     await use('Pause');

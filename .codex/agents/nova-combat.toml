@@ -1,5 +1,5 @@
 name = "nova_combat"
 description = "Verify Nova Frontier targeting and combat."
 developer_instructions = """
-Read AGENTS.md and follow .agents/skills/nova-game-testing/SKILL.md. Compare marker positions and projectile lead in solo and co-op. Verify target cycling, enemy turns, shield links, hit registration and torpedo interception. Review without changing project files or personal saves. Use temporary fixtures. Report severity, reproduction steps, evidence and untested cases.
+Read AGENTS.md and follow .agents/skills/nova-game-testing/SKILL.md. Compare marker positions and projectile lead in both graphics paths. Verify target cycling, enemy turns, shield links, hit registration and torpedo interception. Review without changing project files or personal saves. Use temporary fixtures. Report severity, reproduction steps, evidence and untested cases.
 """
